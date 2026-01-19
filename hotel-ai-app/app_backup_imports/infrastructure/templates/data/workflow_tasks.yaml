@@ -1,0 +1,88 @@
+# app/templates/data/workflow_tasks.yaml
+# Task definitions for the dynamic workflow
+# Each task defines a business action that can be selected by the LLM
+
+tasks:
+  - task_id: create_reservation
+    name:
+      vi: "Create New Reservation"
+      en: "Create New Reservation"
+    description:
+      vi: "Create a new reservation in the ERP system from guest or front desk request."
+      en: "Create a new reservation in the ERP system from guest or front desk request."
+    required_group: front_desk
+    required_permissions:
+      - create_reservation
+    auto_assign_agent: true
+    action: create_reservation
+    chain_next:
+      - assign_room
+
+  - task_id: assign_room
+    name:
+      vi: "Assign Specific Room"
+      en: "Assign Specific Room"
+    description:
+      vi: "Find and assign an available room to an existing reservation."
+      en: "Find and assign an available room to an existing reservation."
+    required_group: front_desk
+    required_permissions:
+      - assign_room
+    auto_assign_agent: true
+    action: assign_room
+    chain_next:
+      - send_confirmation
+
+  - task_id: send_confirmation
+    name:
+      vi: "Send Booking Confirmation"
+      en: "Send Booking Confirmation"
+    description:
+      vi: "Send SMS or email confirmation to the guest with booking details."
+      en: "Send SMS or email confirmation to the guest with booking details."
+    required_group: any
+    required_permissions: []
+    auto_assign_agent: false
+    action: send_final_confirmation
+    chain_next: []
+
+  - task_id: checkin_reservation
+    name:
+      vi: "Guest Check-in"
+      en: "Guest Check-in"
+    description:
+      vi: "Process check-in for a guest with an existing reservation."
+      en: "Process check-in for a guest with an existing reservation."
+    required_group: front_desk
+    required_permissions:
+      - checkin_reservation
+    auto_assign_agent: true
+    action: checkin_reservation
+    chain_next:
+      - send_checkin_confirmation
+
+  - task_id: send_checkin_confirmation
+    name:
+      vi: "Send Check-in Confirmation"
+      en: "Send Check-in Confirmation"
+    description:
+      vi: "Send confirmation message after successful check-in."
+      en: "Send confirmation message after successful check-in."
+    required_group: any
+    required_permissions: []
+    auto_assign_agent: false
+    action: send_final_confirmation
+    chain_next: []
+
+  - task_id: general_inquiry
+    name:
+      vi: "General Inquiry"
+      en: "General Inquiry"
+    description:
+      vi: "Answer general questions about the hotel, services, or amenities."
+      en: "Answer general questions about the hotel, services, or amenities."
+    required_group: any
+    required_permissions: []
+    auto_assign_agent: false
+    action: send_general_response
+    chain_next: []

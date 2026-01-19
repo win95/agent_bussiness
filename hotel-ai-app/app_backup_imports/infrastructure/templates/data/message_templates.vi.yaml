@@ -1,0 +1,27 @@
+# app/templates/data/message_templates.vi.yaml
+# Vietnamese message templates for notifications and confirmations
+
+reservation_confirmed: |
+  Kính gửi quý khách,
+
+  Đặt phòng thành công!
+  • Mã đặt phòng: {reference}
+  • Loại phòng: {room_type}
+  • Nhận phòng: {checkin_date}
+  • Trả phòng: {checkout_date}
+
+  Chúng tôi sẽ thông báo số phòng cụ thể trước 1 ngày.
+  Cảm ơn quý khách!
+
+checkin_success: |
+  Check-in thành công!
+  • Phòng: {room_number}
+  • Chúc quý khách có kỳ nghỉ vui vẻ!
+
+general_response: |
+  Cảm ơn câu hỏi của quý khách.
+  {answer}
+
+default: |
+  Yêu cầu của quý khách đã được xử lý.
+  Vui lòng liên hệ lễ tân nếu cần hỗ trợ thêm.

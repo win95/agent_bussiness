@@ -1,0 +1,24 @@
+# hotel-ai-app/requirements.txt
+
+# Core dependencies
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+langgraph
+langchain-openai
+langchain-core
+pydantic==2.9.2
+pydantic-settings==2.5.2
+redis==5.0.8
+httpx==0.28.1
+tenacity
+langsmith
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+pyyaml==6.0.2
+langchain-ollama
+neo4j>=5.25.0
+neo4j-driver>=5.25.0
+graphiti-core>=0.26.0
+
+# Optional: for async Tryton JSON-RPC (if using REST client)
+# aiohttp==3.10.5

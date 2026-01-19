@@ -1,0 +1,51 @@
+{
+  "total_tests": 6,
+  "passed_tests": 0,
+  "failed_tests": 6,
+  "test_details": [
+    {
+      "name": "Data Source Registration",
+      "status": "FAILED",
+      "error": "Data source registration test failed: No module named 'sklearn'",
+      "execution_time": 0
+    },
+    {
+      "name": "Knowledge Graph Source",
+      "status": "FAILED",
+      "error": "Knowledge Graph source test failed: No module named 'sklearn'",
+      "execution_time": 0
+    },
+    {
+      "name": "External API Source",
+      "status": "FAILED",
+      "error": "External API source test failed: No module named 'sklearn'",
+      "execution_time": 0
+    },
+    {
+      "name": "Unified Data Manager",
+      "status": "FAILED",
+      "error": "Unified data manager test failed: No module named 'sklearn'",
+      "execution_time": 0
+    },
+    {
+      "name": "Modular Analytics Engine",
+      "status": "FAILED",
+      "error": "Modular analytics engine test failed: No module named 'sklearn'",
+      "execution_time": 0
+    },
+    {
+      "name": "End-to-End Workflow",
+      "status": "FAILED",
+      "error": "End-to-end workflow test failed: No module named 'sklearn'",
+      "execution_time": 0
+    }
+  ],
+  "start_time": "2026-01-17T02:51:06.600010",
+  "end_time": "2026-01-17T02:51:06.976113",
+  "performance_metrics": {
+    "total_execution_time": 0,
+    "average_test_time": 0.0,
+    "fastest_test": "Data Source Registration",
+    "slowest_test": "Data Source Registration"
+  }
+}

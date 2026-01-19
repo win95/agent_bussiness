@@ -1,0 +1,321 @@
+# AGENTS.md - Hotel AI System Development Guide
+
+This file contains essential information for agentic coding agents working in the Hotel AI repository.
+
+## Project Overview
+
+Hotel AI is a FastAPI + LangGraph dynamic workflow system for hotel operations. It integrates with ERP systems (Tryton/ERPNext) and provides AI-powered task automation, agent management, and real-time workflow execution.
+
+## Build & Development Commands
+
+### Docker Development
+```bash
+# Start all services in development mode
+docker-compose -f docker-compose-dev.yml up --build
+
+# Start specific services
+docker-compose up ai-app ai-db redis
+
+# View logs
+docker-compose logs -f ai-app
+```
+
+### Local Development
+```bash
+# Navigate to app directory
+cd hotel-ai-app
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Run FastAPI development server
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+
+# Database initialization (Neo4j)
+# Neo4j handles schema automatically via Neo4jCheckpointSaver and Neo4jAgentManager
+# No manual migrations needed
+```
+
+### Testing
+```bash
+# No formal test suite currently exists
+# To run tests when implemented:
+pytest tests/ -v
+pytest tests/test_specific.py::test_function -v  # Single test
+```
+
+### Linting & Formatting
+```bash
+# No formal linting configuration currently exists
+# Recommended tools to add:
+# black .           # Code formatting
+# isort .           # Import sorting
+# flake8 .          # Linting
+# mypy .            # Type checking
+```
+
+## Code Architecture
+
+### Core Structure
+```
+hotel-ai-app/app/
+├── main.py                 # FastAPI app entry point
+├── core/
+│   ├── config.py          # Pydantic settings management
+│   ├── security.py        # Authentication/security utilities
+│   └── neo4j_db.py        # Neo4j graph database connection
+├── agents/
+│   └── neo4j_agent_manager.py   # Neo4j-based agent management
+├── workflows/
+│   ├── neo4j_checkpointer.py  # LangGraph Neo4j checkpointer
+│   └── dynamic/           # Dynamic workflow system
+│       ├── graph.py       # Main LangGraph definition
+│       ├── state.py       # TypedDict state definition
+│       ├── dispatcher.py  # Request analysis & parallel execution
+│       ├── execute_task.py # Task execution logic
+│       └── validate.py    # Input validation
+├── api/routes/
+│   ├── router.py          # Main API router
+│   └── dynamic.py         # Dynamic workflow endpoints
+├── tools/
+│   └── tool_registry.py   # Business tool registration
+└── templates/
+    ├── loader.py          # YAML template loading system
+    └── data/              # YAML files for prompts, tasks, messages
+```
+
+## Code Style Guidelines
+
+### Import Organization
+```python
+# Standard library imports first
+import os
+from datetime import datetime
+from typing import List, Dict, Optional
+
+# Third-party imports
+from fastapi import FastAPI
+from sqlalchemy import Column, Integer, String
+from langgraph.graph import StateGraph, START, END
+
+# Local imports - use absolute imports from app root
+from app.core.config import settings
+from app.agents.database import AIAgent
+from app.workflows.dynamic.state import DynamicWorkflowState
+```
+
+### Type Hints
+- Use type hints consistently throughout the codebase
+- Prefer `Optional[T]` over `Union[T, None]`
+- Use `TypedDict` for state objects in LangGraph workflows
+- Use `Annotated` for complex field types in state
+
+```python
+from typing import TypedDict, Annotated, Optional, List, Dict, Any
+from langchain_core.messages import AnyMessage
+from langgraph.graph.message import add_messages
+
+class DynamicWorkflowState(TypedDict):
+    messages: Annotated[List[AnyMessage], add_messages]
+    request_text: str
+    assigned_agent_id: Optional[str]
+```
+
+### Naming Conventions
+- **Classes**: PascalCase (e.g., `AgentManager`, `DynamicWorkflowState`)
+- **Functions/Variables**: snake_case (e.g., `assign_agent_to_task`, `workflow_status`)
+- **Constants**: UPPER_SNAKE_CASE (e.g., `NEO4J_URI`, `DEFAULT_TIMEOUT`)
+- **Private methods**: prefix with underscore (e.g., `_validate_input`)
+- **Database models**: PascalCase (e.g., `AIAgent`, `ChatHistory`)
+
+### Error Handling
+```python
+# Use proper exception handling with logging
+import logging
+
+logger = logging.getLogger(__name__)
+
+async def assign_agent(self, agent_id: str) -> bool:
+    try:
+        # Business logic here
+        await self.set_agent_status(agent_id, "busy")
+        return True
+    except ValueError as e:
+        logger.error(f"Invalid agent status: {e}")
+        raise
+    except Exception as e:
+        logger.error(f"Failed to assign agent {agent_id}: {e}")
+        return False
+```
+
+### Async/Await Patterns
+- All database operations must be async
+- Use `async with` for database sessions
+- FastAPI endpoints should be async
+
+```python
+async def find_ready_agents(self, group: str, limit: int = 5) -> List[Dict]:
+    async with AsyncSessionLocal() as session:
+        stmt = select(AIAgent).where(AIAgent.status == "ready")
+        result = await session.execute(stmt)
+        return result.scalars().all()
+```
+
+### Configuration Management
+- Use Pydantic BaseSettings for all configuration
+- Environment variables should be UPPER_SNAKE_CASE
+- Provide sensible defaults in settings class
+
+```python
+from pydantic_settings import BaseSettings
+from pydantic import Field
+
+class Settings(BaseSettings):
+    APP_NAME: str = "Hotel AI System"
+    DEBUG: bool = False
+    # PostgreSQL URL removed - using Neo4j exclusively
+    # AI_POSTGRES_URL: str = Field(
+    #     "postgresql+asyncpg://postgres:postgres@localhost:5432/hotel_ai_db"
+    # )
+    
+    class Config:
+        env_file = ".env"
+        case_sensitive = True
+```
+
+## Database Patterns
+
+### SQLAlchemy Models
+- Use `AsyncAttrs` and `DeclarativeBase` for async models
+- Include proper column types and constraints
+- Add `__repr__` methods for debugging
+
+```python
+from sqlalchemy.ext.asyncio import AsyncAttrs
+from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy import Column, Integer, String, DateTime, JSON
+
+class Base(AsyncAttrs, DeclarativeBase):
+    pass
+
+class AIAgent(Base):
+    __tablename__ = "ai_agent"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    erp_agent_id = Column(String(100), unique=True, nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    status = Column(String(20), default="offline")
+    
+    def __repr__(self):
+        return f"<AIAgent {self.name} ({self.status})>"
+```
+
+### Database Sessions
+- Use the session factory from `app.core.ai_db`
+- Always use async context managers
+
+```python
+from app.core.neo4j_db import neo4j_manager
+
+async def update_agent_status(agent_id: str, status: str):
+    async with neo4j_manager.get_session() as session:
+        # Neo4j operations here
+        await session.run("""
+            MATCH (a:Agent {id: $agent_id})
+            SET a.status = $status, a.updated_at = datetime()
+        """, agent_id=agent_id, status=status)
+```
+
+## LangGraph Workflow Patterns
+
+### State Definition
+- Use `TypedDict` for state objects
+- Include `messages` field with `add_messages` annotation
+- Add timestamps for audit trails
+
+### Node Functions
+- Accept state as parameter and return updated state
+- Use descriptive function names
+- Add proper logging
+
+```python
+async def execute_task(state: DynamicWorkflowState) -> DynamicWorkflowState:
+    """Execute the assigned task and update state"""
+    logger.info(f"Executing task for thread {state['thread_id']}")
+    
+    # Task execution logic
+    state["workflow_status"] = "executing"
+    state["updated_at"] = datetime.utcnow().isoformat()
+    
+    return state
+```
+
+## API Patterns
+
+### FastAPI Endpoints
+- Use async endpoint functions
+- Include proper error handling
+- Return structured responses
+
+```python
+from fastapi import APIRouter, HTTPException
+from typing import Dict, Any
+
+router = APIRouter()
+
+@router.post("/dynamic/request")
+async def create_dynamic_request(request_data: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        # Process request
+        result = await process_dynamic_request(request_data)
+        return {"status": "success", "data": result}
+    except Exception as e:
+        logger.error(f"Dynamic request failed: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
+```
+
+## Environment Configuration
+
+### Required Environment Variables
+- `NEO4J_URI`: Neo4j connection URI (default: neo4j://neo4j:7687)
+- `NEO4J_USERNAME`: Neo4j username (default: neo4j)
+- `NEO4J_PASSWORD`: Neo4j password (must be set)
+- `ERP_TYPE`: "tryton" or "erpnext"
+- `LANGCHAIN_API_KEY`: LangSmith tracing key
+- `REDIS_URL`: Redis connection string
+
+### Optional Variables
+- `DEBUG`: Enable debug mode (default: False)
+- `LLM_MODEL`: LLM model name (default: "llama3")
+- `LLM_TEMPERATURE`: LLM temperature (default: 0.1)
+
+## Development Workflow
+
+1. **Database Changes**: Update models, run migrations
+2. **New Workflow Nodes**: Add to `workflows/dynamic/`, update graph.py
+3. **API Endpoints**: Add to appropriate route file
+4. **Business Tools**: Register in `tool_registry.py`
+5. **Templates**: Add YAML files to `templates/data/`
+
+## Key Dependencies
+
+- **FastAPI**: Web framework
+- **LangGraph**: Workflow orchestration
+- **Pydantic**: Data validation/settings
+- **Neo4j**: Graph database for agents and workflows
+- **Redis**: Caching/sessions
+
+## Security Notes
+
+- Never commit secrets or API keys
+- Use environment variables for sensitive data
+- Implement proper authentication in production
+- Validate all user inputs
+
+## Performance Considerations
+
+- Use async/await throughout
+- Implement proper database indexing
+- Use Redis for caching frequently accessed data
+- Monitor agent assignment performance
+- Use connection pooling for database operations

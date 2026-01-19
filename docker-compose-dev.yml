@@ -1,0 +1,57 @@
+# docker-compose.yml
+version: "3.9"
+
+services:
+
+  redis-queue:
+    image: redis:7-alpine
+    networks:
+      - hotel_network
+
+  redis-cache:
+    image: redis:7-alpine
+    networks:
+      - hotel_network
+
+  redis:
+    image: redis:7-alpine
+    networks:
+      - hotel_network
+
+  ai-app:
+    build: .
+    container_name: hotel-app
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
+    environment:
+      # AI_POSTGRES_URL removed - using Neo4j exclusively
+      # - AI_POSTGRES_URL=postgresql+asyncpg://postgres:postgres@192.168.19.141:5432/hotel_ai_db
+      - ERPNEXT_URL=http://erpnext:8000
+      - ERPNEXT_API_KEY=${ERPNEXT_API_KEY}
+      - ERPNEXT_API_SECRET=${ERPNEXT_API_SECRET}
+      - REDIS_URL=redis://redis:6379/0
+      - LANGCHAIN_TRACING_V2=true
+      - LANGCHAIN_API_KEY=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
+      - LANGCHAIN_PROJECT=pr-aching-adrenalin-19
+      - LANGCHAIN_ENDPOINT="https://api.smith.langchain.com"
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./hotel-ai-app:/app
+      # Removed Alembic configurations (PostgreSQL not used)
+      # - ./alembic.ini:/app/alembic.ini
+      # - ./migrations:/app/migrations
+    depends_on:
+      redis:
+        condition: service_started
+    networks:
+      - hotel_network
+
+
+
+networks:
+  hotel_network:
+    driver: bridge
+    name: hotel_network
+
+volumes:
+  ai-db-data:
