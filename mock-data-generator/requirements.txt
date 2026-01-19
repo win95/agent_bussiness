@@ -1,0 +1,26 @@
+# mock-data-generator/requirements.txt
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+neo4j>=5.25.0
+pydantic>=2.4.0
+faker>=18.0.0
+pyyaml>=6.0.0
+aiohttp>=3.8.0
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+httpx>=0.24.0
+jinja2>=3.1.0
+click>=8.0.0
+rich>=13.0.0
+typer>=0.7.0
+
+# Data Science & Analysis (optional)
+numpy>=1.24.0
+pandas>=1.5.0
+scikit-learn>=1.3.0
+tensorflow>=2.15.0
+
+# LangSmith Integration for Virtualization Enhancement
+langsmith>=0.1.0
+langchain>=0.2.0
+langchain-core>=0.2.0
