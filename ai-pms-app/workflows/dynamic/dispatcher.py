@@ -54,6 +54,7 @@ class InitialAnalysis(BaseModel):
     requires_rooms: bool = Field(description="Whether this involves room operations")
     requires_guests: bool = Field(description="Whether this involves guest operations")
     requires_pricing: bool = Field(description="Whether this involves pricing")
+    requires_operations: bool = Field(description="Whether this involves operations analytics")
 
 # Hotel domain specific prompts
 HOTEL_SYSTEM_PROMPT = """
@@ -91,6 +92,22 @@ Available hotel tasks:
 8. **check_out_guest** - Process guest check-out
    - Parameters: booking_id, room_number, guest_name
    - Example: "Check out from room 204"
+
+9. **predict_maintenance** - Predictive maintenance analysis
+   - Parameters: equipment_id, location, horizon_days
+   - Example: "Check HVAC maintenance needs for next week"
+
+10. **analyze_quality_metrics** - Quality trend analysis
+   - Parameters: time_period, location
+   - Example: "Analyze quality metrics for this month"
+
+11. **optimize_resources** - Resource optimization recommendations
+   - Parameters: category, timeframe
+   - Example: "Optimize inventory for room supplies"
+
+12. **analyze_staff_performance** - Staff performance analysis
+   - Parameters: employee_id, time_period
+   - Example: "Analyze performance of front desk staff"
 
 Classify the request and extract parameters. Be precise and handle natural language variations.
 """
@@ -132,7 +149,19 @@ async def analyze_initial_request(state: dict) -> dict:
         elif "change" in request_text or "modify" in request_text:
             selected_task = "modify_reservation"
             hotel_intent = "modification_request"
-        elif "check in" in request_text or "checking in" in request_text:
+        elif "maintenance" in request_text or "equipment" in request_text or "hvac" in request_text:
+            selected_task = "predict_maintenance"
+            hotel_intent = "maintenance_request"
+        elif "quality" in request_text or "satisfaction" in request_text or "metrics" in request_text:
+            selected_task = "analyze_quality_metrics"
+            hotel_intent = "quality_analysis_request"
+        elif "optimize" in request_text or "resource" in request_text or "inventory" in request_text:
+            selected_task = "optimize_resources"
+            hotel_intent = "resource_optimization_request"
+        elif "performance" in request_text or "staff" in request_text or "employee" in request_text:
+            selected_task = "analyze_staff_performance"
+            hotel_intent = "staff_performance_request"
+        elif "check" in request_text or "checking in" in request_text:
             selected_task = "check_in_guest"
             hotel_intent = "check_in_request"
         elif "check out" in request_text or "checking out" in request_text:
@@ -152,7 +181,8 @@ async def analyze_initial_request(state: dict) -> dict:
             "hotel_intent": hotel_intent,
             "requires_rooms": selected_task in ["check_availability", "calculate_pricing", "create_reservation", "modify_reservation"],
             "requires_guests": selected_task in ["create_reservation", "modify_reservation", "check_in_guest", "check_out_guest", "guest_services"],
-            "requires_pricing": selected_task in ["calculate_pricing", "create_reservation"]
+            "requires_pricing": selected_task in ["calculate_pricing", "create_reservation"],
+            "requires_operations": selected_task in ["predict_maintenance", "analyze_quality_metrics", "optimize_resources", "analyze_staff_performance"]
         }
     else:
         # Real LLM analysis
@@ -171,7 +201,8 @@ async def analyze_initial_request(state: dict) -> dict:
                 "hotel_intent": analysis.hotel_intent,
                 "requires_rooms": analysis.requires_rooms,
                 "requires_guests": analysis.requires_guests,
-                "requires_pricing": analysis.requires_pricing
+                "requires_pricing": analysis.requires_pricing,
+                "requires_operations": getattr(analysis, 'requires_operations', False)
             }
         except Exception as e:
             logger.error(f"LLM analysis failed: {e}")
@@ -183,7 +214,8 @@ async def analyze_initial_request(state: dict) -> dict:
                 "hotel_intent": "fallback_analysis",
                 "requires_rooms": True,
                 "requires_guests": False,
-                "requires_pricing": False
+                "requires_pricing": False,
+                "requires_operations": False
             }
 
     # Update state with enhanced hotel context
@@ -198,6 +230,7 @@ async def analyze_initial_request(state: dict) -> dict:
         "requires_rooms": analysis_data["requires_rooms"],
         "requires_guests": analysis_data["requires_guests"],
         "requires_pricing": analysis_data["requires_pricing"],
+        "requires_operations": analysis_data["requires_operations"],
         "intent_type": analysis_data["hotel_intent"]
     }
     

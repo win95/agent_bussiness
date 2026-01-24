@@ -13,6 +13,8 @@ import asyncio
 from services.pricing.pricing_service import PricingService
 from services.reservations.reservation_service import ReservationService
 from services.rooms.room_service import RoomService
+from saga.core.saga_orchestrator import SagaOrchestrator
+from core.neo4j_db import neo4j_manager
 
 logger = logging.getLogger(__name__)
 
@@ -67,8 +69,11 @@ class ServiceRegistry:
                 # Define initialization order (dependencies first)
                 self._initialization_order = [
                     'pricing',      # No dependencies
+                    'neo4j',        # For saga orchestrator and analytics
+                    'saga',         # Depends on Neo4j
+                    'analytics',     # Depends on Neo4j and data manager
                     'rooms',        # Depends on pricing
-                    'reservations'  # Depends on pricing and rooms
+                    'reservations'  # Depends on pricing, rooms, and saga
                 ]
                 
                 # Initialize services in order
@@ -95,22 +100,61 @@ class ServiceRegistry:
             if service_name == 'pricing':
                 service = PricingService()
                 
+            elif service_name == 'neo4j':
+                service = neo4j_manager
+                
+            elif service_name == 'saga':
+                neo4j_service = self.get_service('neo4j')
+                service = SagaOrchestrator(neo4j_service)
+                
             elif service_name == 'rooms':
                 pricing_service = self.get_service('pricing')
                 service = RoomService(pricing_service)
                 
             elif service_name == 'reservations':
                 pricing_service = self.get_service('pricing')
-                service = ReservationService(pricing_service)
+                try:
+                    saga_orchestrator = self.get_service('saga')  # NEW!
+                except ValueError:
+                    # Saga orchestrator not yet available
+                    saga_orchestrator = None
+                service = ReservationService(pricing_service, saga_orchestrator)  # UPDATED!
+                
+            elif service_name == 'analytics':
+                from analytics.operations_analytics import OperationsAnalytics
+                from analytics.data import UnifiedDataManager
+                from core.config import settings
+                
+                # Initialize data manager first
+                data_manager = UnifiedDataManager()
+                try:
+                    await data_manager.initialize()
+                except Exception as e:
+                    logger.warning(f"Data manager initialization failed: {e}")
+                
+                # Get LLM configuration
+                llm_config = {
+                    'provider': getattr(settings, 'LLM_PROVIDER', 'ollama'),
+                    'model': getattr(settings, 'LLM_MODEL', 'llama3'),
+                    'temperature': getattr(settings, 'LLM_TEMPERATURE', 0.1)
+                }
+                
+                service = OperationsAnalytics(data_manager, llm_config)
                 
             else:
                 raise ValueError(f"Unknown service: {service_name}")
             
             # Test service health
             if hasattr(service, 'health_check'):
-                health_ok = await service.health_check()
-                if not health_ok:
-                    logger.warning(f"Service {service_name} health check failed during initialization")
+                try:
+                    health_ok = await service.health_check()
+                    if not health_ok:
+                        logger.warning(f"Service {service_name} health check failed during initialization")
+                except Exception as e:
+                    logger.warning(f"Health check failed for {service_name}: {e}")
+            else:
+                # Services without health_check are considered healthy
+                logger.debug(f"Service {service_name} has no health check method")
             
             self._services[service_name] = service
             
@@ -141,6 +185,22 @@ class ServiceRegistry:
     async def get_room_service(self) -> RoomService:
         """Get room service instance"""
         return self.get_service('rooms')
+    
+    async def get_saga_orchestrator(self):
+        """Get saga orchestrator instance"""
+        try:
+            return self.get_service('saga')
+        except ValueError:
+            # Saga orchestrator not initialized yet
+            return None
+    
+    async def get_operations_analytics(self):
+        """Get operations analytics instance"""
+        try:
+            return self.get_service('analytics')
+        except ValueError:
+            # Operations analytics not initialized yet
+            return None
     
     async def health_check(self) -> Dict[str, Any]:
         """Check health of all registered services"""

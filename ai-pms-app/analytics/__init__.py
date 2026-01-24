@@ -46,6 +46,12 @@ except ImportError:
     BookingSchema = None
     OperationalSchema = None
 
+try:
+    from .operations_analytics import OperationsAnalytics, OperationsInsight
+except ImportError:
+    OperationsAnalytics = None
+    OperationsInsight = None
+
 __all__ = [
     # Legacy ML Models (being refactored)
     "BaseMLModel",
@@ -70,7 +76,11 @@ __all__ = [
     "BookingSchema", 
     "OperationalSchema",
     "KnowledgeGraphSource",
-    "ExternalAPISource"
+    "ExternalAPISource",
+    
+    # Operations Analytics
+    "OperationsAnalytics",
+    "OperationsInsight"
 ]
 
 __version__ = "2.0.0"

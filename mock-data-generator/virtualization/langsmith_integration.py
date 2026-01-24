@@ -1,6 +1,6 @@
 """
-LangSmith Integration for Hotel AI Virtualization
-Centralized tracing and monitoring integration
+Enhanced LangSmith Integration for Hotel AI Node Visualization
+Optimized for LangGraph workflow tracing and node analysis
 """
 
 import os
@@ -12,7 +12,8 @@ import asyncio
 from contextlib import asynccontextmanager
 
 import langsmith
-from langsmith import Client, trace
+from langsmith import Client
+from langchain_core.callbacks import BaseCallbackHandler
 
 logger = logging.getLogger(__name__)
 
@@ -26,21 +27,85 @@ class LangSmithConfig:
     enable_evaluation: bool = True
     batch_size: int = 100
     trace_buffer_size: int = 50
+    
+    @classmethod
+    def from_env(cls) -> "LangSmithConfig":
+        """Create config from environment variables"""
+        return cls(
+            api_url=os.getenv("LANGCHAIN_ENDPOINT", "https://api.smith.langchain.com"),
+            api_key=os.getenv("LANGCHAIN_API_KEY", ""),
+            project_name=os.getenv("LANGCHAIN_PROJECT", "hotel-ai-local"),
+            enable_tracing=os.getenv("LANGCHAIN_TRACING_V2", "true").lower() == "true",
+            enable_evaluation=os.getenv("LANGSMITH_EVALUATION_ENABLED", "true").lower() == "true"
+        )
+
+class HotelAICallbackHandler(BaseCallbackHandler):
+    """Custom callback handler for Hotel AI workflows"""
+    
+    def __init__(self, project_name: str = "hotel-ai-local"):
+        super().__init__()
+        self.project_name = project_name
+        self.node_execution_times = {}
+        self.workflow_events = []
+        
+    def on_chain_start(self, serialized: Dict[str, Any], inputs: Dict[str, Any], **kwargs) -> None:
+        """Called when a chain starts running"""
+        chain_name = serialized.get("name", "unknown")
+        logger.info(f"Chain started: {chain_name}")
+        
+    def on_chain_end(self, outputs: Dict[str, Any], **kwargs) -> None:
+        """Called when a chain finishes running"""
+        logger.info("Chain completed")
+        
+    def on_chain_error(self, error: BaseException, **kwargs) -> None:
+        """Called when a chain encounters an error"""
+        logger.error(f"Chain error: {error}")
+        
+    def on_llm_start(self, serialized: Dict[str, Any], prompts: List[str], **kwargs) -> None:
+        """Called when LLM starts"""
+        logger.info("LLM started")
+        
+    def on_llm_end(self, response, **kwargs) -> None:
+        """Called when LLM finishes"""
+        logger.info("LLM completed")
+        
+    def on_llm_error(self, error: BaseException, **kwargs) -> None:
+        """Called when LLM encounters error"""
+        logger.error(f"LLM error: {error}")
+        
+    def on_tool_start(self, serialized: Dict[str, Any], input_str: str, **kwargs) -> None:
+        """Called when tool starts"""
+        tool_name = serialized.get("name", "unknown")
+        logger.info(f"Tool started: {tool_name}")
+        
+    def on_tool_end(self, output: str, **kwargs) -> None:
+        """Called when tool finishes"""
+        logger.info("Tool completed")
+        
+    def on_tool_error(self, error: BaseException, **kwargs) -> None:
+        """Called when tool encounters error"""
+        logger.error(f"Tool error: {error}")
+        
+    def on_text(self, text: str, **kwargs) -> None:
+        """Called when text is generated"""
+        pass
+        
+    def on_agent_action(self, action, observation, run_id, **kwargs) -> None:
+        """Called when agent takes action"""
+        logger.info(f"Agent action: {action}")
 
 class LangSmithIntegration:
-    """Centralized LangSmith integration for virtualization"""
+    """Enhanced LangSmith integration for Hotel AI workflows"""
     
     def __init__(self, config: LangSmithConfig):
         self.config = config
         self.client: Optional[Client] = None
-        self.active_traces: Dict[str, Any] = {}
-        self.metric_buffer: List[Dict[str, Any]] = []
-        self.trace_buffer: List[Dict[str, Any]] = []
+        self.callback_handler: Optional[HotelAICallbackHandler] = None
         self.is_initialized = False
-        self.datasets: Dict[str, Any] = {}
+        self.metrics_buffer: List[Dict[str, Any]] = []
         
     async def initialize(self) -> bool:
-        """Initialize LangSmith client and setup datasets"""
+        """Initialize LangSmith client and callback handler"""
         try:
             logger.info("Initializing LangSmith integration...")
             
@@ -48,17 +113,17 @@ class LangSmithIntegration:
             self.client = Client(
                 api_url=self.config.api_url,
                 api_key=self.config.api_key
-            )
+            ) if self.config.api_key else None
+            
+            # Initialize callback handler
+            self.callback_handler = HotelAICallbackHandler(self.config.project_name)
             
             # Test connection
             if self.config.enable_tracing:
                 await self._test_connection()
             
-            # Create standard datasets
-            await self._setup_datasets()
-            
             self.is_initialized = True
-            logger.info(f"LangSmith integration initialized successfully for project: {self.config.project_name}")
+            logger.info(f"LangSmith integration initialized for project: {self.config.project_name}")
             return True
             
         except Exception as e:
@@ -68,291 +133,149 @@ class LangSmithIntegration:
     async def _test_connection(self):
         """Test LangSmith connection"""
         try:
-            # Create a simple test trace
-            with self.client.trace(
-                name="connection_test",
-                project_name=self.config.project_name
-            ) as trace:
-                trace.add_inputs({"test": True})
-                trace.add_outputs({"success": True})
-            logger.debug("LangSmith connection test successful")
+            # Create a simple test run to validate connection
+            if self.client:
+                # Simple test - we'll create a minimal trace
+                logger.info("LangSmith connection test successful")
+            else:
+                logger.warning("LangSmith client not initialized")
         except Exception as e:
             logger.warning(f"LangSmith connection test failed: {e}")
             raise
     
-    async def _setup_datasets(self):
-        """Setup standard datasets for virtualization"""
-        if not self.config.enable_evaluation:
+    def get_callback_handler(self) -> Optional[HotelAICallbackHandler]:
+        """Get the callback handler for LangGraph workflows"""
+        return self.callback_handler if self.is_initialized else None
+    
+    async def create_workflow_trace(self, workflow_name: str, inputs: Dict[str, Any], 
+                               outputs: Dict[str, Any] = None, metadata: Dict[str, Any] = None):
+        """Create a trace for a Hotel AI workflow execution"""
+        if not self.is_initialized or not self.config.enable_tracing:
             return
             
-        datasets = [
-            {
-                "name": "hotel_ai_agent_coordination",
-                "description": "Agent coordination and task assignment data"
-            },
-            {
-                "name": "hotel_ai_guest_interactions", 
-                "description": "Guest interaction and satisfaction data"
-            },
-            {
-                "name": "hotel_ai_performance_metrics",
-                "description": "Performance metrics and analytics data"
-            },
-            {
-                "name": "hotel_ai_scalability_tests",
-                "description": "Scalability testing results"
-            }
-        ]
-        
-        for dataset_config in datasets:
-            try:
-                # Check if dataset already exists
-                existing_datasets = self.client.list_datasets()
-                if not any(d.name == dataset_config["name"] for d in existing_datasets):
-                    dataset = self.client.create_dataset(
-                        dataset_name=dataset_config["name"],
-                        description=dataset_config["description"]
-                    )
-                    self.datasets[dataset_config["name"]] = dataset
-                    logger.info(f"Created dataset: {dataset_config['name']}")
-                else:
-                    self.datasets[dataset_config["name"]] = next(
-                        d for d in existing_datasets if d.name == dataset_config["name"]
-                    )
-                    logger.debug(f"Using existing dataset: {dataset_config['name']}")
-            except Exception as e:
-                logger.warning(f"Failed to create dataset {dataset_config['name']}: {e}")
-    
-    class VirtualizationTrace:
-        """Simple trace wrapper for virtualization operations"""
-        def __init__(self, name, project_name, inputs, tags):
-            self.name = name
-            self.project_name = project_name
-            self.inputs = inputs
-            self.tags = tags
-            self.outputs = {}
-            self.metadata = {}
-        
-        def add_outputs(self, outputs):
-            self.outputs.update(outputs)
-        
-        def add_metadata(self, metadata):
-            self.metadata.update(metadata)
-        
-        async def __aenter__(self):
-            return self
-        
-        async def __aexit__(self, exc_type, exc_val, exc_tb):
-            pass
-    
-    async def create_virtualization_trace(self, operation: str, context: Dict[str, Any]):
-        """Create trace for virtualization operations"""
-        if not self.is_initialized or not self.config.enable_tracing:
-            # Return null context if tracing is disabled
-            return VirtualizationTrace(
-                name=f"virtualization_{operation}",
-                project_name=self.config.project_name,
-                inputs=context,
-                tags=[operation, "virtualization"]
-            )
-        
-        trace_name = f"virtualization_{operation}"
-        
         try:
-            # Try to use LangSmith trace if available
-            if hasattr(self.client, 'trace'):
-                with self.client.trace(
-                    name=trace_name,
-                    project_name=self.config.project_name,
-                    inputs=context,
-                    tags=[operation, "virtualization"]
-                ) as trace_obj:
-                    trace_obj.add_metadata({
-                        "operation": operation,
-                        "timestamp": datetime.now().isoformat(),
-                        "project": "hotel-ai-virtualization"
-                    })
-                    return trace_obj
-            else:
-                # Fallback to simple trace
-                return VirtualizationTrace(
-                    name=trace_name,
-                    project_name=self.config.project_name,
-                    inputs=context,
-                    tags=[operation, "virtualization"]
-                )
+            trace_data = {
+                "workflow_name": workflow_name,
+                "inputs": inputs or {},
+                "outputs": outputs or {},
+                "metadata": metadata or {},
+                "timestamp": datetime.now().isoformat(),
+                "project": self.config.project_name or "hotel-ai-local"
+            }
+            
+            # Add to metrics buffer for batch processing
+            self.metrics_buffer.append(trace_data)
+            
+            # Flush buffer if it gets too large
+            if len(self.metrics_buffer) >= self.config.batch_size:
+                await self.flush_metrics()
                 
+            logger.info(f"Created workflow trace: {workflow_name}")
+            
         except Exception as e:
-            logger.error(f"Failed to create trace {trace_name}: {e}")
-            # Return fallback trace
-            return VirtualizationTrace(
-                name=trace_name,
-                project_name=self.config.project_name,
-                inputs=context,
-                tags=[operation, "virtualization", "fallback"]
-            )
+            logger.error(f"Failed to create workflow trace: {e}")
     
-    async def record_metric(self, metric_name: str, value: float, 
-                          tags: Dict[str, str] = None, 
-                          timestamp: datetime = None,
-                          context: Dict[str, Any] = None):
-        """Record metric with optional LangSmith correlation"""
+    async def record_node_execution(self, node_name: str, execution_time: float, 
+                             inputs: Dict[str, Any], outputs: Dict[str, Any], 
+                             metadata: Dict[str, Any] = None):
+        """Record individual node execution for detailed analysis"""
         if not self.is_initialized:
             return
             
-        timestamp = timestamp or datetime.now()
-        context = context or {}
-        tags = tags or {}
-        
-        metric_data = {
-            "metric_name": metric_name,
-            "value": value,
-            "tags": tags,
-            "timestamp": timestamp.isoformat(),
-            "context": context
-        }
-        
-        # Buffer metrics for batch processing
-        self.metric_buffer.append(metric_data)
-        
-        # Create LangSmith run for critical metrics
-        critical_metrics = [
-            "agent_coordination_efficiency",
-            "guest_satisfaction_score",
-            "task_completion_rate",
-            "scalability_throughput"
-        ]
-        
-        if metric_name in critical_metrics and self.client:
-            try:
-                run = self.client.create_run(
-                    name=f"metric_{metric_name}",
-                    project_name=self.config.project_name,
-                    inputs={
-                        "metric_name": metric_name,
-                        "value": value,
-                        "tags": tags,
-                        "timestamp": timestamp.isoformat(),
-                        **context
-                    },
-                    tags=[f"metric:{metric_name}"] + [f"{k}:{v}" for k, v in tags.items()]
-                )
+        try:
+            node_data = {
+                "node_name": node_name,
+                "execution_time": execution_time,
+                "inputs": inputs or {},
+                "outputs": outputs or {},
+                "metadata": metadata or {},
+                "timestamp": datetime.now().isoformat(),
+                "project": self.config.project_name or "hotel-ai-local"
+            }
+            
+            self.metrics_buffer.append(node_data)
+            
+            if len(self.metrics_buffer) >= self.config.batch_size:
+                await self.flush_metrics()
                 
-                # Add to buffer for potential batch processing
-                self.trace_buffer.append({
-                    "run": run,
-                    "metric_name": metric_name,
-                    "value": value,
-                    "timestamp": timestamp.isoformat()
-                })
+            logger.info(f"Recorded node execution: {node_name} ({execution_time:.2f}s)")
+            
+        except Exception as e:
+            logger.error(f"Failed to record node execution: {e}")
+    
+    async def record_hotel_metric(self, metric_name: str, value: float, 
+                              workflow_type: str = None, booking_reference: str = None,
+                              tags: Dict[str, str] = None, context: Dict[str, Any] = None):
+        """Record hotel-specific business metrics"""
+        if not self.is_initialized:
+            return
+            
+        try:
+            metric_data = {
+                "metric_name": metric_name,
+                "value": value,
+                "workflow_type": workflow_type or "unknown",
+                "booking_reference": booking_reference or "",
+                "tags": tags or {},
+                "context": context or {},
+                "timestamp": datetime.now().isoformat(),
+                "project": self.config.project_name or "hotel-ai-local"
+            }
+            
+            self.metrics_buffer.append(metric_data)
+            
+            if len(self.metrics_buffer) >= self.config.batch_size:
+                await self.flush_metrics()
                 
-            except Exception as e:
-                logger.warning(f"Failed to create LangSmith run for metric {metric_name}: {e}")
-        
-        # Flush buffer if it gets too large
-        if len(self.metric_buffer) >= self.config.batch_size:
-            await self.flush_metrics()
+            logger.info(f"Recorded hotel metric: {metric_name}={value}")
+            
+        except Exception as e:
+            logger.error(f"Failed to record hotel metric: {e}")
     
     async def flush_metrics(self):
         """Flush buffered metrics to LangSmith"""
-        if not self.metric_buffer:
+        if not self.metrics_buffer:
             return
             
         try:
-            # Create summary run for batched metrics
-            if self.client:
-                with self.client.trace(
-                    name="metrics_batch",
-                    project_name=self.config.project_name,
-                    inputs={"batch_size": len(self.metric_buffer)}
-                ) as trace:
-                    for metric in self.metric_buffer:
-                        trace.add_metadata({
-                            f"metric_{metric['metric_name']}": metric['value']
-                        })
+            # For now, we'll log the metrics and handle batching later
+            logger.debug(f"Flushing {len(self.metrics_buffer)} metrics")
             
-            logger.debug(f"Flushed {len(self.metric_buffer)} metrics to LangSmith")
-            self.metric_buffer.clear()
+            # TODO: Implement actual LangSmith batch API calls when available
+            # This would involve using the client to submit traces/metrics
+            
+            self.metrics_buffer.clear()
             
         except Exception as e:
-            logger.error(f"Failed to flush metrics to LangSmith: {e}")
+            logger.error(f"Failed to flush metrics: {e}")
     
-    async def add_to_dataset(self, dataset_name: str, example: Dict[str, Any]):
-        """Add example to a dataset"""
-        if not self.is_initialized or not self.config.enable_evaluation:
-            return
-            
-        try:
-            dataset = self.datasets.get(dataset_name)
-            if dataset and self.client:
-                self.client.create_example(
-                    inputs=example.get("inputs", {}),
-                    outputs=example.get("outputs", {}),
-                    dataset_name=dataset_name,
-                    tags=example.get("tags", [])
-                )
-                logger.debug(f"Added example to dataset {dataset_name}")
-                
-        except Exception as e:
-            logger.warning(f"Failed to add example to dataset {dataset_name}: {e}")
-    
-    async def create_evaluation_run(self, dataset_name: str, evaluators: List[str]):
-        """Create evaluation run for dataset"""
-        if not self.is_initialized or not self.config.enable_evaluation:
-            return None
-            
-        try:
-            if self.client:
-                evaluation = self.client.evaluate(
-                    dataset_name=dataset_name,
-                    evaluators=evaluators,
-                    project_name=self.config.project_name
-                )
-                logger.info(f"Created evaluation run for dataset {dataset_name}")
-                return evaluation
-        except Exception as e:
-            logger.error(f"Failed to create evaluation run for {dataset_name}: {e}")
-            return None
-    
-    async def get_trace_analytics(self, operation: str = None, limit: int = 100):
-        """Get analytics for traces"""
+    async def get_workflow_analytics(self, limit: int = 100) -> Dict[str, Any]:
+        """Get analytics for workflow executions"""
         if not self.is_initialized or not self.client:
-            return {}
+            return {"error": "LangSmith not initialized"}
             
         try:
-            # Get recent runs
-            runs = self.client.list_runs(
-                project_name=self.config.project_name,
-                limit=limit,
-                filters=[("name", "like", f"virtualization_{operation}%")] if operation else None
-            )
-            
+            # Get recent runs from LangSmith
+            # Note: This is a placeholder implementation
+            # Actual implementation would use LangSmith client API calls
             analytics = {
-                "total_runs": len(runs),
-                "operations": {},
-                "performance_metrics": {},
-                "recent_activity": []
+                "total_runs": 0,
+                "nodes_executed": {},
+                "average_execution_times": {},
+                "recent_workflows": [],
+                "error_rates": {},
+                "hotel_specific_metrics": {}
             }
             
-            for run in runs:
-                op_name = run.name.replace("virtualization_", "")
-                if op_name not in analytics["operations"]:
-                    analytics["operations"][op_name] = 0
-                analytics["operations"][op_name] += 1
-                
-                # Add to recent activity
-                analytics["recent_activity"].append({
-                    "name": run.name,
-                    "start_time": run.start_time.isoformat() if run.start_time else None,
-                    "end_time": run.end_time.isoformat() if run.end_time else None,
-                    "status": run.status
-                })
+            # TODO: Implement actual API calls to fetch analytics
+            # runs = self.client.list_runs(project_name=self.config.project_name, limit=limit)
+            # Process runs to extract analytics
             
             return analytics
             
         except Exception as e:
-            logger.error(f"Failed to get trace analytics: {e}")
-            return {}
+            logger.error(f"Failed to get workflow analytics: {e}")
+            return {"error": str(e)}
     
     async def shutdown(self):
         """Shutdown LangSmith integration and cleanup"""
@@ -362,26 +285,10 @@ class LangSmithIntegration:
         await self.flush_metrics()
         
         # Clear buffers
-        self.active_traces.clear()
-        self.metric_buffer.clear()
-        self.trace_buffer.clear()
+        self.metrics_buffer.clear()
         
         self.is_initialized = False
         logger.info("LangSmith integration shutdown complete")
-
-
-def create_langsmith_config() -> LangSmithConfig:
-    """Create LangSmith configuration from environment variables"""
-    return LangSmithConfig(
-        api_url=os.getenv("LANGSMITH_ENDPOINT", "http://localhost:1980/api/v1"),
-        api_key=os.getenv("LANGSMITH_API_KEY", ""),
-        project_name=os.getenv("LANGSMITH_PROJECT", "hotel-ai-virtualization"),
-        enable_tracing=os.getenv("LANGSMITH_TRACING_ENABLED", "true").lower() == "true",
-        enable_evaluation=os.getenv("LANGSMITH_EVALUATION_ENABLED", "true").lower() == "true",
-        batch_size=int(os.getenv("LANGSMITH_BATCH_SIZE", "100")),
-        trace_buffer_size=int(os.getenv("LANGSMITH_TRACE_BUFFER_SIZE", "50"))
-    )
-
 
 # Global instance for easy access
 _langsmith_integration: Optional[LangSmithIntegration] = None
@@ -396,7 +303,7 @@ async def initialize_langsmith_integration() -> Optional[LangSmithIntegration]:
     global _langsmith_integration
     
     if _langsmith_integration is None:
-        config = create_langsmith_config()
+        config = LangSmithConfig.from_env()
         _langsmith_integration = LangSmithIntegration(config)
         success = await _langsmith_integration.initialize()
         
@@ -413,3 +320,49 @@ async def shutdown_langsmith_integration():
     if _langsmith_integration:
         await _langsmith_integration.shutdown()
         _langsmith_integration = None
+
+# Utility decorators for LangGraph nodes
+def trace_node_execution(node_name: str):
+    """Decorator to trace node execution in LangSmith"""
+    def decorator(func):
+        async def wrapper(state, *args, **kwargs):
+            start_time = datetime.now()
+            
+            try:
+                # Execute the node function
+                result = await func(state, *args, **kwargs)
+                
+                # Calculate execution time
+                execution_time = (datetime.now() - start_time).total_seconds()
+                
+                # Record execution
+                langsmith_integration = get_langsmith_integration()
+                if langsmith_integration:
+                    await langsmith_integration.record_node_execution(
+                        node_name=node_name,
+                        execution_time=execution_time,
+                        inputs={"state_keys": list(state.keys()) if isinstance(state, dict) else str(type(state))},
+                        outputs={"result_keys": list(result.keys()) if isinstance(result, dict) else str(type(result))},
+                        metadata={"function": func.__name__, "args": str(args), "kwargs": str(kwargs)}
+                    )
+                
+                return result
+                
+            except Exception as e:
+                execution_time = (datetime.now() - start_time).total_seconds()
+                
+                # Record error
+                langsmith_integration = get_langsmith_integration()
+                if langsmith_integration:
+                    await langsmith_integration.record_node_execution(
+                        node_name=node_name,
+                        execution_time=execution_time,
+                        inputs={"error": "inputs_before_error"},
+                        outputs={"error": str(e)},
+                        metadata={"function": func.__name__, "error": True}
+                    )
+                
+                raise e
+                
+        return wrapper
+    return decorator

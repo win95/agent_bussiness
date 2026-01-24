@@ -5,9 +5,12 @@ Task execution node - calls the appropriate business tool action
 
 from tools.tool_registry import tool_registry
 from templates.loader import TemplateLoader
+from .langsmith_integration import trace_node_execution
 import logging
 logger = logging.getLogger(__name__)
 
+@trace_node_execution("execute_task")
+@trace_node_execution("execute_task")
 async def execute_task(state: dict) -> dict:
     """Execute the current task using business tools"""
 

@@ -31,6 +31,7 @@ prompt = ChatPromptTemplate.from_messages([
 
 chain = prompt | llm.with_structured_output(FlowDecision)
 
+@trace_node_execution("analyze_flow")
 async def analyze_flow(state: dict) -> dict:
     """Analyze completed tasks and decide next action"""
 

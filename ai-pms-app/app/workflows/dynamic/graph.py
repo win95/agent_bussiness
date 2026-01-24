@@ -4,6 +4,7 @@ Enhanced LangGraph definition for hotel operations workflow with domain-specific
 """
 
 from langgraph.graph import StateGraph, START, END
+from .langsmith_integration import trace_node_execution, get_langsmith_integration
 from .state import DynamicWorkflowState, create_default_state
 from .dispatcher import analyze_initial_request, create_parallel_runner
 from .validate import validate_node
@@ -14,12 +15,15 @@ from core.config import settings
 import logging
 from datetime import datetime
 
+# LangSmith integration will be imported and initialized when needed
+
 logger = logging.getLogger(__name__)
 
 # Create workflow graph
 workflow = StateGraph(DynamicWorkflowState)
 
 # Define hotel-specific workflow nodes
+@trace_node_execution("start_hotel_workflow")
 async def start_hotel_workflow(state: DynamicWorkflowState) -> DynamicWorkflowState:
     """Initialize hotel workflow with domain context"""
     logger.info(f"Starting hotel workflow: {state.get('request_text', '')}")
@@ -37,6 +41,7 @@ async def start_hotel_workflow(state: DynamicWorkflowState) -> DynamicWorkflowSt
     
     return state
 
+@trace_node_execution("complete_hotel_workflow")
 async def complete_hotel_workflow(state: DynamicWorkflowState) -> DynamicWorkflowState:
     """Complete hotel workflow with business metrics"""
     logger.info(f"Completing hotel workflow: {state.get('selected_task_id')}")
@@ -174,3 +179,124 @@ async def track_hotel_workflow_metrics(state: DynamicWorkflowState):
     return metrics
 
 logger.info("Hotel workflow graph initialized successfully")
+
+# Graph visualization functions
+def get_workflow_graph():
+    """Get compiled workflow graph"""
+    return workflow
+
+def draw_mermaid_diagram(include_execution_data: bool = True):
+    """Generate Mermaid diagram of the workflow with LangSmith status"""
+    workflow = get_workflow_graph()
+    integration = get_langsmith_integration()
+    
+    # Generate basic Mermaid diagram from LangGraph
+    try:
+        basic_diagram = workflow.get_graph().draw_mermaid()
+    except Exception as e:
+        logger.error(f"Failed to generate basic Mermaid diagram: {e}")
+        return "graph TD; A[Error]"
+    
+    if not include_execution_data or not integration:
+        return basic_diagram
+    
+    # Add execution status from LangSmith integration
+    integration_status = add_node_status_to_mermaid(basic_diagram, integration)
+    
+    return integration_status
+
+def add_node_status_to_mermaid(diagram: str, integration) -> str:
+    """Add LangSmith node status to Mermaid diagram"""
+    lines = diagram.split('\n')
+    enhanced_lines = []
+    
+    # Find and enhance node definitions with status
+    for line in lines:
+        if '[" in line and ']' in line:
+            # Extract node ID and add status
+            node_part = line.split('["')[0] + '["'
+            node_id = node_part.split(']')[0] if ']' in node_part else node_part
+            
+            status = integration.get_node_status(node_id)
+            status_emoji = get_status_emoji(status)
+            status_class = get_status_class(status)
+            
+            # Add status to node label
+            if status != "disabled":
+                enhanced_line = f'{node_part} {status_emoji}]:::{status_class}'
+                enhanced_lines.append(enhanced_line)
+            else:
+                enhanced_lines.append(line)
+        else:
+            enhanced_lines.append(line)
+    
+    return '\n'.join(enhanced_lines)
+
+def get_status_emoji(status: str) -> str:
+    """Get emoji for node status"""
+    status_map = {
+        "completed": "✅",
+        "error": "❌", 
+        "running": "⏳",
+        "disabled": "🔇",
+        "unknown": "❓"
+    }
+    return status_map.get(status, "")
+
+def get_status_class(status: str) -> str:
+    """Get CSS class for node status"""
+    class_map = {
+        "completed": "process",
+        "error": "error",
+        "running": "process", 
+        "disabled": "default",
+        "unknown": "default"
+    }
+    return class_map.get(status, "default")
+
+def show_workflow_analytics():
+    """Display workflow analytics from LangSmith integration"""
+    integration = get_langsmith_integration()
+    
+    if not integration:
+        print("⚠️  LangSmith integration not enabled")
+        return
+    
+    metrics = integration.get_execution_metrics()
+    
+    print("\n" + "="*60)
+    print("📊 HOTEL AI WORKFLOW ANALYTICS")
+    print("="*60)
+    
+    print(f"Total Nodes Traced: {metrics.get('total_nodes_traced', 0)}")
+    print(f"Success Rate: {metrics.get('success_rate', 0)*100:.1f}%")
+    print(f"Average Execution Time: {metrics.get('average_execution_time', 0):.2f}s")
+    
+    print("\n🔍 Node Status Breakdown:")
+    nodes_by_status = metrics.get('nodes_by_status', {})
+    for status, count in nodes_by_status.items():
+        emoji = get_status_emoji(status)
+        print(f"  {emoji} {status.title()}: {count}")
+    
+    print("\n" + "="*60)
+
+def visualize_workflow(include_data: bool = True, save_file: bool = True):
+    """Generate and display workflow visualization"""
+    diagram = draw_mermaid_diagram(include_data)
+    
+    if save_file:
+        with open("hotel_ai_workflow.mmd", "w") as f:
+            f.write(diagram)
+        print("📈 Mermaid diagram saved to hotel_ai_workflow.mmd")
+    
+    return diagram
+
+def show_workflow_analytics():
+    """Display workflow analytics from LangSmith traces"""
+    print_workflow_analytics(workflow)
+
+# Compile with hotel-specific checkpointer and metadata
+dynamic_app = workflow.compile(
+    checkpointer=neo4j_checkpointer,
+    debug=settings.DEBUG
+)

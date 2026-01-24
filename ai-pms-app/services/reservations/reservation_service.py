@@ -47,9 +47,14 @@ class ReservationRequest:
 class ReservationService(BaseBusinessService):
     """Enhanced reservation service with pricing and business process integration"""
 
-    def __init__(self, pricing_service: Optional[PricingService] = None):
+    def __init__(
+        self, 
+        pricing_service: Optional[PricingService] = None, 
+        saga_orchestrator = None  # NEW! Type handled with forward reference
+    ):
         super().__init__("reservations")
         self.pricing_service = pricing_service or PricingService()
+        self._saga_orchestrator = saga_orchestrator  # NEW! Enables saga detection
         self.cancellation_policies = self._load_cancellation_policies()
 
     async def get_service_config(self) -> Dict[str, Any]:
@@ -508,10 +513,15 @@ class ReservationService(BaseBusinessService):
         adults = modifications.get("adults", current_reservation.get("adults", 2))
         children = modifications.get("children", current_reservation.get("children", 0))
         
+        # Ensure required parameters are not None
+        final_room_type = room_type or "standard"
+        final_checkin_date = checkin_date or datetime.now().strftime("%Y-%m-%d")
+        final_checkout_date = checkout_date or (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+        
         pricing_result = await self.pricing_service.calculate_room_price(
-            room_type,
-            checkin_date,
-            checkout_date,
+            final_room_type,
+            final_checkin_date,
+            final_checkout_date,
             adults + children
         )
         
@@ -558,6 +568,18 @@ class ReservationService(BaseBusinessService):
             "refund_percentage": (refund_amount / total_amount * 100) if total_amount > 0 else 0,
             "hours_until_checkin": hours_until_checkin
         }
+        
+    async def _get_saga_definition(self, process_name: str):
+        """Get saga definition for reservation processes"""
+        if process_name == "create_reservation":
+            # Import here to avoid circular import
+            from saga.sagas.create_reservation_saga import CreateReservationSaga
+            return CreateReservationSaga(
+                erp_adapter=self.adapter,
+                pricing_service=self.pricing_service,
+                saga_orchestrator=self._saga_orchestrator if hasattr(self, '_saga_orchestrator') else None
+            )
+        return None  # Fallback for other processes
 
     def _load_cancellation_policies(self) -> Dict[str, Any]:
         """Load cancellation policies"""

@@ -14,6 +14,7 @@ from langchain_core.runnables import RunnableParallel
 from core.config import settings
 import os
 import logging
+from .langsmith_integration import trace_node_execution
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +109,7 @@ Analyze this hotel request and provide structured output.
 
 chain = prompt | llm.with_structured_output(InitialAnalysis) if llm else None
 
+@trace_node_execution("analyze_initial_request")
 async def analyze_initial_request(state: dict) -> dict:
     """Analyze initial natural language request and select first hotel task"""
 

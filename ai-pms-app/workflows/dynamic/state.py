@@ -62,6 +62,13 @@ class DynamicWorkflowState(TypedDict):
     revenue_impact: Optional[float]             # Revenue impact of workflow
     guest_satisfaction_score: Optional[float]   # Guest satisfaction metrics
 
+    # Operations analytics integration
+    operations_analytics: Optional[Dict[str, Any]]        # Overall analytics results
+    maintenance_predictions: Optional[List[Dict]]         # Predictive maintenance
+    quality_analysis: Optional[List[Dict]]                # Quality metrics
+    resource_optimization: Optional[List[Dict]]           # Resource recommendations
+    staff_analysis: Optional[List[Dict]]                 # Staff insights
+
     # Timestamps
     created_at: str
     updated_at: str
@@ -104,6 +111,11 @@ def create_default_state(request_text: str, request_source: str = "client", gues
         conversion_funnel={},
         revenue_impact=None,
         guest_satisfaction_score=None,
+        operations_analytics=None,
+        maintenance_predictions=None,
+        quality_analysis=None,
+        resource_optimization=None,
+        staff_analysis=None,
         created_at=now,
         updated_at=now,
         completed_at=None

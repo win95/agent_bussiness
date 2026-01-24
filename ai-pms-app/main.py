@@ -10,9 +10,11 @@ from core.config import settings
 from infrastructure.templates.loader import TemplateLoader
 from infrastructure.business_tools.tool_registry import tool_registry
 from infrastructure.business_tools.reservation_tool import ReservationTool
+from infrastructure.business_tools.enhanced_reservation_tool import EnhancedReservationTool
 from infrastructure.business_tools.room_tool import RoomTool
 from infrastructure.business_tools.client_tool import ClientTool
 from infrastructure.business_tools.notification_tool import NotificationTool
+from services.base.service_registry import service_registry
 from application.workflows.neo4j_checkpointer import neo4j_checkpointer
 from presentation.routes.router import api_router
 from core.neo4j_db import init_neo4j_constraints
@@ -47,8 +49,12 @@ async def startup_event():
     TemplateLoader.load_all()
     print("Templates loaded successfully")
 
+    # Initialize all services in correct order
+    await service_registry.initialize()
+    print("Services initialized successfully")
+
     # Register all business tools
-    tool_registry.register("reservation_tool", ReservationTool())
+    tool_registry.register("reservation_tool", EnhancedReservationTool())  # Using enhanced tool!
     tool_registry.register("room_tool", RoomTool())
     tool_registry.register("client_tool", ClientTool())
     tool_registry.register("notification_tool", NotificationTool())

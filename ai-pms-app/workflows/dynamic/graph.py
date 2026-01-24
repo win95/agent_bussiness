@@ -9,6 +9,12 @@ from .dispatcher import analyze_initial_request, create_parallel_runner
 from .validate import validate_node
 from .execute_task import execute_task
 from .analyze_flow import analyze_flow
+from .operations_nodes import (
+    analyze_operations_maintenance, analyze_operations_quality, 
+    optimize_operations_resources, analyze_staff_performance_workflow,
+    route_to_specific_operations_node,
+    route_after_execution_with_analytics
+)
 from workflows.neo4j_checkpointer import neo4j_checkpointer
 from core.config import settings
 import logging
@@ -90,6 +96,13 @@ workflow.add_node("parallel_execution", create_parallel_runner)
 workflow.add_node("complete", complete_hotel_workflow)
 workflow.add_node("handle_error", handle_hotel_error)
 
+# Add operations analytics nodes
+workflow.add_node("analyze_operations_maintenance", analyze_operations_maintenance)
+workflow.add_node("analyze_operations_quality", analyze_operations_quality)
+workflow.add_node("optimize_operations_resources", optimize_operations_resources)
+workflow.add_node("analyze_staff_performance_workflow", analyze_staff_performance_workflow)
+workflow.add_node("route_to_specific_operations_node", route_to_specific_operations_node)
+
 # Define workflow edges with hotel-specific logic
 workflow.add_edge(START, "start")
 workflow.add_edge("start", "initial_analyze")
@@ -108,9 +121,11 @@ def route_after_validation(state: DynamicWorkflowState) -> str:
 
 # Conditional routing after task execution
 def route_after_execution(state: DynamicWorkflowState) -> str:
-    """Determine next step after hotel task execution"""
+    """Enhanced routing to include operations analytics"""
+    
     if state.get("workflow_status") == "executed":
-        return "analyze_flow"
+        # Use the enhanced routing function from operations_nodes
+        return route_after_execution_with_analytics(state)
     else:
         return "handle_error"
 
