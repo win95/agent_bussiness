@@ -1,0 +1,107 @@
+# ai-pms-app/core/config.py
+"""
+Configuration and settings management for the AI PMS application.
+Uses Pydantic BaseSettings for type-safe, environment-based configuration.
+"""
+
+from pydantic_settings import BaseSettings
+from pydantic import Field
+from typing import Literal, Optional
+
+class Settings(BaseSettings):
+    """
+    Application settings loaded from environment variables or .env file.
+    """
+
+    # Application
+    APP_NAME: str = "Hotel AI System"
+    DEBUG: bool = False
+    ENVIRONMENT: Literal["development", "staging", "production"] = "development"
+
+    # ERP Configuration
+    ERP_TYPE: Literal["tryton", "erpnext"] = Field("tryton", description="Type of ERP backend")
+
+    # ERPNext settings
+    ERPNEXT_URL: str = Field("", description="ERPNext site URL (e.g., https://your-site.erpnext.com)")
+    ERPNEXT_API_KEY: str = ""
+    ERPNEXT_API_SECRET: str = ""
+
+    # Neo4j Graph Database Configuration
+    NEO4J_URI: str = Field(
+        "neo4j://neo4j:7687",
+        description="Neo4j connection URI for graph database"
+    )
+    NEO4J_USERNAME: str = Field(
+        "neo4j", 
+        description="Neo4j username"
+    )
+    NEO4J_PASSWORD: str = Field(
+        "password", 
+        description="Neo4j password"
+    )
+    GRAPHITI_DATABASE: str = Field(
+        "neo4j",
+        description="Neo4j database name for Graphiti integration"
+    )
+
+    # Graphiti Knowledge Graph Configuration
+    GRAPHITI_API_KEY: Optional[str] = Field(
+        None,
+        description="OpenAI API key for Graphiti LLM integration"
+    )
+    GRAPHITI_BASE_URL: str = Field(
+        "http://localhost:8000",
+        description="Graphiti service base URL"
+    )
+    GRAPHITI_TELEMETRY_ENABLED: bool = Field(
+        False,
+        description="Enable Graphiti telemetry (opt-in)"
+    )
+    GRAPHITI_SEMAPHORE_LIMIT: int = Field(
+        10,
+        description="Concurrent operation limit for Graphiti"
+    )
+
+    # Simplified Redis Configuration (3 databases)
+    REDIS_URL: str = "redis://localhost:6379"
+    REDIS_CACHE_DB: int = Field(0, description="Redis database for caching")
+    REDIS_SESSIONS_DB: int = Field(1, description="Redis database for sessions")
+    REDIS_SSE_DB: int = Field(2, description="Redis database for SSE state")
+
+    # LLM Configuration (User Setup)
+    LLM_PROVIDER: Literal["openai", "ollama"] = Field("ollama", description="LLM provider")
+    LLM_MODEL: str = "llama3"  # Will be qwen3-coder:30b
+    LLM_TEMPERATURE: float = 0.1
+    LLM_MAX_TOKENS: int = Field(4096, description="Maximum tokens for LLM responses")
+    OLLAMA_BASE_URL: str = Field("", description="Complete Ollama base URL including path")
+    OLLAMA_TIMEOUT: int = Field(60, description="Ollama request timeout in seconds")
+    OPENAI_MODEL: str = Field("", description="OpenAI model name")
+    OPENAI_API_KEY: Optional[str] = None
+
+    # Notification providers (Twilio, SendGrid, etc.)
+    TWILIO_SID: str = ""
+    TWILIO_AUTH_TOKEN: str = ""
+    TWILIO_FROM_NUMBER: str = ""
+    SENDGRID_API_KEY: str = ""
+
+    # SSE Configuration (keeping all endpoints)
+    SSE_ENABLED: bool = Field(True, description="Enable Server-Sent Events")
+    SSE_HEARTBEAT_INTERVAL: int = Field(30, description="SSE heartbeat interval in seconds")
+    SSE_MAX_CLIENTS: int = Field(100, description="Maximum concurrent SSE clients")
+
+    # LangSmith Tracing
+    LANGCHAIN_TRACING_V2: bool = True
+    LANGCHAIN_API_KEY: Optional[str] = Field(
+        'lsv2_pt_ab43537f4687416fc1633a660b18e5f2738342e5f5cd4',
+        description="LangSmith tracing key"
+    )
+    LANGCHAIN_PROJECT: str = "pr-aching-adrenalin-19"
+    LANGCHAIN_ENDPOINT: str = "https://api.smith.langchain.com"
+
+    class Config:
+        env_file = ".env"
+        case_sensitive = True
+
+
+# Global settings instance
+settings = Settings()

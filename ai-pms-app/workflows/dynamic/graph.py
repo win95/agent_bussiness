@@ -1,0 +1,176 @@
+# ai-pms-app/workflows/dynamic/graph.py
+"""
+Enhanced LangGraph definition for hotel operations workflow with domain-specific flow control.
+"""
+
+from langgraph.graph import StateGraph, START, END
+from .state import DynamicWorkflowState, create_default_state
+from .dispatcher import analyze_initial_request, create_parallel_runner
+from .validate import validate_node
+from .execute_task import execute_task
+from .analyze_flow import analyze_flow
+from workflows.neo4j_checkpointer import neo4j_checkpointer
+from core.config import settings
+import logging
+from datetime import datetime
+
+logger = logging.getLogger(__name__)
+
+# Create workflow graph
+workflow = StateGraph(DynamicWorkflowState)
+
+# Define hotel-specific workflow nodes
+async def start_hotel_workflow(state: DynamicWorkflowState) -> DynamicWorkflowState:
+    """Initialize hotel workflow with domain context"""
+    logger.info(f"Starting hotel workflow: {state.get('request_text', '')}")
+    state["workflow_status"] = "started"
+    state["updated_at"] = datetime.utcnow().isoformat()
+    
+    # Initialize hotel-specific metrics
+    state["conversion_funnel"] = {
+        "request_received": True,
+        "analyzed": False,
+        "validated": False,
+        "executed": False,
+        "completed": False
+    }
+    
+    return state
+
+async def complete_hotel_workflow(state: DynamicWorkflowState) -> DynamicWorkflowState:
+    """Complete hotel workflow with business metrics"""
+    logger.info(f"Completing hotel workflow: {state.get('selected_task_id')}")
+    state["workflow_status"] = "completed"
+    state["completed_at"] = datetime.utcnow().isoformat()
+    state["updated_at"] = state["completed_at"]
+    
+    # Update conversion funnel
+    if "conversion_funnel" in state:
+        state["conversion_funnel"]["completed"] = True
+    
+    # Generate success message based on hotel context
+    if state.get("selected_task_id") == "create_reservation":
+        if state.get("booking_reference"):
+            state["result_message"] = f"✅ Booking confirmed! Reference: {state['booking_reference']}"
+        else:
+            state["result_message"] = "🏨 Booking processed successfully"
+    elif state.get("selected_task_id") == "check_availability":
+        state["result_message"] = "🔍 Room availability check completed"
+    elif state.get("selected_task_id") == "calculate_pricing":
+        state["result_message"] = "💰 Pricing calculation completed"
+    else:
+        state["result_message"] = f"✅ Hotel task {state.get('selected_task_id')} completed"
+    
+    return state
+
+async def handle_hotel_error(state: DynamicWorkflowState) -> DynamicWorkflowState:
+    """Handle errors in hotel workflow with recovery options"""
+    logger.error(f"Hotel workflow error: {state.get('workflow_status')}")
+    state["workflow_status"] = "failed"
+    state["updated_at"] = datetime.utcnow().isoformat()
+    state["error_recovery_attempts"] += 1
+    
+    # Determine error recovery strategy
+    if state["error_recovery_attempts"] < 3:
+        state["flow_decision"] = "continue"  # Retry
+        state["result_message"] = f"⚠️ Error encountered, retrying... (Attempt {state['error_recovery_attempts']})"
+    else:
+        state["flow_decision"] = "stop"  # Give up
+        state["result_message"] = "❌ Unable to complete request after multiple attempts. Please contact staff."
+    
+    return state
+
+# Add nodes to workflow
+workflow.add_node("start", start_hotel_workflow)
+workflow.add_node("initial_analyze", analyze_initial_request)
+workflow.add_node("validate", validate_node)
+workflow.add_node("execute_task", execute_task)
+workflow.add_node("analyze_flow", analyze_flow)
+workflow.add_node("parallel_execution", create_parallel_runner)
+workflow.add_node("complete", complete_hotel_workflow)
+workflow.add_node("handle_error", handle_hotel_error)
+
+# Define workflow edges with hotel-specific logic
+workflow.add_edge(START, "start")
+workflow.add_edge("start", "initial_analyze")
+workflow.add_edge("initial_analyze", "validate")
+
+# Conditional routing after validation
+def route_after_validation(state: DynamicWorkflowState) -> str:
+    """Determine next step after hotel request validation"""
+    if state.get("validation_status") == "valid":
+        return "execute_task"
+    elif state.get("validation_status") == "needs_human":
+        state["pending_human"] = True
+        return "analyze_flow"  # Will route to human input
+    else:
+        return "handle_error"  # Validation failed
+
+# Conditional routing after task execution
+def route_after_execution(state: DynamicWorkflowState) -> str:
+    """Determine next step after hotel task execution"""
+    if state.get("workflow_status") == "executed":
+        return "analyze_flow"
+    else:
+        return "handle_error"
+
+# Conditional routing after flow analysis
+def route_after_flow_analysis(state: DynamicWorkflowState) -> str:
+    """Determine next step based on hotel flow analysis"""
+    flow_decision = state.get("flow_decision", "continue")
+    
+    if flow_decision == "stop":
+        return "complete" if state.get("workflow_status") != "failed" else "handle_error"
+    elif flow_decision == "pending_human":
+        return "complete"  # End workflow pending human input
+    elif flow_decision == "parallel":
+        return "parallel_execution"
+    elif flow_decision in ["continue", "switch"]:
+        return "execute_task"
+    else:
+        return "complete"
+
+# Add conditional edges
+workflow.add_conditional_edges("validate", route_after_validation)
+workflow.add_conditional_edges("execute_task", route_after_execution)
+workflow.add_conditional_edges("analyze_flow", route_after_flow_analysis)
+workflow.add_conditional_edges("handle_error", route_after_execution)
+workflow.add_conditional_edges("parallel_execution", route_after_flow_analysis)
+
+# Final edges
+workflow.add_edge("complete", END)
+
+# Compile with hotel-specific checkpointer and metadata
+dynamic_app = workflow.compile(
+    checkpointer=neo4j_checkpointer,
+    debug=settings.DEBUG
+)
+
+# Hotel workflow factory function
+def create_hotel_workflow(request_text: str, request_source: str = "client", guest_language: str = "en"):
+    """Factory function to create a hotel workflow with initial state"""
+    initial_state = create_default_state(request_text, request_source, guest_language)
+    return dynamic_app.invoke(initial_state)
+
+# Hotel workflow analytics tracking
+async def track_hotel_workflow_metrics(state: DynamicWorkflowState):
+    """Track business metrics for hotel workflows"""
+    metrics = {
+        "task_type": state.get("selected_task_id"),
+        "intent_type": state.get("intent_type"),
+        "completion_status": state.get("workflow_status"),
+        "revenue_impact": state.get("revenue_impact", 0),
+        "guest_satisfaction": state.get("guest_satisfaction_score"),
+        "conversion_funnel": state.get("conversion_funnel", {}),
+        "processing_time": None
+    }
+    
+    if state.get("created_at") and state.get("completed_at"):
+        start_time = datetime.fromisoformat(state["created_at"] or "")
+        end_time = datetime.fromisoformat(state["completed_at"] or "")
+        metrics["processing_time"] = (end_time - start_time).total_seconds()
+    
+    logger.info(f"Hotel workflow metrics: {metrics}")
+    return metrics
+
+logger.info("Hotel workflow graph initialized successfully")
