@@ -38,7 +38,7 @@ services:
     ports:
       - "8001:8000"
     volumes:
-      - ./hotel-ai-app:/app
+      - ./ai-pms-app:/app
       # Removed Alembic configurations (PostgreSQL not used)
       # - ./alembic.ini:/app/alembic.ini
       # - ./migrations:/app/migrations

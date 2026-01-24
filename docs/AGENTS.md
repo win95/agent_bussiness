@@ -23,7 +23,7 @@ docker-compose logs -f ai-app
 ### Local Development
 ```bash
 # Navigate to app directory
-cd hotel-ai-app
+cd ai-pms-app
 
 # Install dependencies
 pip install -r requirements.txt
@@ -38,27 +38,94 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ### Testing
 ```bash
-# No formal test suite currently exists
-# To run tests when implemented:
+# Run Phase 3 Adaptive Reasoning Tests
+python test_phase3_final.py
+
+# Run Redis cache integration tests
+python test_cache_integration.py
+
+# Run Graphiti knowledge graph tests  
+python run_graphiti_tests.py
+
+# Run multi-source data tests
+python run_multi_source_tests.py
+
+# Run specific tests when implemented:
 pytest tests/ -v
-pytest tests/test_specific.py::test_function -v  # Single test
+pytest tests/test_phase3.py::test_uncertainty -v  # Single test
+pytest tests/test_adaptive_reasoning.py::test_ensemble -v
 ```
 
 ### Linting & Formatting
 ```bash
-# No formal linting configuration currently exists
-# Recommended tools to add:
-# black .           # Code formatting
-# isort .           # Import sorting
-# flake8 .          # Linting
-# mypy .            # Type checking
+# Phase 3 Adaptive Reasoning System Linting
+# Install required packages first
+pip install black isort flake8 mypy pylint
+
+# Check Python syntax and imports
+python -m py_compile app/shared/reasoning/*.py
+
+# Format code with black
+black app/shared/reasoning/ app/analytics/ensemble_manager.py
+
+# Sort imports with isort
+isort app/shared/reasoning/ app/analytics/ --profile black
+
+# Run type checking
+mypy app/shared/reasoning/ --ignore-missing-imports
+mypy app/analytics/ensemble_manager.py --ignore-missing-imports
+
+# Run comprehensive linting
+flake8 app/shared/reasoning/ --max-line-length=100
+pylint app/shared/reasoning/ --disable=R0801,C0114,C0115
+
+# Check for security issues
+bandit -r app/shared/reasoning/ app/analytics/
+
+# Test imports specifically
+python -c "
+import sys; sys.path.insert(0, 'ai-pms-app')
+try:
+    from app.shared.reasoning.uncertainty_quantifier import UncertaintyQuantifier
+    from app.analytics.ensemble_manager import AdaptiveEnsembleManager  
+    print('✅ All imports working')
+except ImportError as e:
+    print(f'❌ Import error: {e}')
+"
+```
+
+### Single Test Commands
+```bash
+# Run individual Phase 3 component tests
+python -c "
+import sys; sys.path.insert(0, 'ai-pms-app')
+from app.shared.reasoning.uncertainty_quantifier import UncertaintyQuantifier
+print('✅ Uncertainty quantifier imports working')
+"
+
+# Test ensemble manager only
+python -c "
+import sys; sys.path.insert(0, 'ai-pms-app')
+from app.analytics.ensemble_manager import AdaptiveEnsembleManager
+print('✅ Ensemble manager imports working')
+"
+
+# Test production reasoning engine
+python -c "
+import sys; sys.path.insert(0, 'ai-pms-app')
+from app.shared.reasoning.production_reasoning_engine import get_production_reasoning_engine
+print('✅ Production reasoning engine imports working')
+"
+
+# Run adaptive reasoning system validation
+python test_phase3_final.py 2>&1 | grep -E "(✅|❌|PHASE 3)"
 ```
 
 ## Code Architecture
 
 ### Core Structure
 ```
-hotel-ai-app/app/
+ai-pms-app/app/
 ├── main.py                 # FastAPI app entry point
 ├── core/
 │   ├── config.py          # Pydantic settings management
@@ -291,6 +358,19 @@ async def create_dynamic_request(request_data: Dict[str, Any]) -> Dict[str, Any]
 
 ## Development Workflow
 
+### Phase 3 Adaptive Reasoning System Development
+1. **Uncertainty Components**: Add to `app/shared/reasoning/uncertainty_quantifier.py`
+2. **Explanation System**: Update `app/shared/reasoning/explanation_generator.py`
+3. **Ensemble Methods**: Enhance `app/analytics/ensemble_manager.py`
+4. **Production Engine**: Extend `app/shared/reasoning/production_reasoning_engine.py`
+
+### Phase 4 Integration (Next Steps)
+1. **WebSocket Management**: Create `app/infrastructure/websocket_manager.py`
+2. **Admin Interface**: Build `app/admin/` dashboard for monitoring
+3. **Security Implementation**: Add authentication and authorization
+4. **Real-time APIs**: Extend `app/api/` with WebSocket endpoints
+
+### General Workflow
 1. **Database Changes**: Update models, run migrations
 2. **New Workflow Nodes**: Add to `workflows/dynamic/`, update graph.py
 3. **API Endpoints**: Add to appropriate route file
@@ -299,23 +379,68 @@ async def create_dynamic_request(request_data: Dict[str, Any]) -> Dict[str, Any]
 
 ## Key Dependencies
 
+### Core Framework
 - **FastAPI**: Web framework
 - **LangGraph**: Workflow orchestration
 - **Pydantic**: Data validation/settings
 - **Neo4j**: Graph database for agents and workflows
 - **Redis**: Caching/sessions
 
+### Phase 3 Adaptive Reasoning Dependencies
+- **scikit-learn**: Machine learning models and uncertainty quantification
+- **joblib**: Model persistence and parallel processing
+- **graphiti-core**: Knowledge graph integration and semantic processing
+- **numpy/pandas**: Data manipulation and analysis
+- **asyncio**: Asynchronous processing coordination
+
+### Phase 4 Dependencies (Next Phase)
+- **websockets**: Real-time WebSocket communication
+- **psutil**: System monitoring and performance metrics
+- **pytest**: Testing framework
+- **black/isort/flake8**: Code quality and formatting tools
+
 ## Security Notes
 
+### General Security
 - Never commit secrets or API keys
 - Use environment variables for sensitive data
 - Implement proper authentication in production
 - Validate all user inputs
 
+### Phase 3 Adaptive Reasoning Security
+- **Uncertainty Estimates**: Validate confidence intervals before exposing to users
+- **Model Explainability**: Ensure explanations don't reveal sensitive training data
+- **Ensemble Predictions**: Sanitize model outputs before returning to clients
+- **Production Reasoning**: Add request rate limiting and input validation
+- **Knowledge Graph**: Implement proper access controls for Graphiti integration
+
+### Data Protection
+- Encrypt sensitive ML model weights at rest
+- Use secure model storage for production deployments
+- Implement audit trails for reasoning engine decisions
+- Validate all explanation outputs for data leakage prevention
+
 ## Performance Considerations
 
-- Use async/await throughout
-- Implement proper database indexing
-- Use Redis for caching frequently accessed data
-- Monitor agent assignment performance
-- Use connection pooling for database operations
+### Async/Await Patterns
+- Use async/await throughout all Phase 3 reasoning components
+- Implement proper async context managers for resource management
+- Use asyncio.gather() for parallel uncertainty calculations
+
+### Phase 3 Specific Optimizations
+- **Uncertainty Quantification**: Cache model predictions for Monte Carlo sampling
+- **Ensemble Methods**: Pre-compute model weights and update incrementally
+- **Explanation Generation**: Cache feature importance calculations
+- **Production Reasoning Engine**: Use request batching for improved throughput
+
+### Database & Caching
+- Implement proper database indexing for faster ML model retrieval
+- Use Redis for caching uncertainty estimates and explanations
+- Monitor reasoning engine performance metrics
+- Use connection pooling for all database operations
+
+### Monitoring & Observability
+- Track prediction latency vs. accuracy trade-offs
+- Monitor ensemble weight convergence over time
+- Log explanation generation performance
+- Track memory usage during uncertainty quantification

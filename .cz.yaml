@@ -1,0 +1,20 @@
+commitizen:
+  name: cz_conventional_commits
+  tag_format: v$version
+  version_scheme: semver
+  version_provider: commitizen
+  update_changelog_on_bump: true
+  major_version_zero: true
+  bump_map:
+    breaking change: MAJOR
+    feat: MINOR
+    fix: PATCH
+    refactor: PATCH
+    perf: PATCH
+    docs: PATCH
+    style: PATCH
+    test: PATCH
+    chore: PATCH
+  bump_message: "bump: version $current_version → $new_version"
+  style:
+    group_by: scope_type

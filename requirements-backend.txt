@@ -1,0 +1,24 @@
+# AI PMS Backend Dependencies
+# Web Framework
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+
+# Data Validation
+pydantic==2.5.0
+pydantic-settings==2.1.0
+
+# LLM Integration
+langchain-openai==0.1.0
+langchain-ollama==0.1.0
+langchain-core==0.3.0
+
+# Database & Storage
+neo4j==5.15.0
+redis==5.0.1
+
+# SSE Support (keeping all endpoints)
+sse-starlette==1.6.5
+
+# Utilities
+aiohttp==3.9.1
+python-dotenv==1.0.0

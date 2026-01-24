@@ -1,0 +1,35 @@
+name: Commit Validation
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  commit-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate commits
+        uses: wagoid/commitlint-github-action@v5
+        with:
+          configFile: .commitlintrc.yaml
+          failOnWarnings: true
+
+      - name: Check conventional commits
+        run: |
+          pip install commitizen
+          cz check --rev-range origin/${{ github.base_ref }}..HEAD
+
+      - name: Validate commit security
+        run: |
+          # Check for sensitive data in commit messages
+          commits=$(git log --format=%B origin/${{ github.base_ref }}..HEAD)
+          if echo "$commits" | grep -iE "(password|secret|key|token)\s*[:=]\s*\w+"; then
+            echo "❌ Commit message contains potential sensitive data"
+            exit 1
+          fi
+          echo "✅ Commit security validation passed"

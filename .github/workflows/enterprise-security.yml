@@ -1,0 +1,210 @@
+name: Enterprise Security Pipeline
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "18"
+
+jobs:
+  # SOC 2 Compliance Scanning
+  soc2-compliance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+
+      - name: Upload Trivy scan results
+        uses: github/codeql-action/upload-sarif@v2
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+      - name: Check for GDPR compliance patterns
+        run: |
+          pip install pyyaml
+          python scripts/security/gdpr-compliance-check.py ai-pms-app/ > gdpr-report.json
+
+      - name: Check for PHI/PII data
+        run: |
+          # Install and run PII detection
+          pip install presidio-analyzer presidio-anonymizer
+          python scripts/security/pii-detector.py scan ai-pms-app/ --output pii-report.json
+
+      - name: SOC 2 Control Validation
+        run: |
+          # Run SOC 2 control validation
+          python scripts/security/soc2-controls.py --repository . --output soc2-report.json
+
+  # Dependency Security
+  dependency-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Run OWASP Dependency Check
+        run: |
+          pip install safety
+          cd ai-pms-app
+          safety check --json --output dependency-report.json || true
+          pip install pip-audit
+          pip-audit --format=json --output audit-report.json
+
+      - name: Run Snyk security scan
+        uses: snyk/actions/python@master
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        with:
+          args: --severity-threshold=high
+
+      - name: License compliance check
+        run: |
+          pip install pip-licenses
+          cd ai-pms-app
+          pip-licenses --format=json --output-file=license-report.json
+
+  # Infrastructure as Code Security
+  iac-security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Checkov on IaC
+        run: |
+          pip install checkov
+          checkov -d docker/ --framework dockerfile --output junit-xml --output-file-path reports/
+          checkov -d .github/workflows/ --framework github_actions --output junit-xml --output-file-path reports/
+
+      - name: Run Terraform security scan (if Terraform exists)
+        if: ${{ hashFiles('**/*.tf') != '' }}
+        run: |
+          pip install tfsec
+          tfsec . --format json --out tfsec-report.json
+
+      - name: Dockerfile security analysis
+        run: |
+          pip install dockerfile-parse
+          python scripts/security/dockerfile-security.py docker/Dockerfile > docker-security.json
+
+  # Container Security
+  container-security:
+    runs-on: ubuntu-latest
+    needs: [soc2-compliance, dependency-security]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image for testing
+        run: |
+          docker build -f docker/Dockerfile -t hotel-ai:security-test .
+
+      - name: Run Docker security scan
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v $PWD:/root/.cache/ aquasec/trivy:latest image \
+            --format json --output docker-scan.json hotel-ai:security-test
+
+      - name: Verify image compliance
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v $PWD:/root/.cache/ aquasec/trivy:latest config \
+            --compliance docker-cis-1.3.1 hotel-ai:security-test
+
+      - name: Container runtime security check
+        run: |
+          python scripts/security/container-runtime-check.py hotel-ai:security-test > runtime-security.json
+
+  # Application Security Testing
+  application-security:
+    runs-on: ubuntu-latest
+    needs: [container-security]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python environment
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          cd ai-pms-app
+          pip install -r requirements.txt
+          pip install bandit semgrep
+
+      - name: Run Bandit security linter
+        run: |
+          cd ai-pms-app
+          bandit -r . -f json -o bandit-report.json || true
+
+      - name: Run Semgrep security analysis
+        run: |
+          cd ai-pms-app
+          semgrep --config=auto --json --output=semgrep-report.json . || true
+
+      - name: OWASP ZAP Baseline Scan
+        run: |
+          # Start the application in test mode
+          docker-compose -f docker-compose-test.yml up -d
+          sleep 30
+          
+          # Run ZAP scan
+          docker run -t owasp/zap2docker-stable zap-baseline.py \
+            -t http://localhost:8000 -J zap-report.json || true
+          
+          # Clean up
+          docker-compose -f docker-compose-test.yml down
+
+  # Security Reporting
+  security-reporting:
+    runs-on: ubuntu-latest
+    needs: [soc2-compliance, dependency-security, iac-security, container-security, application-security]
+    if: always()
+    steps:
+      - name: Consolidate security reports
+        run: |
+          mkdir -p security-reports
+          find . -name "*-report.json" -exec cp {} security-reports/ \;
+          find . -name "*.sarif" -exec cp {} security-reports/ \;
+          
+          # Generate consolidated report
+          python scripts/security/consolidate-reports.py \
+            --input-dir security-reports \
+            --output security-reports/consolidated-report.json
+
+      - name: Upload security artifacts
+        uses: actions/upload-artifact@v3
+        with:
+          name: security-reports
+          path: security-reports/
+          retention-days: 90
+
+      - name: Security summary
+        run: |
+          echo "## 🛡️ Security Scan Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Category | Status | Issues Found |" >> $GITHUB_STEP_SUMMARY
+          echo "|----------|--------|-------------|" >> $GITHUB_STEP_SUMMARY
+          
+          # Parse reports and add to summary
+          python scripts/security/generate-summary.py security-reports/ >> $GITHUB_STEP_SUMMARY
+
+      - name: Alert on high severity issues
+        if: failure()
+        run: |
+          echo "🚨 High severity security issues detected. Review the security reports before merging."
+          exit 1

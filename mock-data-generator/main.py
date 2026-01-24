@@ -8,6 +8,8 @@ import asyncio
 import argparse
 import sys
 import json
+import random
+import time
 from pathlib import Path
 
 # Import all generators
@@ -32,6 +34,7 @@ class MockDataGeneratorCLI:
         self.config = None
         self.neo4j_manager = None
         self.formatter = CLIFormatter()
+        self.random = random.Random()
         self.version = "1.0.0"
     
     def setup_parser(self):
@@ -533,7 +536,6 @@ For detailed help on any command:
                 "staff_count": 25,
                 "reservation_count": 60
             }
-        }
         }
         
         return scale_configs.get(scale, scale_configs["small"])

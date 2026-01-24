@@ -1,0 +1,101 @@
+{
+  "report_metadata": {
+    "report_timestamp": "20260121_133652",
+    "virtualization_type": "guest_interaction_analytics",
+    "focus_area": "guest_interaction_analytics",
+    "generated_at": "2026-01-21T13:36:52.754899",
+    "file_type": "comprehensive_demo_report"
+  },
+  "demo_configuration": {
+    "agents": 20,
+    "guests": 50,
+    "duration_minutes": 30,
+    "time_acceleration": 5.0,
+    "start_time": "2026-01-21T13:36:34.265362",
+    "end_time": "2026-01-21T13:36:52.754168",
+    "actual_duration_seconds": 18.488806
+  },
+  "performance_score": {
+    "overall_score": 82.66,
+    "overall_grade": "B+",
+    "component_scores": {
+      "guest_satisfaction": 86.53,
+      "service_response": 76.52,
+      "conversion_efficiency": 84.93
+    },
+    "performance_grade": "GOOD"
+  },
+  "guest_interaction_analytics": {
+    "executive_summary": {
+      "active_guests": 50,
+      "avg_satisfaction": 4.33,
+      "satisfaction_trend": "improving",
+      "total_service_requests": 458,
+      "avg_response_time_minutes": 4.35,
+      "service_efficiency": 76.52
+    },
+    "service_request_breakdown": {
+      "most_requested_service": "room_service",
+      "service_distribution": {
+        "room_service": 137,
+        "spa_booking": 49,
+        "concierge": 131,
+        "dining_reservation": 68,
+        "transportation": 35,
+        "meeting_room": 38
+      },
+      "total_service_categories": 6,
+      "peak_service_hour": "15:00-18:00 (simulated)"
+    },
+    "guest_behavior_insights": {
+      "profile_distribution": {
+        "business_traveler": 12,
+        "family_vacation": 15,
+        "couple_getaway": 10,
+        "solo_business": 7,
+        "group_travel": 5
+      },
+      "engagement_metrics": {
+        "booking_conversion_rate": 0.8493449781659389,
+        "high_value_guests": 0,
+        "repeat_interactions": 10
+      },
+      "journey_completion": {
+        "avg_interactions_per_guest": 9.16,
+        "completion_rate": 100.0,
+        "multi_channel_engagement": 0
+      },
+      "multi_channel_usage": "0% of guests"
+    }
+  },
+  "operational_insights": {
+    "identified_opportunities": [
+      "Optimize room_service service for 25% more efficiency",
+      "Implement real-time satisfaction monitoring to prevent declines",
+      "Cross-sell high-value services to guests with >4 satisfaction",
+      "Reduce response times by 15% to achieve A+ grade"
+    ],
+    "recommendations": [
+      "Increase staffing during 15:00-18:00 peak service hours",
+      "Implement mobile app priority service requests",
+      "Create personalized service packages for business travelers",
+      "Set up automated satisfaction alerts below 4.0 threshold"
+    ],
+    "bottleneck_analysis": {
+      "response_time_bottlenecks": [
+        "spa_booking",
+        "transportation"
+      ],
+      "satisfaction_risks": [],
+      "capacity_constraints": [
+        "concierge"
+      ]
+    }
+  },
+  "system_performance": {
+    "simulation_success": true,
+    "data_integrity": "verified",
+    "analytics_accuracy": "high",
+    "integration_status": "ready_for_production"
+  }
+}

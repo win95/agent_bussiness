@@ -1,0 +1,93 @@
+title = "Hotel AI Gitleaks Configuration"
+
+[[rules]]
+description = "GitHub Token"
+id = "github-token"
+regex = '''ghp_[a-zA-Z0-9]{36}'''
+tags = ["github", "token"]
+
+[[rules]]
+description = "AWS Access Key"
+id = "aws-access-key"
+regex = '''AKIA[0-9A-Z]{16}'''
+tags = ["aws", "access-key"]
+
+[[rules]]
+description = "Generic API Key"
+id = "generic-api-key"
+regex = '''(?i)(api[_-]?key|apikey|secret[_-]?key)\s*[:=]\s*['\"]?\s*([a-zA-Z0-9_\-]{16,})['\"]?'''
+tags = ["api", "key"]
+
+[[rules]]
+description = "Private Key"
+id = "private-key"
+regex = '''-----BEGIN (?:RSA |OPENSSH |DSA |EC |PGP )?PRIVATE KEY-----'''
+tags = ["key", "private"]
+
+[[rules]]
+description = "Database Connection String"
+id = "database-connection"
+regex = '''(?i)(mongodb|mysql|postgres|redis)://[^\s/$.?#].[^\s]*'''
+tags = ["database", "connection"]
+
+[[rules]]
+description = "JWT Token"
+id = "jwt-token"
+regex = '''eyJ[a-zA-Z0-9_-]*\.eyJ[a-zA-Z0-9_-]*\.[a-zA-Z0-9_-]*'''
+tags = ["jwt", "token"]
+
+[[rules]]
+description = "Neo4j Password"
+id = "neo4j-password"
+regex = '''(?i)neo4j[_-]?password\s*[:=]\s*['\"]?\s*([^\s'\"]{8,})['\"]?'''
+tags = ["neo4j", "password", "database"]
+
+[[rules]]
+description = "OpenAI API Key"
+id = "openai-api-key"
+regex = '''sk-[a-zA-Z0-9]{48}'''
+tags = ["openai", "api-key"]
+
+[[rules]]
+description = "LangSmith API Key"
+id = "langsmith-api-key"
+regex = '''ls-[a-zA-Z0-9_-]{20,}'''
+tags = ["langsmith", "api-key"]
+
+[[rules]]
+description = "Redis Password"
+id = "redis-password"
+regex = '''(?i)redis[_-]?password\s*[:=]\s*['\"]?\s*([^\s'\"]{8,})['\"]?'''
+tags = ["redis", "password"]
+
+[[rules]]
+description = "Docker Registry Token"
+id = "docker-registry-token"
+regex = '''dckr_pat_[a-zA-Z0-9_-]{32,}'''
+tags = ["docker", "registry", "token"]
+
+[allowlist]
+paths = [
+    '''tests/''',
+    '''\.git/''',
+    '''venv/''',
+    '''node_modules/''',
+    '''\.env\.example$''',
+    '''\.gitleaks\.toml$''',
+    '''\.pre-commit-config\.yaml$'''
+]
+
+[allowlist.commitMessages]
+regex = [
+    '''commit containing test secrets''',
+    '''test key placeholder''',
+    '''example secret''',
+]
+
+[allowlist.description]
+regex = [
+    '''test''',
+    '''example''',
+    '''placeholder''',
+    '''sample'''
+]

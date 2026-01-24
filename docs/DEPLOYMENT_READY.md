@@ -28,7 +28,7 @@ The Hotel AI project has been **successfully restructured** from a monolithic, m
 
 ```
 Hotel-ai/
-├── hotel-ai-app/app/
+├── ai-pms-app/app/
 │   ├── core/                    # 🏗️ Infrastructure Layer
 │   │   ├── config.py            # Settings & environment
 │   │   ├── neo4j_db.py          # Graph database
@@ -56,7 +56,7 @@ Hotel-ai/
 │   │   ├── utils/              # Utility functions
 │   │   └── exceptions/         # Custom exceptions
 │   └── main.py                 # 🚀 FastAPI entry point
-├── hotel-ai-app/tests/            # 🧪 Test Suite
+├── ai-pms-app/tests/            # 🧪 Test Suite
 ├── docker/                       # 🐳 Docker Configuration
 │   ├── Dockerfile
 │   ├── docker-compose.yml
@@ -118,13 +118,13 @@ Services: neo4j, hop, ollama, redis, redis-cache, redis-queue, redis-socketio, a
 ### **Application Structure ✅**
 ```bash
 # ✅ File structure validation PASSED
-hotel-ai-app/app/main.py               # ✅ Main entry point
-hotel-ai-app/app/core/                 # ✅ Infrastructure layer
-hotel-ai-app/app/application/            # ✅ Application layer  
-hotel-ai-app/app/infrastructure/       # ✅ External integrations
-hotel-ai-app/app/presentation/          # ✅ API layer
-hotel-ai-app/app/shared/               # ✅ Shared utilities
-hotel-ai-app/tests/                   # ✅ Test suite
+ai-pms-app/app/main.py               # ✅ Main entry point
+ai-pms-app/app/core/                 # ✅ Infrastructure layer
+ai-pms-app/app/application/            # ✅ Application layer  
+ai-pms-app/app/infrastructure/       # ✅ External integrations
+ai-pms-app/app/presentation/          # ✅ API layer
+ai-pms-app/app/shared/               # ✅ Shared utilities
+ai-pms-app/tests/                   # ✅ Test suite
 ```
 
 ---
@@ -156,7 +156,7 @@ hotel-ai-app/tests/                   # ✅ Test suite
 ### **Production Deployment (Ready Now) 🚀**
 ```bash
 # 1. Install Dependencies
-cd hotel-ai-app && pip install -r requirements.txt
+cd ai-pms-app && pip install -r requirements.txt
 
 # 2. Start Services
 docker-compose up -d
@@ -170,7 +170,7 @@ docker-compose up -d
 ### **Development Setup (Ready Now) 🛠️**
 ```bash
 # 1. Development Server
-cd hotel-ai-app && uvicorn app.main:app --reload
+cd ai-pms-app && uvicorn app.main:app --reload
 
 # 2. Run Tests
 pytest tests/

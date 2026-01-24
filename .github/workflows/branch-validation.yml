@@ -1,0 +1,34 @@
+name: Branch Name Validation
+
+on:
+  create:
+    branches-ignore:
+      - main
+      - develop
+      - 'release/*'
+      - 'hotfix/*'
+
+jobs:
+  validate-branch-name:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate branch name
+        run: |
+          if [[ ! "${{ github.ref }}" =~ ^(feature|bugfix|enhancement|docs|test|chore)\/[a-z0-9-]+$ ]]; then
+            echo "❌ Invalid branch name: ${{ github.ref }}"
+            echo "✅ Valid formats:"
+            echo "   feature/user-authentication"
+            echo "   bugfix/booking-validation"
+            echo "   enhancement/payment-gateway"
+            echo "   docs/api-documentation"
+            echo "   test/integration-suite"
+            echo "   chore/dependency-update"
+            echo ""
+            echo "📋 Branch naming rules:"
+            echo "   - Use lowercase letters, numbers, and hyphens only"
+            echo "   - Start with one of: feature, bugfix, enhancement, docs, test, chore"
+            echo "   - Separate words with hyphens"
+            echo "   - Be descriptive but concise"
+            exit 1
+          fi
+          echo "✅ Branch name validation passed: ${{ github.ref }}"

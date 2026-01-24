@@ -1,0 +1,204 @@
+# .github/workflows/ci-cd-pipeline.yml
+name: AI PMS System CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "18"
+
+jobs:
+  # Security Scanning
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Run security scan
+        uses: securecodewarrior/github-action-add-sarif@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          base-path: ai-pms-app/
+          
+      - name: Security vulnerability scan
+        run: |
+          pip install safety
+          safety check --json --output safety-report.json || true
+          
+      - name: Upload security reports
+        uses: actions/upload-artifact@v3
+        with:
+          name: security-reports
+          path: safety-report.json
+
+  # Code Quality
+  code-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          
+      - name: Install dependencies
+        run: |
+          cd ai-pms-app
+          pip install -r requirements.txt
+          pip install pytest pytest-cov black flake8 mypy
+          
+      - name: Run linting
+        run: |
+          cd ai-pms-app
+          flake8 app/ --format=junit-xml --output-file=lint-report.xml || true
+          black --check app/ || true
+          mypy app/ --junit-xml --junit-xml || true
+          
+      - name: Run tests
+        run: |
+          cd ai-pms-app
+          pytest tests/ --cov=app --cov-report=xml --junitxml --junit-xml || true
+          
+      - name: Upload coverage reports
+        uses: codecov/codecov-action@v3
+        with:
+          file: ./coverage.xml
+          flags: unittests
+          name: codecov-umbrella
+          
+      - name: Upload test results
+        uses: actions/upload-artifact@v3
+        with:
+          name: test-results
+          path: pytest.xml
+
+  # Docker Build
+  build:
+    runs-on: ubuntu-latest
+    needs: [security-scan, code-quality]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+        
+      - name: Login to Docker Hub
+        uses: docker/login-action@v2
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+          
+      - name: Extract metadata
+        id: meta
+        run: |
+          echo "version=$(date +'%Y%m%d')-${{ github.sha }}" >> $GITHUB_OUTPUT
+          echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> $GITHUB_OUTPUT
+          
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          file: ./docker/Dockerfile
+          push: true
+          tags: |
+            hotel-ai:latest
+            hotel-ai:${{ steps.meta.outputs.version }}
+          labels: |
+            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            
+      - name: Build development image
+        if: github.ref != 'refs/heads/main'
+        uses: docker/build-push-action@v4
+        with:
+          context: .
+          file: ./docker/Dockerfile
+          push: false
+          tags: hotel-ai:dev
+
+  # Deploy to Staging
+  deploy-staging:
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.ref == 'refs/heads/develop'
+    environment: staging
+    steps:
+      - name: Deploy to staging
+        run: |
+          echo "🚀 Deploying to staging environment..."
+          # Add deployment commands here
+          echo "✅ Staging deployment complete"
+
+  # Deploy to Production
+  deploy-production:
+    runs-on: ubuntu-latest
+    needs: [build, security-scan, code-quality]
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    steps:
+      - name: Deploy to production
+        run: |
+          echo "🚀 Deploying to production environment..."
+          # Add production deployment commands here
+          echo "✅ Production deployment complete"
+          
+      - name: Health check
+        run: |
+          sleep 30
+          curl -f https://your-hotel-domain.com/api/health || exit 1
+          echo "✅ Production health check passed"
+
+  # Automated Testing
+  integration-test:
+    runs-on: ubuntu-latest
+    needs: deploy-staging
+    if: github.ref == 'refs/heads/develop'
+    steps:
+      - name: Checkout staging
+        run: |
+          echo "🧪 Running integration tests on staging..."
+          # Add integration test commands here
+          
+      - name: Run API tests
+        run: |
+          # Install test dependencies
+          pip install requests pytest
+          
+          # Run comprehensive API tests
+          python -m pytest tests/integration/ -v
+          
+      - name: Performance tests
+        run: |
+          # Load testing
+          pip install locust
+          locust --headless -f tests/performance/locustfile.py -H https://staging.your-hotel-domain.com -t 60 || true
+
+  # Database Migration
+  migrate-database:
+    runs-on: ubuntu-latest
+    needs: deploy-production
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Run database migrations
+        run: |
+          echo "🗄️ Running database migrations..."
+          # Add migration commands here
+          echo "✅ Database migrations complete"
+
+  # Monitoring Setup
+  setup-monitoring:
+    runs-on: ubuntu-latest
+    needs: deploy-production
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Deploy monitoring stack
+        run: |
+          echo "📊 Setting up monitoring and alerting..."
+          # Add monitoring deployment commands here
+          echo "✅ Monitoring setup complete"

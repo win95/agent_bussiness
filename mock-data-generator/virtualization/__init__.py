@@ -5,6 +5,7 @@ Virtualization system orchestrator that ties together all components
 
 import asyncio
 import logging
+import random
 from datetime import datetime, timedelta
 from typing import Dict, List, Any, Optional
 
@@ -16,6 +17,8 @@ from .integration_layer import VirtualizationOrchestrator, IntegrationConfig
 from .simulation_dashboard import SimulationDashboard
 from .metrics_analysis import MetricsCollector, MetricsAnalyzer, MetricsReporter
 from .time_acceleration import VirtualClock, SimulationReplayEngine, TimeAnalysisTools
+from .langsmith_integration import LangSmithIntegration, create_langsmith_config, initialize_langsmith_integration
+from .experiment_manager import ExperimentManager, ExperimentConfig, ExperimentType
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +40,10 @@ class HotelAIVirtualizationEngine:
         
         # Integration layer
         self.orchestrator = None
+        
+        # LangSmith integration
+        self.langsmith_integration = None
+        self.experiment_manager = None
         
         # State
         self.is_initialized = False
@@ -63,6 +70,9 @@ class HotelAIVirtualizationEngine:
         if integration_config is None:
             integration_config = IntegrationConfig()
         
+        # Initialize LangSmith integration first
+        await self._setup_langsmith_integration()
+        
         # Initialize core components
         self.coordination_manager = CoordinationManager(config)
         self.guest_simulator = GuestInteractionSimulator(config)
@@ -73,6 +83,9 @@ class HotelAIVirtualizationEngine:
         self.metrics_reporter = MetricsReporter(self.metrics_collector, self.metrics_analyzer)
         self.replay_engine = SimulationReplayEngine(self.virtual_clock)
         self.analysis_tools = TimeAnalysisTools(self.virtual_clock)
+        
+        # Initialize experiment manager
+        self.experiment_manager = ExperimentManager()
         
         # Initialize integration layer
         self.orchestrator = VirtualizationOrchestrator(
@@ -151,6 +164,18 @@ class HotelAIVirtualizationEngine:
         self.is_initialized = False
         
         logger.info("Hotel AI Virtualization Engine shutdown complete")
+    
+    async def _setup_langsmith_integration(self):
+        """Setup LangSmith integration"""
+        try:
+            self.langsmith_integration = await initialize_langsmith_integration()
+            if self.langsmith_integration:
+                logger.info("LangSmith integration initialized successfully")
+            else:
+                logger.warning("LangSmith integration initialization failed, continuing without tracing")
+        except Exception as e:
+            logger.error(f"Failed to setup LangSmith integration: {e}")
+            self.langsmith_integration = None
     
     async def _setup_event_connections(self):
         """Setup event connections between components"""

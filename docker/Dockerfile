@@ -22,7 +22,7 @@ RUN adduser --disabled-password --gecos '' appuser
 # Stage: Install dependencies (cached layer)
 FROM base AS deps
 WORKDIR /app
-COPY hotel-ai-app/requirements.txt .
+COPY ai-pms-app/requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r requirements.txt
 
@@ -35,7 +35,7 @@ COPY --from=deps /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.
 COPY --from=deps /usr/local/bin /usr/local/bin
 
 # Copy application code with correct ownership
-COPY --chown=appuser:appuser hotel-ai-app/app /app/app
+COPY --chown=appuser:appuser ai-pms-app /app
 
 # Switch to non-root user
 USER appuser
