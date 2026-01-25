@@ -10,6 +10,7 @@ from .dispatcher import analyze_initial_request, create_parallel_runner
 from .validate import validate_node
 from .execute_task import execute_task
 from .analyze_flow import analyze_flow
+from .staff_nodes import get_staff_workflow_nodes
 from workflows.neo4j_checkpointer import neo4j_checkpointer
 from core.config import settings
 import logging
@@ -95,6 +96,11 @@ workflow.add_node("parallel_execution", create_parallel_runner)
 workflow.add_node("complete", complete_hotel_workflow)
 workflow.add_node("handle_error", handle_hotel_error)
 
+# Add staff assignment nodes
+staff_nodes = get_staff_workflow_nodes()
+for node_name, node_func in staff_nodes.items():
+    workflow.add_node(node_name, node_func)
+
 # Define workflow edges with hotel-specific logic
 workflow.add_edge(START, "start")
 workflow.add_edge("start", "initial_analyze")
@@ -103,6 +109,10 @@ workflow.add_edge("initial_analyze", "validate")
 # Conditional routing after validation
 def route_after_validation(state: DynamicWorkflowState) -> str:
     """Determine next step after hotel request validation"""
+    # Check if this is a staff task request
+    if state.get("staff_task_required", False):
+        return "validate_staff_task_request"
+    
     if state.get("validation_status") == "valid":
         return "execute_task"
     elif state.get("validation_status") == "needs_human":
@@ -114,7 +124,10 @@ def route_after_validation(state: DynamicWorkflowState) -> str:
 # Conditional routing after task execution
 def route_after_execution(state: DynamicWorkflowState) -> str:
     """Determine next step after hotel task execution"""
-    if state.get("workflow_status") == "executed":
+    # Check if staff task was assigned and needs monitoring
+    if state.get("staff_task_required", False) and state.get("staff_task_id"):
+        return "assign_staff_task"
+    elif state.get("workflow_status") == "executed":
         return "analyze_flow"
     else:
         return "handle_error"
@@ -123,6 +136,13 @@ def route_after_execution(state: DynamicWorkflowState) -> str:
 def route_after_flow_analysis(state: DynamicWorkflowState) -> str:
     """Determine next step based on hotel flow analysis"""
     flow_decision = state.get("flow_decision", "continue")
+    
+    # Check if staff task monitoring is needed
+    if state.get("staff_task_required", False) and state.get("staff_task_id"):
+        if state.get("workflow_status") in ["staff_assigned", "monitoring_staff_task"]:
+            return "monitor_staff_progress"
+        elif state.get("workflow_status") == "staff_task_completed":
+            return "analyze_flow"
     
     if flow_decision == "stop":
         return "complete" if state.get("workflow_status") != "failed" else "handle_error"
@@ -141,6 +161,11 @@ workflow.add_conditional_edges("execute_task", route_after_execution)
 workflow.add_conditional_edges("analyze_flow", route_after_flow_analysis)
 workflow.add_conditional_edges("handle_error", route_after_execution)
 workflow.add_conditional_edges("parallel_execution", route_after_flow_analysis)
+
+# Add staff assignment conditional edges
+workflow.add_conditional_edges("validate_staff_task_request", route_after_validation)
+workflow.add_conditional_edges("assign_staff_task", route_after_execution)
+workflow.add_conditional_edges("monitor_staff_progress", route_after_flow_analysis)
 
 # Final edges
 workflow.add_edge("complete", END)

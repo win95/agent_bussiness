@@ -56,6 +56,20 @@ class DynamicWorkflowState(TypedDict):
     booking_reference: Optional[str]             # Generated booking reference
     room_assignments: List[Dict]               # Room assignment history
     guest_notifications: List[Dict]             # Notification history
+    
+    # Staff task integration
+    staff_task_required: bool
+    staff_task_type: Optional[str]
+    staff_assignments: List[Dict[str, Any]]
+    staff_task_id: Optional[str]
+    assigned_staff_id: Optional[str]
+    staff_assignment_score: Optional[float]
+    staff_progress: Optional[Dict[str, Any]]
+    staff_completion_time: Optional[str]
+    staff_quality_score: Optional[float]
+    staff_task_validation: Optional[Dict[str, Any]]
+    staff_assignment_impact: Optional[Dict[str, Any]]
+    staff_impact_warnings: List[str]
 
     # Business metrics
     conversion_funnel: Dict[str, bool]          # Track conversion steps

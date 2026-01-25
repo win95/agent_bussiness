@@ -90,10 +90,22 @@ Available hotel tasks:
    - Example: "Check in John Doe with booking 12345"
 
 8. **check_out_guest** - Process guest check-out
-   - Parameters: booking_id, room_number, guest_name
-   - Example: "Check out from room 204"
+    - Parameters: booking_id, room_number, guest_name
+    - Example: "Check out from room 204"
 
-Classify the request and extract parameters. Be precise and handle natural language variations.
+9. **assign_staff_task** - Assign task to hotel staff member
+    - Parameters: task_type, priority, location, required_skills, department
+    - Example: "Assign housekeeping to clean room 204"
+
+10. **monitor_staff_task** - Monitor staff task progress
+    - Parameters: task_id, employee_id
+    - Example: "Check status of housekeeping task for room 204"
+
+11. **staff_schedule_request** - Create staff work schedule
+    - Parameters: department, date, start_time, end_time, required_skills
+    - Example: "Schedule front desk staff for evening shift"
+
+Classify request and extract parameters. Be precise and handle natural language variations.
 """
 
 prompt = ChatPromptTemplate.from_messages([
@@ -143,6 +155,15 @@ async def analyze_initial_request(state: dict) -> dict:
         elif "service" in request_text or "need" in request_text or "towel" in request_text:
             selected_task = "guest_services"
             hotel_intent = "service_request"
+        elif "assign" in request_text or "staff" in request_text and ("task" in request_text or "clean" in request_text or "maintain" in request_text):
+            selected_task = "assign_staff_task"
+            hotel_intent = "staff_assignment_request"
+        elif "check status" in request_text or "monitor" in request_text and ("task" in request_text or "staff" in request_text):
+            selected_task = "monitor_staff_task"
+            hotel_intent = "staff_monitoring_request"
+        elif "schedule" in request_text and ("staff" in request_text or "shift" in request_text):
+            selected_task = "staff_schedule_request"
+            hotel_intent = "staff_scheduling_request"
         else:
             selected_task = "check_availability"
             hotel_intent = "general_inquiry"
@@ -154,7 +175,8 @@ async def analyze_initial_request(state: dict) -> dict:
             "hotel_intent": hotel_intent,
             "requires_rooms": selected_task in ["check_availability", "calculate_pricing", "create_reservation", "modify_reservation"],
             "requires_guests": selected_task in ["create_reservation", "modify_reservation", "check_in_guest", "check_out_guest", "guest_services"],
-            "requires_pricing": selected_task in ["calculate_pricing", "create_reservation"]
+            "requires_pricing": selected_task in ["calculate_pricing", "create_reservation"],
+            "staff_task_required": selected_task in ["assign_staff_task", "monitor_staff_task", "staff_schedule_request"]
         }
     else:
         # Real LLM analysis
