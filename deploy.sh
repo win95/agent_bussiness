@@ -1,12 +1,12 @@
 #!/bin/bash
 
-# LLM Testing System Deployment Script
-# Simplified deployment with essential services only
+# Hotel AI System Deployment Script
+# Complete deployment with OpenAI-compatible API endpoints
 
 set -e
 
-echo "🚀 LLM Testing System - Simplified Deployment"
-echo "============================================"
+echo "🚀 Hotel AI System - Complete Deployment"
+echo "========================================"
 
 # Colors for output
 RED='\033[0;31m'
@@ -44,95 +44,106 @@ check_docker() {
 # Stop existing containers
 stop_existing() {
     print_step "Stopping existing containers..."
-    docker-compose -f docker-compose-simple.yml down --remove-orphans || true
-    docker stop ai-pms-neo4j ai-pms-redis ai-pms-backend ai-pms-dashboard ai-pms-status || true
-    docker rm ai-pms-neo4j ai-pms-redis ai-pms-backend ai-pms-dashboard ai-pms-status || true
+    docker-compose down --remove-orphans || true
+    docker stop ai-pms-neo4j-local ai-pms-app || true
+    docker rm ai-pms-neo4j-local ai-pms-app || true
     print_status "Existing containers stopped"
-}
-
-# Clean up Neo4j data to fix plugin issues
-cleanup_neo4j() {
-    print_step "Cleaning up Neo4j data to fix plugin issues..."
-    docker volume rm ai-pms-neo4j_data || true
-    print_status "Neo4j data cleaned"
 }
 
 # Build and start services
 deploy_services() {
-    print_step "Building and starting essential services..."
+    print_step "Building and starting Hotel AI services..."
     
-    # Start with databases first
-    print_status "Starting databases..."
-    docker-compose -f docker-compose-simple.yml up -d neo4j redis
+    # Start infrastructure services first
+    print_status "Starting infrastructure (Neo4j + Redis)..."
+    docker-compose up -d neo4j redis redis-queue redis-cache redis-socketio
     
-    # Wait for databases to be ready
-    print_status "Waiting for databases to initialize..."
-    sleep 30
-    
-    # Check database health
-    print_status "Checking database health..."
-    for i in {1..10}; do
-        if docker-compose -f docker-compose-simple.yml ps neo4j | grep -q "Up (healthy)"; then
-            print_status "Neo4j is healthy"
+    # Wait for Neo4j to be ready
+    print_status "Waiting for Neo4j to initialize..."
+    for i in {1..30}; do
+        if docker-compose exec -T neo4j cypher-shell -u neo4j -p hotel_ai_password_2024 "RETURN 1" >/dev/null 2>&1; then
+            print_status "Neo4j is healthy and ready"
             break
         fi
-        if [ $i -eq 10 ]; then
+        if [ $i -eq 30 ]; then
             print_warning "Neo4j may still be initializing, continuing anyway..."
+        fi
+        sleep 10
+    done
+    
+    # Check Redis services
+    print_status "Checking Redis services..."
+    redis_services=("redis" "redis-queue" "redis-cache" "redis-socketio")
+    for redis_service in "${redis_services[@]}"; do
+        for i in {1..10}; do
+            if docker-compose exec -T $redis_service redis-cli ping >/dev/null 2>&1; then
+                print_status "$redis_service is ready"
+                break
+            fi
+            if [ $i -eq 10 ]; then
+                print_warning "$redis_service may still be initializing"
+            fi
+            sleep 2
+        done
+    done
+    
+    # Start AI application
+    print_status "Starting AI application..."
+    docker-compose up --build -d ai-app
+    
+    # Wait for AI application
+    print_status "Waiting for AI application to initialize..."
+    for i in {1..20}; do
+        if curl -f http://localhost:8000/docs >/dev/null 2>&1; then
+            print_status "AI application is ready"
+            break
+        fi
+        if [ $i -eq 20 ]; then
+            print_warning "AI application may still be starting"
         fi
         sleep 5
     done
     
-    # Start backend
-    print_status "Starting backend..."
-    docker-compose -f docker-compose-simple.yml up -d backend
+    # Start optional services
+    print_status "Starting Hop workflow GUI..."
+    docker-compose up -d hop
     
-    # Wait for backend
-    sleep 15
-    
-    # Start frontend
-    print_status "Starting frontend dashboard..."
-    docker-compose -f docker-compose-simple.yml up -d dashboard
-    
-    # Start status page
-    print_status "Starting status page..."
-    docker-compose -f docker-compose-simple.yml up -d status
-    
-    print_status "All services started"
+    print_status "All Hotel AI services started"
 }
 
 # Verify deployment
 verify_deployment() {
-    print_step "Verifying deployment..."
+    print_step "Verifying Hotel AI deployment..."
     
     echo "Checking service status..."
-    docker-compose -f docker-compose-simple.yml ps
+    docker-compose ps
     
     echo ""
     echo "Testing connectivity..."
     
-    # Test backend
-    if curl -s http://localhost:8000/health > /dev/null; then
-        print_status "✅ Backend API is responding"
+    # Test AI application API
+    if curl -f http://localhost:8000/docs >/dev/null 2>&1; then
+        print_status "✅ AI Application API is responding"
     else
-        print_warning "⚠️ Backend API not yet ready (may still be starting)"
+        print_warning "⚠️ AI Application API not yet ready (may still be starting)"
     fi
     
-    # Test frontend
-    if curl -s http://localhost:3000 > /dev/null; then
-        print_status "✅ Frontend dashboard is responding"
+    # Test OpenAI-compatible endpoint
+    if curl -f http://localhost:8000/dynamic/tools >/dev/null 2>&1; then
+        print_status "✅ OpenAI-compatible API is working"
     else
-        print_warning "⚠️ Frontend dashboard not yet ready (may still be building)"
+        print_warning "⚠️ OpenAI-compatible API not yet ready"
     fi
     
     # Test Redis
-    if docker exec ai-pms-redis redis-cli ping > /dev/null 2>&1; then
+    if docker-compose exec -T redis redis-cli ping >/dev/null 2>&1; then
         print_status "✅ Redis is responding"
     else
         print_warning "⚠️ Redis not yet ready"
     fi
     
     # Test Neo4j
-    if docker exec ai-pms-neo4j cypher-shell -u neo4j -p hotel_ai_password_2024 "RETURN 1" > /dev/null 2>&1; then
+    if docker-compose exec -T neo4j cypher-shell -u neo4j -p hotel_ai_password_2024 "RETURN 1" >/dev/null 2>&1; then
         print_status "✅ Neo4j is responding"
     else
         print_warning "⚠️ Neo4j not yet ready (may still be initializing)"
@@ -142,41 +153,49 @@ verify_deployment() {
 # Show access information
 show_access_info() {
     echo ""
-    echo "🎉 Deployment Complete!"
-    echo "======================"
+    echo "🎉 Hotel AI Deployment Complete!"
+    echo "================================="
     echo ""
     echo "📱 Access Points:"
-    echo "  🌐 Frontend Dashboard: http://localhost:3000"
-    echo "  🔌 Backend API: http://localhost:8000"
+    echo "  🤖 AI Application API: http://localhost:8000"
     echo "  📚 API Documentation: http://localhost:8000/docs"
-    echo "  📊 Status Page: http://localhost:8090"
+    echo "  🔧 OpenAI-Compatible API: http://localhost:8000/dynamic/invoke"
+    echo "  🛠️ Available Tools: http://localhost:8000/dynamic/tools"
     echo "  🗄️ Neo4j Browser: http://localhost:7474"
+    echo "  🔄 Hop Workflow GUI: http://localhost:8080"
     echo ""
     echo "🔑 Default Credentials:"
     echo "  Neo4j Username: neo4j"
     echo "  Neo4j Password: hotel_ai_password_2024"
     echo ""
-    echo "🧪 Testing Commands:"
-    echo "  # Start a basic test"
-    echo "  curl -X POST http://localhost:8000/api/test/start \\"
+    echo "🧪 Hotel AI API Testing:"
+    echo "  # Simple OpenAI-compatible request"
+    echo "  curl -X POST 'http://localhost:8000/dynamic/invoke' \\"
     echo "    -H 'Content-Type: application/json' \\"
-    echo "    -d '{\"test_type\": \"basic\", \"duration\": 300}'"
+    echo "    -d '{\"messages\":[{\"role\":\"user\",\"content\":\"Hello\"}]}'"
     echo ""
-    echo "  # Check system status"
-    echo "  curl http://localhost:8000/api/status"
+    echo "  # Test function calling"
+    echo "  curl -X POST 'http://localhost:8000/dynamic/invoke' \\"
+    echo "    -H 'Content-Type: application/json' \\"
+    echo "    -d '{\"messages\":[{\"role\":\"user\",\"content\":\"Book a room\"}], \"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"create_reservation\"}}]}'"
     echo ""
-    echo "  # Test LLM integration"
-    echo "  curl -X POST http://localhost:8000/api/llm/test"
+    echo "  # Get available hotel tools"
+    echo "  curl -X GET 'http://localhost:8000/dynamic/tools'"
+    echo ""
+    echo "  # Test thread persistence"
+    echo "  curl -X POST 'http://localhost:8000/dynamic/invoke' \\"
+    echo "    -H 'Content-Type: application/json' \\"
+    echo "    -d '{\"messages\":[{\"role\":\"user\",\"content\":\"Continue booking\"}], \"thread_id\":\"test-123\"}'"
     echo ""
     echo "🔧 Monitoring:"
     echo "  # View logs"
-    echo "  docker-compose -f docker-compose-simple.yml logs -f"
+    echo "  docker-compose logs -f [ai-app|neo4j|redis]"
     echo ""
     echo "  # Check service health"
-    echo "  docker-compose -f docker-compose-simple.yml ps"
+    echo "  docker-compose ps"
     echo ""
     echo "🛑 To stop services:"
-    echo "  docker-compose -f docker-compose-simple.yml down"
+    echo "  docker-compose down"
     echo ""
 }
 
@@ -184,7 +203,6 @@ show_access_info() {
 main() {
     check_docker
     stop_existing
-    cleanup_neo4j
     deploy_services
     
     echo ""
@@ -195,29 +213,29 @@ main() {
     show_access_info
     
     echo ""
-    print_status "🎯 System is ready for LLM testing!"
-    print_status "📝 Open http://localhost:3000 to access the dashboard"
+    print_status "🎯 Hotel AI System is ready!"
+    print_status "📝 Open http://localhost:8000/docs to access API documentation"
 }
 
 # Handle script arguments
 case "${1:-}" in
     "stop")
         print_step "Stopping all services..."
-        docker-compose -f docker-compose-simple.yml down
+        docker-compose down
         print_status "All services stopped"
         exit 0
         ;;
     "logs")
-        docker-compose -f docker-compose-simple.yml logs -f
+        docker-compose logs -f
         exit 0
         ;;
     "status")
-        docker-compose -f docker-compose-simple.yml ps
+        docker-compose ps
         exit 0
         ;;
     "clean")
         print_step "Cleaning up all containers and volumes..."
-        docker-compose -f docker-compose-simple.yml down -v --remove-orphans
+        docker-compose down -v --remove-orphans
         docker system prune -f
         print_status "Cleanup complete"
         exit 0
@@ -226,7 +244,7 @@ case "${1:-}" in
         echo "Usage: $0 [command]"
         echo ""
         echo "Commands:"
-        echo "  (no args)  Deploy the system"
+        echo "  (no args)  Deploy the Hotel AI system"
         echo "  stop       Stop all services"
         echo "  logs       Show logs"
         echo "  status     Show service status"

@@ -47,8 +47,10 @@ llm = get_llm()
 
 class InitialAnalysis(BaseModel):
     """Hotel domain request analysis result"""
-    selected_task_id: str = Field(description="ID of the selected hotel task")
-    action_params: Dict[str, Any] = Field(description="Extracted parameters for the task")
+    model_config = {"arbitrary_types_allowed": True}
+    
+    selected_task_id: str = Field(description="ID of selected hotel task")
+    action_params: Dict[str, Any] = Field(default_factory=dict, description="Extracted parameters for task")
     confidence: float = Field(description="Confidence score 0-1", ge=0.0, le=1.0)
     hotel_intent: str = Field(description="Hotel-specific intent classification")
     requires_rooms: bool = Field(description="Whether this involves room operations")
