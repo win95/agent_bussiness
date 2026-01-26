@@ -17,6 +17,7 @@ import re
 
 from workflows.dynamic.graph import dynamic_app
 from tools.tool_registry import tool_registry
+from core.config import settings
 # agent_manager removed - using Neo4j agent_manager
 # from agents.agent_manager import agent_manager
 
@@ -52,7 +53,7 @@ class OpenAIRequest(BaseModel):
     """
     OpenAI-compatible chat completion request
     """
-    model: Optional[str] = "hotel-ai"
+    model: Optional[str] = None
     messages: List[OpenAIMessage]
     temperature: Optional[float] = 0.1
     max_tokens: Optional[int] = 4000
@@ -152,7 +153,7 @@ def convert_hotel_to_openai_response(
     return OpenAIResponse(
         id=f"chatcmpl-{uuid4().hex[:8]}",
         created=int(time.time()),
-        model=openai_request.model or "hotel-ai",
+        model=openai_request.model or settings.AI_MODEL_NAME,
         choices=[OpenAIChoice(
             index=0,
             message={
@@ -291,7 +292,7 @@ async def openai_compatible_invoke(request: OpenAIRequest):
         return OpenAIResponse(
             id=f"error-{uuid4().hex[:8]}",
             created=int(time.time()),
-            model=request.model or "hotel-ai",
+            model=request.model or settings.AI_MODEL_NAME,
             choices=[OpenAIChoice(
                 index=0,
                 message={
@@ -335,7 +336,7 @@ async def openai_compatible_stream(request: OpenAIRequest):
             "id": f"chatcmpl-{uuid4().hex[:8]}",
             "object": "chat.completion.chunk",
             "created": int(time.time()),
-            "model": request.model or "hotel-ai",
+            "model": request.model or settings.AI_MODEL_NAME,
             "choices": [{"index": 0, "delta": {"role": "assistant"}}]
         }
         yield f"data: {json.dumps(initial_chunk)}\n\n"
@@ -361,7 +362,7 @@ async def openai_compatible_stream(request: OpenAIRequest):
                             "id": f"chatcmpl-{uuid4().hex[:8]}",
                             "object": "chat.completion.chunk", 
                             "created": int(time.time()),
-                            "model": request.model or "hotel-ai",
+                            "model": request.model or settings.AI_MODEL_NAME,
                             "choices": [{"index": 0, "delta": {"content": result_msg}}]
                         }
                         yield f"data: {json.dumps(content_chunk)}\n\n"
@@ -374,7 +375,7 @@ async def openai_compatible_stream(request: OpenAIRequest):
             "id": f"chatcmpl-{uuid4().hex[:8]}",
             "object": "chat.completion.chunk",
             "created": int(time.time()),
-            "model": request.model or "hotel-ai",
+            "model": request.model or settings.AI_MODEL_NAME,
             "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
             "usage": {
                 "prompt_tokens": estimate_tokens(hotel_request.request_text),
@@ -410,7 +411,7 @@ async def get_available_tools():
     """
     return {
         "tools": hotel_tools_to_openai_functions(),
-        "model": "hotel-ai",
+        "model": settings.AI_MODEL_NAME,
         "description": "Hotel AI business tools for reservations, room management, and guest services"
     }
 
@@ -518,4 +519,41 @@ async def debug_thread(thread_id: str):
     return {
         "thread_id": thread_id,
         "state": state.value
+    }
+
+
+@router.get("/v1/models")
+async def list_models():
+    """
+    List available models in OpenAI-compatible format.
+    Returns the AM-Hotel model as configured.
+    No authentication required.
+    """
+    return {
+        "object": "list",
+        "data": [
+            {
+                "id": settings.AI_MODEL_NAME,
+                "object": "model",
+                "created": int(time.time()),
+                "owned_by": "hotel-ai-system"
+            }
+        ]
+    }
+
+
+@router.get("/v1/models/{model_id}")
+async def get_model(model_id: str):
+    """
+    Get details of a specific model.
+    No authentication required.
+    """
+    if model_id != settings.AI_MODEL_NAME:
+        raise HTTPException(status_code=404, detail="Model not found")
+    
+    return {
+        "id": settings.AI_MODEL_NAME,
+        "object": "model", 
+        "created": int(time.time()),
+        "owned_by": "hotel-ai-system"
     }

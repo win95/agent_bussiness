@@ -78,6 +78,9 @@ class Settings(BaseSettings):
     OPENAI_MODEL: str = Field("", description="OpenAI model name")
     OPENAI_API_KEY: Optional[str] = None
 
+    # OpenAI Compatibility Configuration
+    AI_MODEL_NAME: str = Field("AM-Hotel", description="AI model identifier for OpenAI compatibility")
+
     # Notification providers (Twilio, SendGrid, etc.)
     TWILIO_SID: str = ""
     TWILIO_AUTH_TOKEN: str = ""
