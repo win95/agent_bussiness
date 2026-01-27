@@ -7,6 +7,7 @@ initializes the async checkpointer, and includes the API router.
 
 from fastapi import FastAPI
 from core.config import settings
+from models.core import Employee, Department, DepartmentType
 from infrastructure.templates.loader import TemplateLoader
 from infrastructure.business_tools.tool_registry import tool_registry
 from infrastructure.business_tools.reservation_tool import ReservationTool
@@ -17,12 +18,13 @@ from infrastructure.business_tools.notification_tool import NotificationTool
 from services.base.service_registry import service_registry
 from application.workflows.neo4j_checkpointer import neo4j_checkpointer
 from presentation.routes.router import api_router
+from models import Employee, DynamicRequest
 from core.neo4j_db import init_neo4j_constraints
 from application.agents.neo4j_agent_manager import neo4j_agent_manager
 from core.redis_manager import redis_manager
 from core.event_bus import event_bus
 from core.websocket_manager import websocket_manager
-from infrastructure.integration import initialize_integration, shutdown_integration, integration_routes
+from integration import initialize_integration, shutdown_integration, integration_routes
 import os
 
 if settings.LANGCHAIN_TRACING_V2:
