@@ -16,35 +16,36 @@ well-organized structure that eliminates duplication and provides clear separati
 
 # Core business models
 from .core.staff import Employee, Department, DepartmentType, EmploymentStatus
-from .core.guest import Guest
-from .core.reservation import Reservation
-from .core.room import Room
+from .core.guest import Guest, GuestStatus, GuestType
+from .core.room import Room, RoomStatus, RoomType
 
 # API models
-from .api.dynamic import DynamicRequest, OpenAIRequest, OpenAIResponse, ResumeRequest
-from .api.integrations import IntegrationCreateRequest, MessageSendRequest, IntegrationUpdateRequest
-from .api.knowledge_graph import SearchRequest, SearchResponse, RelationshipQuery, RelationshipResponse
-from .api.graphiti_admin import IndexStatusRequest, DataLoadRequest, ExportRequest, HealthStatusResponse
+from .api.dynamic import (
+    DynamicRequest, ResumeRequest,
+    OpenAIMessage, OpenAIRequest, OpenAIChoice, OpenAIUsage, OpenAIResponse
+)
 
 # Integration models
-from .integration.platforms import Integration, IntegrationPlatform, IntegrationStatus, WebhookStatus
-from .integration.event_bus import Event, EventPriority, EventStatus, Saga, SagaStatus
-from .integration.monitoring import Metric, Alert, AlertRule, MetricType, AlertSeverity
-from .integration.service_mesh import ServiceInstance, ServiceConfig, LoadBalancingStrategy
-from .integration.api_gateway import APIRoute
+from .integration.platforms import (
+    Integration, IntegrationPlatform, IntegrationStatus, 
+    WebhookLog, WebhookStatus, MessageDelivery
+)
 
 # Workflow models
 from .workflow.dynamic_state import DynamicWorkflowState
-from .workflow.dispatcher import InitialAnalysis
-from .workflow.analyze_flow import FlowDecision
+from .workflow.dispatcher import InitialAnalysis, FlowDecision
 
 # Configuration models
-from .configuration.graphiti import GraphitiConfig, HotelSearchConfigs
-from .configuration.templates import MessageTemplatesConfig, WorkflowTasksConfig, PromptsConfig
+from .configuration.graphiti import (
+    GraphitiConfig, HotelSearchConfigs,
+    GuestSearchConfig, BookingSearchConfig, RoomSearchConfig
+)
+from .configuration.templates import (
+    MessageTemplatesConfig, WorkflowTasksConfig, PromptsConfig
+)
 
 # Analytics models
-from .analytics.ml_models import MLModelConfig
-from .analytics.operations import OperationsAnalytics
+from .analytics.ml_models import MLModelConfig, OperationsAnalytics
 
 __all__ = [
     # Core models
