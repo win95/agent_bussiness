@@ -260,7 +260,9 @@ class TestMessageConversion:
     
     def test_convert_openai_to_hotel_request(self):
         """Test OpenAI to hotel request conversion"""
-        from api.routes.dynamic import convert_openai_to_hotel_request, OpenAIRequest, OpenAIMessage
+        # Note: convert_openai_to_hotel_request needs to be imported from API routes
+# from api.routes.dynamic import convert_openai_to_hotel_request, OpenAIRequest, OpenAIMessage
+from models.api.dynamic import OpenAIRequest, OpenAIMessage
         
         openai_request = OpenAIRequest(
             messages=[
