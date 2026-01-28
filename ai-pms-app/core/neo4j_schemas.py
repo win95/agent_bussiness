@@ -49,6 +49,54 @@ class WebhookStatus(Enum):
     RETRY = "retry"
 
 
+class PropertyType(Enum):
+    """Property type enumeration"""
+    HOTEL = "hotel"
+    APARTMENT = "apartment"
+    CONDOMINIUM = "condominium"
+    RESIDENTIAL_COMPLEX = "residential_complex"
+    MIXED_USE = "mixed_use"
+
+
+class UnitType(Enum):
+    """Apartment unit type enumeration"""
+    STUDIO = "studio"
+    ONE_BEDROOM = "one_bedroom"
+    TWO_BEDROOM = "two_bedroom"
+    THREE_BEDROOM = "three_bedroom"
+    FOUR_BEDROOM = "four_bedroom"
+    PENTHOUSE = "penthouse"
+    TOWNHOUSE = "townhouse"
+    LOFT = "loft"
+
+
+class LeaseStatus(Enum):
+    """Lease status enumeration"""
+    ACTIVE = "active"
+    EXPIRED = "expired"
+    PENDING = "pending"
+    TERMINATED = "terminated"
+    RENEWAL_PENDING = "renewal_pending"
+    NOTICE_GIVEN = "notice_given"
+
+
+class MaintenancePriority(Enum):
+    """Maintenance request priority enumeration"""
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    EMERGENCY = "emergency"
+
+
+class TenantStatus(Enum):
+    """Tenant status enumeration"""
+    PROSPECTIVE = "prospective"
+    APPROVED = "approved"
+    ACTIVE = "active"
+    VACATING = "vacating"
+    FORMER = "former"
+
+
 class NodeFactory:
     """Factory class for creating Neo4j node dictionaries"""
     
@@ -251,6 +299,196 @@ class NodeFactory:
                 "acknowledged_at": acknowledged_at.isoformat() if acknowledged_at else None
             }
         }
+    
+    @staticmethod
+    def create_property_node(
+        id: str,
+        name: str,
+        property_type: PropertyType,
+        address: str,
+        city: str,
+        state: str,
+        postal_code: str,
+        total_units: int,
+        amenities: List[str],
+        year_built: Optional[int] = None,
+        management_company: Optional[str] = None,
+        contact_phone: Optional[str] = None,
+        contact_email: Optional[str] = None,
+        created_at: Optional[datetime] = None,
+        updated_at: Optional[datetime] = None
+    ) -> Dict[str, Any]:
+        """Create a Property node dictionary"""
+        now = datetime.utcnow()
+        return {
+            "labels": ["Property"],
+            "properties": {
+                "id": id,
+                "name": name,
+                "property_type": property_type.value,
+                "address": address,
+                "city": city,
+                "state": state,
+                "postal_code": postal_code,
+                "total_units": total_units,
+                "amenities": json.dumps(amenities),
+                "year_built": year_built,
+                "management_company": management_company,
+                "contact_phone": contact_phone,
+                "contact_email": contact_email,
+                "created_at": created_at.isoformat() if created_at else now.isoformat(),
+                "updated_at": updated_at.isoformat() if updated_at else now.isoformat()
+            }
+        }
+    
+    @staticmethod
+    def create_unit_node(
+        id: str,
+        property_id: str,
+        unit_number: str,
+        unit_type: UnitType,
+        bedrooms: int,
+        bathrooms: int,
+        square_footage: float,
+        base_rent: float,
+        is_furnished: bool = False,
+        floor_level: Optional[int] = None,
+        max_occupants: int = 2,
+        amenities: Optional[List[str]] = None,
+        description: Optional[str] = None,
+        created_at: Optional[datetime] = None,
+        updated_at: Optional[datetime] = None
+    ) -> Dict[str, Any]:
+        """Create a Unit node dictionary"""
+        now = datetime.utcnow()
+        return {
+            "labels": ["Unit"],
+            "properties": {
+                "id": id,
+                "property_id": property_id,
+                "unit_number": unit_number,
+                "unit_type": unit_type.value,
+                "bedrooms": bedrooms,
+                "bathrooms": bathrooms,
+                "square_footage": square_footage,
+                "base_rent": base_rent,
+                "is_furnished": is_furnished,
+                "floor_level": floor_level,
+                "max_occupants": max_occupants,
+                "amenities": json.dumps(amenities or []),
+                "description": description,
+                "is_available": True,
+                "created_at": created_at.isoformat() if created_at else now.isoformat(),
+                "updated_at": updated_at.isoformat() if updated_at else now.isoformat()
+            }
+        }
+    
+    @staticmethod
+    def create_tenant_node(
+        id: str,
+        first_name: str,
+        last_name: str,
+        email: str,
+        phone: str,
+        date_of_birth: str,
+        emergency_contact_name: str,
+        emergency_contact_phone: str,
+        annual_income: Optional[float] = None,
+        employer: Optional[str] = None,
+        status: TenantStatus = TenantStatus.PROSPECTIVE,
+        credit_score: Optional[int] = None,
+        background_check_status: Optional[str] = None,
+        created_at: Optional[datetime] = None,
+        updated_at: Optional[datetime] = None
+    ) -> Dict[str, Any]:
+        """Create a Tenant node dictionary"""
+        now = datetime.utcnow()
+        return {
+            "labels": ["Tenant"],
+            "properties": {
+                "id": id,
+                "first_name": first_name,
+                "last_name": last_name,
+                "email": email,
+                "phone": phone,
+                "date_of_birth": date_of_birth,
+                "emergency_contact_name": emergency_contact_name,
+                "emergency_contact_phone": emergency_contact_phone,
+                "annual_income": annual_income,
+                "employer": employer,
+                "status": status.value,
+                "credit_score": credit_score,
+                "background_check_status": background_check_status,
+                "created_at": created_at.isoformat() if created_at else now.isoformat(),
+                "updated_at": updated_at.isoformat() if updated_at else now.isoformat()
+            }
+        }
+    
+    @staticmethod
+    def create_lease_node(
+        id: str,
+        unit_id: str,
+        tenant_id: str,
+        lease_start: datetime,
+        lease_end: datetime,
+        monthly_rent: float,
+        security_deposit: float,
+        status: LeaseStatus = LeaseStatus.PENDING,
+        lease_type: str = "standard",
+        renewal_option: bool = False,
+        created_at: Optional[datetime] = None,
+        updated_at: Optional[datetime] = None
+    ) -> Dict[str, Any]:
+        """Create a Lease node dictionary"""
+        now = datetime.utcnow()
+        return {
+            "labels": ["Lease"],
+            "properties": {
+                "id": id,
+                "unit_id": unit_id,
+                "tenant_id": tenant_id,
+                "lease_start": lease_start.isoformat(),
+                "lease_end": lease_end.isoformat(),
+                "monthly_rent": monthly_rent,
+                "security_deposit": security_deposit,
+                "status": status.value,
+                "lease_type": lease_type,
+                "renewal_option": renewal_option,
+                "created_at": created_at.isoformat() if created_at else now.isoformat(),
+                "updated_at": updated_at.isoformat() if updated_at else now.isoformat()
+            }
+        }
+    
+    @staticmethod
+    def create_maintenance_request_node(
+        id: str,
+        unit_id: str,
+        tenant_id: str,
+        issue_type: str,
+        description: str,
+        priority: MaintenancePriority = MaintenancePriority.MEDIUM,
+        assigned_agent_id: Optional[str] = None,
+        status: str = "open",
+        created_at: Optional[datetime] = None,
+        updated_at: Optional[datetime] = None
+    ) -> Dict[str, Any]:
+        """Create a MaintenanceRequest node dictionary"""
+        now = datetime.utcnow()
+        return {
+            "labels": ["MaintenanceRequest"],
+            "properties": {
+                "id": id,
+                "unit_id": unit_id,
+                "tenant_id": tenant_id,
+                "issue_type": issue_type,
+                "description": description,
+                "priority": priority.value,
+                "assigned_agent_id": assigned_agent_id,
+                "status": status,
+                "created_at": created_at.isoformat() if created_at else now.isoformat(),
+                "updated_at": updated_at.isoformat() if updated_at else now.isoformat()
+            }
+        }
 
 
 class RelationshipFactory:
@@ -334,6 +572,118 @@ class RelationshipFactory:
             "end_node_value": webhook_id,
             "properties": {
                 "delivered_at": datetime.utcnow().isoformat()
+            }
+        }
+    
+    @staticmethod
+    def create_property_has_units_relationship(property_id: str, unit_id: str) -> Dict[str, Any]:
+        """Create a Property HAS_UNIT relationship"""
+        return {
+            "type": "HAS_UNIT",
+            "start_node_labels": ["Property"],
+            "start_node_property": "id",
+            "start_node_value": property_id,
+            "end_node_labels": ["Unit"],
+            "end_node_property": "id",
+            "end_node_value": unit_id,
+            "properties": {
+                "created_at": datetime.utcnow().isoformat()
+            }
+        }
+    
+    @staticmethod
+    def create_unit_current_lease_relationship(unit_id: str, lease_id: str) -> Dict[str, Any]:
+        """Create a Unit CURRENT_LEASE relationship"""
+        return {
+            "type": "CURRENT_LEASE",
+            "start_node_labels": ["Unit"],
+            "start_node_property": "id",
+            "start_node_value": unit_id,
+            "end_node_labels": ["Lease"],
+            "end_node_property": "id",
+            "end_node_value": lease_id,
+            "properties": {
+                "created_at": datetime.utcnow().isoformat()
+            }
+        }
+    
+    @staticmethod
+    def create_lease_leased_to_relationship(lease_id: str, tenant_id: str) -> Dict[str, Any]:
+        """Create a Lease LEASED_TO relationship"""
+        return {
+            "type": "LEASED_TO",
+            "start_node_labels": ["Lease"],
+            "start_node_property": "id",
+            "start_node_value": lease_id,
+            "end_node_labels": ["Tenant"],
+            "end_node_property": "id",
+            "end_node_value": tenant_id,
+            "properties": {
+                "created_at": datetime.utcnow().isoformat()
+            }
+        }
+    
+    @staticmethod
+    def create_unit_maintenance_request_relationship(unit_id: str, maintenance_id: str) -> Dict[str, Any]:
+        """Create a Unit HAS_MAINTENANCE relationship"""
+        return {
+            "type": "HAS_MAINTENANCE",
+            "start_node_labels": ["Unit"],
+            "start_node_property": "id",
+            "start_node_value": unit_id,
+            "end_node_labels": ["MaintenanceRequest"],
+            "end_node_property": "id",
+            "end_node_value": maintenance_id,
+            "properties": {
+                "created_at": datetime.utcnow().isoformat()
+            }
+        }
+    
+    @staticmethod
+    def create_maintenance_assigned_to_relationship(maintenance_id: str, agent_id: str) -> Dict[str, Any]:
+        """Create a MaintenanceRequest ASSIGNED_TO relationship"""
+        return {
+            "type": "ASSIGNED_TO",
+            "start_node_labels": ["MaintenanceRequest"],
+            "start_node_property": "id",
+            "start_node_value": maintenance_id,
+            "end_node_labels": ["Agent"],
+            "end_node_property": "id",
+            "end_node_value": agent_id,
+            "properties": {
+                "assigned_at": datetime.utcnow().isoformat()
+            }
+        }
+    
+    @staticmethod
+    def create_tenant_submitted_maintenance_relationship(tenant_id: str, maintenance_id: str) -> Dict[str, Any]:
+        """Create a Tenant SUBMITTED relationship"""
+        return {
+            "type": "SUBMITTED",
+            "start_node_labels": ["Tenant"],
+            "start_node_property": "id",
+            "start_node_value": tenant_id,
+            "end_node_labels": ["MaintenanceRequest"],
+            "end_node_property": "id",
+            "end_node_value": maintenance_id,
+            "properties": {
+                "submitted_at": datetime.utcnow().isoformat()
+            }
+        }
+    
+    @staticmethod
+    def create_agent_manages_property_relationship(agent_id: str, property_id: str) -> Dict[str, Any]:
+        """Create an Agent MANAGES_PROPERTY relationship"""
+        return {
+            "type": "MANAGES_PROPERTY",
+            "start_node_labels": ["Agent"],
+            "start_node_property": "id",
+            "start_node_value": agent_id,
+            "end_node_labels": ["Property"],
+            "end_node_property": "id",
+            "end_node_value": property_id,
+            "properties": {
+                "assigned_at": datetime.utcnow().isoformat()
             }
         }
 

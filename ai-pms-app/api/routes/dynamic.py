@@ -105,6 +105,36 @@ def estimate_tokens(text: str) -> int:
     return max(1, len(text) // 4)
 
 
+def detect_property_type_from_messages(messages: List[OpenAIMessage]) -> str:
+    """Detect if request is for hotel or apartment based on message content"""
+    
+    # Get the last user message for analysis
+    user_message = ""
+    for msg in reversed(messages):
+        if msg.role == "user":
+            user_message = msg.content.lower()
+            break
+    
+    # Apartment keywords
+    apartment_keywords = [
+        "apartment", "unit", "rent", "lease", "tenant", 
+        "rental", "studio", "bedroom", "move-in", "application",
+        "maintenance request", "fix", "repair", "community", "amenities"
+    ]
+    
+    # Hotel keywords
+    hotel_keywords = [
+        "hotel", "room", "check-in", "check-out", "reservation",
+        "booking", "guest", "stay", "night", "suite"
+    ]
+    
+    # Score-based detection
+    apartment_score = sum(1 for kw in apartment_keywords if kw in user_message)
+    hotel_score = sum(1 for kw in hotel_keywords if kw in user_message)
+    
+    return "apartment" if apartment_score > hotel_score else "hotel"
+
+
 def convert_openai_to_hotel_request(openai_request: OpenAIRequest) -> DynamicRequest:
     """Convert OpenAI format to internal hotel workflow format"""
     
@@ -114,6 +144,9 @@ def convert_openai_to_hotel_request(openai_request: OpenAIRequest) -> DynamicReq
         if msg.role == "user":
             user_message = msg.content
             break
+    
+    # Detect property type from messages
+    property_type = detect_property_type_from_messages(openai_request.messages)
     
     # Build conversation context for internal processing
     context_parts = []
@@ -138,7 +171,8 @@ def convert_openai_to_hotel_request(openai_request: OpenAIRequest) -> DynamicReq
             "max_tokens": openai_request.max_tokens,
             "tools": openai_request.tools,
             "tool_choice": openai_request.tool_choice,
-            "model": openai_request.model
+            "model": openai_request.model,
+            "property_type": property_type
         }
     )
 
@@ -184,8 +218,8 @@ def convert_hotel_to_openai_response(
     )
 
 
-def hotel_tools_to_openai_functions():
-    """Convert hotel business tools to OpenAI function calling format"""
+def hotel_and_apartment_tools_to_openai_functions():
+    """Convert hotel and apartment business tools to OpenAI function calling format"""
     
     return [
         {
@@ -236,6 +270,120 @@ def hotel_tools_to_openai_functions():
                         "guest_email": {"type": "string", "description": "Email address associated with booking"}
                     },
                     "required": ["booking_id"]
+                }
+            }
+        },
+        # Apartment-specific functions
+        {
+            "type": "function",
+            "function": {
+                "name": "search_apartments",
+                "description": "Search for available apartment units",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "bedrooms": {"type": "integer", "description": "Number of bedrooms"},
+                        "max_rent": {"type": "number", "description": "Maximum monthly rent"},
+                        "property_id": {"type": "string", "description": "Property ID to filter"},
+                        "unit_type": {"type": "string", "description": "Unit type (studio, one_bedroom, two_bedroom, three_bedroom)"},
+                        "move_in_date": {"type": "string", "description": "Preferred move-in date (YYYY-MM-DD format)"}
+                    },
+                    "required": []
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "apply_for_lease",
+                "description": "Submit lease application for apartment",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "unit_id": {"type": "string", "description": "Apartment unit ID"},
+                        "tenant_info": {
+                            "type": "object",
+                            "description": "Tenant personal and financial information",
+                            "properties": {
+                                "first_name": {"type": "string", "description": "First name"},
+                                "last_name": {"type": "string", "description": "Last name"},
+                                "email": {"type": "string", "description": "Email address"},
+                                "phone": {"type": "string", "description": "Phone number"},
+                                "annual_income": {"type": "number", "description": "Annual income"},
+                                "employer": {"type": "string", "description": "Current employer"},
+                                "date_of_birth": {"type": "string", "description": "Date of birth (YYYY-MM-DD)"},
+                                "emergency_contact_name": {"type": "string", "description": "Emergency contact name"},
+                                "emergency_contact_phone": {"type": "string", "description": "Emergency contact phone"}
+                            },
+                            "required": ["first_name", "last_name", "email", "phone", "annual_income"]
+                        },
+                        "lease_start": {"type": "string", "description": "Lease start date (YYYY-MM-DD)"},
+                        "lease_term_months": {"type": "integer", "description": "Lease term in months (6, 12, or 24)"},
+                        "monthly_rent": {"type": "number", "description": "Monthly rent amount"}
+                    },
+                    "required": ["unit_id", "tenant_info", "lease_start", "lease_term_months"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "request_maintenance",
+                "description": "Submit maintenance request for apartment",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "unit_id": {"type": "string", "description": "Apartment unit ID"},
+                        "issue_type": {"type": "string", "description": "Type of maintenance issue (plumbing, electrical, hvac, appliance, structural, pest)"},
+                        "description": {"type": "string", "description": "Detailed description of the maintenance issue"},
+                        "priority": {"type": "string", "description": "Priority level (low, medium, high, emergency)"},
+                        "tenant_id": {"type": "string", "description": "Tenant ID (if available)"}
+                    },
+                    "required": ["unit_id", "issue_type", "description"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "get_lease_details",
+                "description": "Get comprehensive lease agreement details",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "lease_id": {"type": "string", "description": "Lease agreement ID"}
+                    },
+                    "required": ["lease_id"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "process_lease_renewal",
+                "description": "Process lease renewal request",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "lease_id": {"type": "string", "description": "Current lease ID"},
+                        "renewal_term_months": {"type": "integer", "description": "New lease term in months (6, 12, or 24)"},
+                        "renewal_option": {"type": "string", "description": "Renewal type (standard, extended, month_to_month)"}
+                    },
+                    "required": ["lease_id", "renewal_term_months"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "get_property_occupancy",
+                "description": "Get property occupancy rate and statistics",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "property_id": {"type": "string", "description": "Property ID"}
+                    },
+                    "required": ["property_id"]
                 }
             }
         }
@@ -411,7 +559,7 @@ async def get_available_tools():
     Get available hotel tools in OpenAI function calling format.
     """
     return {
-        "tools": hotel_tools_to_openai_functions(),
+        "tools": hotel_and_apartment_tools_to_openai_functions(),
         "model": settings.AI_MODEL_NAME,
         "description": "Hotel AI business tools for reservations, room management, and guest services"
     }

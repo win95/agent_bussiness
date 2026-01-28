@@ -194,6 +194,87 @@ DEPARTMENT_HIERARCHY = {
                 "skill_levels": {"junior": 2, "senior": 1, "expert": 1}
             }
         ]
+    },
+    
+    StaffDepartment.PROPERTY_MANAGEMENT: {
+        "department_type": "executive",
+        "divisions": [
+            {
+                "name": "property_managers",
+                "roles": ["property_manager", "assistant_property_manager"],
+                "naming_pattern": "pm_manager_{sequence}",
+                "display_pattern": "Property Manager {sequence}",
+                "default_skills": ["property_overview", "tenant_relations", "vendor_coordination", "financial_management", "lease_administration", "compliance_management"],
+                "permissions": ["property_access", "tenant_data_access", "vendor_contracts", "lease_management", "financial_reports", "maintenance_approval"],
+                "skill_levels": {"senior": 2, "expert": 1, "master": 1}
+            },
+            {
+                "name": "maintenance_coordinators",
+                "roles": ["maintenance_coordinator", "facility_manager"],
+                "naming_pattern": "pm_maintenance_{sequence}",
+                "display_pattern": "Maintenance Coordinator {sequence}",
+                "default_skills": ["maintenance_coordination", "vendor_management", "preventive_maintenance", "budget_tracking", "safety_compliance"],
+                "permissions": ["maintenance_access", "vendor_contracts", "work_order_approval", "budget_authority", "safety_inspection"],
+                "skill_levels": {"junior": 1, "senior": 2, "expert": 1}
+            }
+        ]
+    },
+    
+    StaffDepartment.LEASING: {
+        "department_type": "operational",
+        "divisions": [
+            {
+                "name": "leasing_agents",
+                "roles": ["leasing_agent", "senior_leasing_agent", "leasing_consultant"],
+                "naming_pattern": "la_agent_{sequence}",
+                "display_pattern": "Leasing Agent {sequence}",
+                "default_skills": ["apartment_tours", "lease_creation", "tenant_screening", "customer_service", "market_knowledge", "closing_techniques"],
+                "permissions": ["property_access", "unit_access", "lease_creation", "tenant_screening", "application_processing", "showroom_access"],
+                "skill_levels": {"junior": 2, "senior": 2, "expert": 1}
+            },
+            {
+                "name": "lease_administration",
+                "roles": ["lease_administrator", "lease_specialist"],
+                "naming_pattern": "la_admin_{sequence}",
+                "display_pattern": "Lease Administrator {sequence}",
+                "default_skills": ["lease_processing", "document_management", "compliance", "tenant_communication", "renewal_management"],
+                "permissions": ["lease_access", "document_management", "compliance_reporting", "tenant_communication", "renewal_processing"],
+                "skill_levels": {"junior": 1, "senior": 2, "expert": 1}
+            }
+        ]
+    },
+    
+    StaffDepartment.RESIDENTIAL_SERVICES: {
+        "department_type": "service",
+        "divisions": [
+            {
+                "name": "community_managers",
+                "roles": ["community_manager", "resident_coordinator"],
+                "naming_pattern": "rs_community_{sequence}",
+                "display_pattern": "Community Manager {sequence}",
+                "default_skills": ["community_building", "event_planning", "resident_relations", "conflict_resolution", "amenities_management"],
+                "permissions": ["common_areas_access", "event_coordination", "resident_communication", "amenities_management", "community_budget"],
+                "skill_levels": {"junior": 1, "senior": 2, "expert": 1}
+            },
+            {
+                "name": "facility_coordinators",
+                "roles": ["facility_coordinator", "amenities_manager"],
+                "naming_pattern": "rs_facility_{sequence}",
+                "display_pattern": "Facility Coordinator {sequence}",
+                "default_skills": ["amenities_management", "facility_scheduling", "resident_services", "vendor_coordination", "space_management"],
+                "permissions": ["facility_access", "amenities_booking", "vendor_coordination", "space_management", "equipment_rooms"],
+                "skill_levels": {"junior": 2, "senior": 1, "expert": 1}
+            },
+            {
+                "name": "residential_security",
+                "roles": ["security_officer", "building_access_manager"],
+                "naming_pattern": "rs_security_{sequence}",
+                "display_pattern": "Residential Security {sequence}",
+                "default_skills": ["building_access", "resident_safety", "emergency_response", "surveillance", "visitor_management"],
+                "permissions": ["building_access", "security_systems", "emergency_equipment", "visitor_management", "incident_reports"],
+                "skill_levels": {"junior": 2, "senior": 1, "expert": 1}
+            }
+        ]
     }
 }
 
@@ -212,7 +293,14 @@ ROLE_TASK_MAPPING = {
     "room_service_agent": ["in_room_dining", "tray_delivery", "order_coordination", "guest_privacy_maintenance"],
     "security_guard": ["patrol", "access_control", "emergency_response", "incident_response"],
     "massage_therapist": ["wellness_treatments", "guest_consultation", "treatment_planning", "sanitation"],
-    "fitness_trainer": ["fitness_instruction", "safety_monitoring", "health_assessment", "program_design"]
+    "fitness_trainer": ["fitness_instruction", "safety_monitoring", "health_assessment", "program_design"],
+    # Apartment-specific role mappings
+    "property_manager": ["property_overview", "tenant_relations", "lease_management", "vendor_coordination", "maintenance_approval", "financial_reporting"],
+    "leasing_agent": ["apartment_tours", "lease_application", "tenant_screening", "market_analysis", "closing_process"],
+    "maintenance_coordinator": ["maintenance_coordination", "vendor_management", "work_order_approval", "preventive_maintenance", "facility_inspection"],
+    "community_manager": ["community_events", "resident_relations", "amenities_management", "conflict_resolution", "resident_communication"],
+    "facility_coordinator": ["facility_booking", "amenities_scheduling", "space_management", "vendor_coordination", "resident_services"],
+    "lease_administrator": ["lease_processing", "document_management", "compliance_checking", "renewal_management", "tenant_communication"]
 }
 
 
@@ -247,6 +335,43 @@ TASK_SKILL_REQUIREMENTS = {
         "preferred_skills": ["problem_solving", "vendor_coordination", "multilingual"],
         "min_skill_level": "senior",
         "preferred_skill_level": "expert"
+    },
+    # Apartment-specific task skill requirements
+    "apartment_tours": {
+        "required_skills": ["apartment_tours", "customer_service"],
+        "preferred_skills": ["market_knowledge", "closing_techniques", "customer_service"],
+        "min_skill_level": "junior",
+        "preferred_skill_level": "senior"
+    },
+    "lease_application": {
+        "required_skills": ["lease_creation", "application_processing"],
+        "preferred_skills": ["tenant_screening", "market_knowledge", "document_management"],
+        "min_skill_level": "junior",
+        "preferred_skill_level": "senior"
+    },
+    "tenant_screening": {
+        "required_skills": ["tenant_screening", "compliance_management"],
+        "preferred_skills": ["background_checking", "financial_analysis", "risk_assessment"],
+        "min_skill_level": "senior",
+        "preferred_skill_level": "expert"
+    },
+    "maintenance_coordination": {
+        "required_skills": ["maintenance_coordination", "vendor_management"],
+        "preferred_skills": ["preventive_maintenance", "budget_tracking", "safety_compliance"],
+        "min_skill_level": "senior",
+        "preferred_skill_level": "expert"
+    },
+    "community_events": {
+        "required_skills": ["event_planning", "resident_relations"],
+        "preferred_skills": ["community_building", "conflict_resolution", "amenities_management"],
+        "min_skill_level": "junior",
+        "preferred_skill_level": "senior"
+    },
+    "lease_renewal": {
+        "required_skills": ["renewal_management", "tenant_communication"],
+        "preferred_skills": ["market_analysis", "financial_management", "customer_retention"],
+        "min_skill_level": "senior",
+        "preferred_skill_level": "expert"
     }
 }
 
@@ -256,7 +381,12 @@ PRODUCTION_AGENT_COUNTS = {
     "small_hotel": {"agents_per_division": 2, "management_scaling": 0.5},
     "medium_hotel": {"agents_per_division": 3, "management_scaling": 0.7},
     "large_hotel": {"agents_per_division": 5, "management_scaling": 1.0},
-    "resort": {"agents_per_division": 8, "management_scaling": 1.5}
+    "resort": {"agents_per_division": 8, "management_scaling": 1.5},
+    # Apartment-specific configurations
+    "small_apartment_complex": {"agents_per_division": 2, "management_scaling": 0.5},
+    "medium_apartment_complex": {"agents_per_division": 3, "management_scaling": 0.7},
+    "large_apartment_complex": {"agents_per_division": 5, "management_scaling": 1.0},
+    "mixed_use_property": {"agents_per_division": 4, "management_scaling": 0.8}
 }
 
 
