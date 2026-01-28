@@ -158,6 +158,237 @@ graph TD
 
 ---
 
+## 🤖 **AGENT MANAGEMENT SYSTEM**
+
+### **Agent Architecture Overview**
+
+The Hotel AI System features a **Neo4j-based agent management platform** that provides intelligent task assignment, real-time status tracking, and dynamic workforce orchestration. Agents are organized into departmental hierarchies with skill-based capabilities and automated workflow integration.
+
+#### **Core Agent Management Features**
+- **🗄️ Graph-Based Storage**: Neo4j database for agent relationships and capabilities
+- **📊 Real-Time Status**: READY/BUSY/OFFLINE states with live updates via event bus
+- **🎯 Skill-Based Assignment**: Junior → Senior → Expert → Master skill levels
+- **🏢 Department Organization**: 7 core departments with hierarchical structure
+- **⚡ Dynamic Task Routing**: Automatic agent selection based on availability and skills
+- **📈 Performance Analytics**: Agent productivity and task completion metrics
+
+### **Agent Department Structure**
+
+#### **1. Housekeeping Department**
+- **Room Attendants** (`ra_agent_{sequence}`): Room cleaning and preparation
+- **Supervisors** (`hk_supervisor_{sequence}`): Quality control and team coordination
+- **Specialists** (`hk_specialist_{sequence}`): Deep cleaning and special projects
+
+#### **2. Front Office Department**
+- **Check-in/Check-out Agents** (`fo_agent_{sequence}`): Guest registration and departure
+- **Concierge** (`concierge_{sequence}`): Guest services and local recommendations
+
+#### **3. Maintenance Department**
+- **Technicians** (`tech_{sequence}`): Facility repairs and equipment maintenance
+- **Supervisors** (`mt_supervisor_{sequence}`): Work order management and prioritization
+
+#### **4. Food & Beverage Department**
+- **Restaurant Service** (`fb_server_{sequence}`): Dining room service and guest experience
+- **Room Service** (`rs_agent_{sequence}`): In-room dining and special requests
+- **Kitchen Staff** (`kitchen_{sequence}`): Food preparation and kitchen operations
+
+#### **5. Management Department**
+- **Department Heads** (`mgr_{sequence}`): Department-level operations and strategy
+- **Executives** (`exec_{sequence}`): Cross-department coordination and business strategy
+
+#### **6. Security Department**
+- **Security Officers** (`sec_guard_{sequence}`): Property security and guest safety
+- **Surveillance Operators** (`sec_surveillance_{sequence}`): Monitoring and incident response
+
+#### **7. Spa & Wellness Department**
+- **Spa Therapists** (`spa_therapist_{sequence}`): Treatment services and guest wellness
+- **Fitness Staff** (`fitness_{sequence}`): Gym operations and personal training
+
+### **Agent Assignment Algorithm**
+
+```mermaid
+graph TD
+    A[Task Request] --> B[Analyze Requirements]
+    B --> C[Identify Department]
+    C --> D[Find Ready Agents]
+    D --> E[Match Skill Level]
+    E --> F[Assign Agent]
+    F --> G[Update Status to BUSY]
+    G --> H[Execute Task]
+    H --> I[Mark Complete]
+    I --> J[Return to READY]
+    J --> K[Log Performance]
+```
+
+---
+
+## 🔄 **WORKFLOW ORCHESTRATION**
+
+### **Dynamic Workflow Engine**
+
+The system uses **LangGraph** for sophisticated workflow orchestration, providing multi-step automation, state management, and intelligent decision routing. Workflows are dynamically constructed based on guest requests and business requirements.
+
+#### **Core Workflow Architecture**
+- **🧠 LangGraph Engine**: State-based workflow orchestration with conditional routing
+- **💾 Neo4j Checkpointer**: Persistent state management across workflow executions
+- **🔄 Dynamic Construction**: Workflows built based on request analysis and context
+- **⚡ Real-Time Processing**: Sub-second workflow node execution
+- **🛡️ Error Recovery**: Automated retry and fallback mechanisms
+- **📊 Analytics Integration**: Workflow performance and conversion tracking
+
+### **Workflow State Management**
+
+```python
+class DynamicWorkflowState(TypedDict):
+    # Request Processing
+    request_text: str
+    request_source: str  # "client", "employee", "system"
+    guest_language: str
+    thread_id: Optional[str]
+    
+    # AI Analysis Results
+    intent: Optional[str]
+    selected_task_id: Optional[str]
+    action_params: Dict[str, Any]
+    confidence: Optional[float]
+    
+    # Agent Assignment
+    assigned_agent_id: Optional[str]
+    assigned_agent_name: Optional[str]
+    agent_capabilities: List[str]
+    
+    # Workflow Control
+    workflow_status: str
+    flow_decision: str
+    pending_human: bool
+    error_recovery_attempts: int
+    
+    # Business Metrics
+    conversion_funnel: Dict[str, bool]
+    revenue_impact: Optional[float]
+    guest_satisfaction_score: Optional[float]
+```
+
+### **Core Workflow Nodes**
+
+#### **Primary Workflow Nodes**
+1. **`start_hotel_workflow`**: Initialize with hotel context and guest data
+2. **`analyze_initial_request`**: LLM-powered natural language processing
+3. **`validate_node`**: Request validation and parameter extraction
+4. **`execute_task`**: Task execution with intelligent agent assignment
+5. **`analyze_flow`**: Flow analysis and intelligent routing decisions
+6. **`complete_hotel_workflow`**: Completion with metrics and analytics
+7. **`handle_hotel_error`**: Error handling and recovery procedures
+
+#### **Operations Analytics Nodes**
+- **`analyze_operations_maintenance`**: Predictive maintenance and equipment analytics
+- **`analyze_operations_quality`**: Quality trend analysis and improvement recommendations
+- **`optimize_operations_resources`**: Resource optimization and cost reduction
+- **`analyze_staff_performance_workflow`**: Staff productivity and performance analytics
+
+### **Workflow Categories**
+
+#### **🏨 Guest-Facing Workflows**
+- **Availability Checking**: Real-time room availability and options presentation
+- **Pricing Calculation**: Dynamic pricing based on demand, seasonality, and guest data
+- **Reservation Creation**: Complete booking with guest information and payment processing
+- **Check-in Processing**: Guest registration, room assignment, and welcome services
+- **Check-out Processing**: Billing, payment, and departure coordination
+- **Guest Services**: Special requests, concierge services, and problem resolution
+
+#### **⚙️ Operations Workflows**
+- **Maintenance Management**: Work order creation, assignment, and completion tracking
+- **Quality Assurance**: Room inspection, cleaning standards, and service quality monitoring
+- **Resource Optimization**: Staff scheduling, equipment utilization, and cost management
+- **Inventory Management**: Supplies tracking, ordering, and stock optimization
+
+#### **📊 Analytics Workflows**
+- **Performance Analytics**: Staff productivity, task completion rates, and efficiency metrics
+- **Revenue Analytics**: Booking conversion, revenue per available room (RevPAR), and pricing optimization
+- **Guest Analytics**: Satisfaction scoring, behavior patterns, and personalization opportunities
+- **Predictive Analytics**: Demand forecasting, maintenance prediction, and resource planning
+
+---
+
+## 🏢 **MULTI-PROPERTY ADAPTATION**
+
+### **Current Hotel Implementation**
+
+The system is **production-ready for hotel operations** with comprehensive hospitality-specific features:
+
+#### **Hotel-Optimized Features**
+- **🛏️ Room Management**: Standard, Deluxe, Suite, Presidential room types with dynamic pricing
+- **👥 Guest Services**: Check-in/out, concierge, room service, and personalized experiences
+- **🍽️ Hospitality Operations**: Restaurant, room service, spa, and wellness integrations
+- **📊 Hotel Analytics**: RevPAR, occupancy rates, guest satisfaction, and conversion tracking
+- **🔐 Hospitality Security**: Guest safety, property security, and privacy compliance
+
+### **🏢 Apartment/Housing Extension Potential**
+
+The **flexible architecture** enables adaptation for residential property management:
+
+#### **Suggested Agent Adaptations**
+
+**Property Management Department** (New):
+- **Property Managers** (`pm_manager_{sequence}`): Lease management and tenant relations
+- **Maintenance Coordinators** (`pm_maintenance_{sequence}`): Repair coordination and vendor management
+- **Leasing Agents** (`pm_leasing_{sequence}`): Apartment tours, applications, and lease signing
+
+**Residential Services Department** (New):
+- **Community Managers** (`rs_community_{sequence}`): Resident events and community building
+- **Facility Coordinators** (`rs_facility_{sequence}`): Amenities management and shared spaces
+- **Security Services** (`rs_security_{sequence}`): Building access and resident safety
+
+#### **Apartment-Specific Workflow Modifications**
+
+**Leasing Workflows**:
+- **Apartment Availability**: Unit availability, pricing, and feature matching
+- **Tour Scheduling**: Virtual and in-person apartment tours
+- **Application Processing**: Tenant screening, credit checks, and approval workflows
+- **Lease Generation**: Custom lease creation and digital signature processing
+
+**Resident Services Workflows**:
+- **Maintenance Requests**: Repair requests, vendor dispatch, and completion tracking
+- **Community Events**: Event planning, registration, and attendance management
+- **Amenity Reservations**: Shared space booking and resource scheduling
+- **Package Management**: Mail/package receipt and resident notifications
+
+**Property Operations Workflows**:
+- **Vendor Management**: Contractor coordination and performance tracking
+- **Compliance Management**: Regulatory compliance and inspection scheduling
+- **Financial Operations**: Rent collection, expense management, and financial reporting
+
+#### **Integration Opportunities**
+
+**Property Management Systems**:
+- **Yardi Integration**: Enterprise property management connectivity
+- **RealPage Integration**: Cloud-based property management platform
+- **AppFolio Integration**: Small to medium property management solutions
+
+**Resident Communication Platforms**:
+- **BuildingLink**: Luxury residential communication and management
+- **Entrata**: Student housing and multifamily management platform
+- **Community Brands**: Resident experience and management solutions
+
+### **Implementation Roadmap**
+
+#### **Phase 1: Architecture Extension** (2-3 weeks)
+- Add residential property models to existing schema
+- Create apartment-specific agent types and departments
+- Extend workflow engine for residential use cases
+
+#### **Phase 2: Workflow Development** (3-4 weeks)
+- Implement leasing and resident service workflows
+- Create apartment-specific business tools
+- Develop property management integrations
+
+#### **Phase 3: Testing & Deployment** (2-3 weeks)
+- Comprehensive testing with residential scenarios
+- Pilot deployment with property management partners
+- Performance optimization and scaling preparation
+
+---
+
 ## 📚 **DOCUMENTATION**
 
 ### **API Documentation**
