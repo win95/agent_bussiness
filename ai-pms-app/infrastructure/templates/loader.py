@@ -53,6 +53,17 @@ class TemplateLoader:
             cls.workflow_tasks = yaml.safe_load(tasks_path.read_text(encoding="utf-8"))
             WorkflowTasksConfig(**cls.workflow_tasks)
             logger.info("Workflow tasks template loaded")
+            
+            # Load apartment-specific tasks
+            apartment_tasks_path = TEMPLATE_DIR / "workflow_tasks_apartment.yaml"
+            if apartment_tasks_path.exists():
+                apartment_tasks = yaml.safe_load(apartment_tasks_path.read_text(encoding="utf-8"))
+                # Merge apartment tasks with existing tasks
+                cls.workflow_tasks["tasks"].extend(apartment_tasks.get("tasks", []))
+                WorkflowTasksConfig(**cls.workflow_tasks)
+                logger.info("Apartment workflow tasks loaded and merged")
+            else:
+                logger.warning("Apartment workflow tasks file not found")
 
             # Load prompts
             prompts_path = TEMPLATE_DIR / "prompts.yaml"

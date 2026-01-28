@@ -27,17 +27,36 @@ class DynamicWorkflowState(TypedDict):
     action_params: Dict[str, Any]
     confidence: Optional[float]
 
-    # Hotel domain context
+    # Property domain context (supports hotel and apartment)
+    property_context: Dict[str, Any]            # Multi-property metadata
+    property_type: Optional[str]                  # "hotel", "apartment", "mixed"
+    property_id: Optional[str]                    # Specific property ID
+    
+    # Hotel-specific context
     hotel_context: Dict[str, Any]               # Hotel-specific metadata
     requires_rooms: bool
     requires_guests: bool
     requires_pricing: bool
     intent_type: Optional[str]                  # Specific hotel intent classification
+    
+    # Apartment-specific context
+    requires_leasing: bool                       # Lease-related operations
+    requires_maintenance_request: bool            # Maintenance operations
+    requires_tenant_screening: bool               # Tenant screening
+    requires_lease_management: bool               # Lease administration
+    
+    # Apartment-specific data
+    unit_id: Optional[str]                      # Specific apartment unit
+    lease_id: Optional[str]                     # Current lease
+    lease_details: Optional[Dict[str, Any]]       # Current lease information
+    tenant_info: Optional[Dict[str, Any]]        # Tenant information
+    maintenance_requests: List[Dict]              # Active maintenance requests
+    lease_renewal_pending: bool                  # Lease renewal status
 
     # Agent assignment
     assigned_agent_id: Optional[str]
     assigned_agent_name: Optional[str]
-    agent_capabilities: List[str]                # Hotel operation capabilities
+    agent_capabilities: List[str]                # Multi-property operation capabilities
 
     # Parallel execution tracking
     parallel_tasks: List[Dict]                  # Running parallel tasks with agent info
@@ -61,6 +80,12 @@ class DynamicWorkflowState(TypedDict):
     conversion_funnel: Dict[str, bool]          # Track conversion steps
     revenue_impact: Optional[float]             # Revenue impact of workflow
     guest_satisfaction_score: Optional[float]   # Guest satisfaction metrics
+    
+    # Residential metrics
+    occupancy_rate: Optional[float]              # Property occupancy
+    tenant_satisfaction_score: Optional[float]    # Tenant satisfaction
+    maintenance_response_time: Optional[float]    # Service metrics
+    rent_collection_rate: Optional[float]          # Financial metrics
 
     # Operations analytics integration
     operations_analytics: Optional[Dict[str, Any]]        # Overall analytics results
@@ -76,7 +101,7 @@ class DynamicWorkflowState(TypedDict):
 
 # Default state factory
 def create_default_state(request_text: str, request_source: str = "client", guest_language: str = "en") -> DynamicWorkflowState:
-    """Create a default workflow state with hotel context initialization"""
+    """Create a default workflow state with multi-property context initialization"""
     now = datetime.utcnow().isoformat()
     return DynamicWorkflowState(
         messages=[],
@@ -88,11 +113,24 @@ def create_default_state(request_text: str, request_source: str = "client", gues
         selected_task_id=None,
         action_params={},
         confidence=None,
+        property_context={},
+        property_type=None,
+        property_id=None,
         hotel_context={},
         requires_rooms=False,
         requires_guests=False,
         requires_pricing=False,
         intent_type=None,
+        requires_leasing=False,
+        requires_maintenance_request=False,
+        requires_tenant_screening=False,
+        requires_lease_management=False,
+        unit_id=None,
+        lease_id=None,
+        lease_details=None,
+        tenant_info=None,
+        maintenance_requests=[],
+        lease_renewal_pending=False,
         assigned_agent_id=None,
         assigned_agent_name=None,
         agent_capabilities=[],
@@ -111,6 +149,10 @@ def create_default_state(request_text: str, request_source: str = "client", gues
         conversion_funnel={},
         revenue_impact=None,
         guest_satisfaction_score=None,
+        occupancy_rate=None,
+        tenant_satisfaction_score=None,
+        maintenance_response_time=None,
+        rent_collection_rate=None,
         operations_analytics=None,
         maintenance_predictions=None,
         quality_analysis=None,

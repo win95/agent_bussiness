@@ -92,6 +92,72 @@ class Settings(BaseSettings):
     SSE_HEARTBEAT_INTERVAL: int = Field(30, description="SSE heartbeat interval in seconds")
     SSE_MAX_CLIENTS: int = Field(100, description="Maximum concurrent SSE clients")
 
+    # Multi-Property Configuration
+    PROPERTY_TYPE_DEFAULT: Literal["hotel", "apartment", "mixed"] = Field(
+        "hotel", 
+        description="Default property type for the system"
+    )
+    APARTMENT_FEATURES_ENABLED: bool = Field(
+        True,
+        description="Enable apartment management features"
+    )
+    RESIDENTIAL_SERVICES_ENABLED: bool = Field(
+        True,
+        description="Enable residential services features"
+    )
+    ALLOW_MIXED_PROPERTY_TYPES: bool = Field(
+        True,
+        description="Allow both hotel and apartment properties in same system"
+    )
+    PROPERTY_LEVEL_AGENT_GROUPS: bool = Field(
+        True,
+        description="Enable property-specific agent group assignments"
+    )
+    
+    # Apartment-Specific Settings
+    DEFAULT_LEASE_TERM_MONTHS: int = Field(
+        12,
+        description="Default lease term in months for apartments"
+    )
+    SECURITY_DEPOSIT_MULTIPLIER: float = Field(
+        1.5,
+        description="Security deposit as multiplier of monthly rent"
+    )
+    TENANT_SCREENING_REQUIRED: bool = Field(
+        True,
+        description="Require tenant screening for all applications"
+    )
+    TENANT_SCREENING_THRESHOLD: int = Field(
+        70,
+        description="Minimum screening score for tenant approval (0-100)"
+    )
+    AUTOMATIC_RENT_REMINDERS: bool = Field(
+        True,
+        description="Enable automatic rent payment reminders"
+    )
+    MAINTENANCE_AUTO_ASSIGNMENT: bool = Field(
+        True,
+        description="Automatically assign maintenance requests to available agents"
+    )
+    APARTMENT_ANALYTICS_ENABLED: bool = Field(
+        True,
+        description="Enable apartment-specific analytics and reporting"
+    )
+    
+    # Property Management System Integration Settings
+    INTEGRATION_YARDI_ENABLED: bool = Field(
+        False,
+        description="Enable Yardi property management integration"
+    )
+    INTEGRATION_REALPAGE_ENABLED: bool = Field(
+        False,
+        description="Enable RealPage property management integration"
+    )
+    INTEGRATION_APPFOLIO_ENABLED: bool = Field(
+        False,
+        description="Enable AppFolio property management integration"
+    )
+    
     # LangSmith Tracing
     LANGCHAIN_TRACING_V2: bool = True
     LANGCHAIN_API_KEY: Optional[str] = Field(

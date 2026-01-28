@@ -39,6 +39,10 @@ class StaffDepartment(str, Enum):
     MANAGEMENT = "management"
     SECURITY = "security"
     SPA_WELLNESS = "spa_wellness"
+    # Apartment-specific departments
+    PROPERTY_MANAGEMENT = "property_management"
+    RESIDENTIAL_SERVICES = "residential_services"
+    LEASING = "leasing"
 
 @dataclass
 class StaffEmployeeNode:
