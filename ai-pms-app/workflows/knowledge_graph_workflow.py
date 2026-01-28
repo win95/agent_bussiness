@@ -5,7 +5,7 @@ Enhances dynamic workflows with Graphiti relationship insights.
 """
 
 from typing import Dict, Any
-from workflows.dynamic.state import DynamicWorkflowState
+from models.workflow.dynamic_state import DynamicWorkflowState
 from core.graphiti_manager import graphiti_manager
 import logging
 

@@ -9,6 +9,7 @@ All responses are in English for consistency.
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
+from models.api.dynamic import DynamicRequest, OpenAIRequest, OpenAIResponse, ResumeRequest
 from typing import Optional, Dict, Any, List, Union
 from uuid import uuid4
 import time

@@ -12,9 +12,8 @@ from typing import Dict, Any, Optional, List
 import json
 
 # integration_manager and webhook_service removed - PostgreSQL-based
-# from integrations.integration_manager import integration_manager
-# from integrations.webhook_service import webhook_service
-from integrations.models import Integration, IntegrationPlatform, IntegrationStatus, WebhookStatus
+# Mock endpoints - using unified models
+# from models.integration.platforms import Integration, IntegrationPlatform, IntegrationStatus, WebhookStatus
 
 logger = logging.getLogger(__name__)
 
