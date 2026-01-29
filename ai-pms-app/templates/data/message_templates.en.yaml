@@ -1,0 +1,105 @@
+# English message templates for apartment and hotel operations
+# Optional language templates for international users
+
+default: "Message not available. Please contact administrator."
+
+# Apartment Operations Templates
+apartment_search_success: "Hello! We found {count} apartments matching your criteria:\n\n{search_results}\n\nWould you like to schedule a tour to view any of these apartments?"
+apartment_search_no_results: "Unfortunately, we currently have no apartments matching your search criteria. We'll notify you when new suitable apartments become available."
+apartment_search_error: "An error occurred while searching for apartments. Please try again later or contact support staff."
+
+apartment_tour_scheduled: "Your apartment tour has been confirmed!\n\n🏠 Unit: {unit_address}\n📅 Date/Time: {date} at {time}\n👥 Tour Type: {tour_type}\n\nWe'll send detailed information via {contact_method}. See you there!"
+apartment_tour_reminder: "Reminder: Your apartment tour is scheduled for tomorrow at {time} at {unit_address}. Please arrive on time!"
+apartment_tour_rescheduled: "Your apartment tour has been rescheduled to {new_date} at {new_time}. Thank you for letting us know."
+apartment_tour_cancelled: "Your apartment tour has been successfully cancelled. If you'd like to reschedule, please let us know."
+
+lease_application_received: "Thank you! Your apartment lease application has been received:\n\n📄 Application ID: {application_id}\n🏠 Unit: {unit_address}\n👤 Applicant: {applicant_name}\n\nWe'll begin the screening process and contact you back within {processing_time} business days."
+lease_application_approved: "Congratulations! Your lease application has been approved:\n\n✅ Application ID: {application_id}\n🏠 Unit: {unit_address}\n💰 Monthly Rent: {monthly_rent}/month\n\nNext Step: Lease signing. Please prepare the necessary documents."
+lease_application_rejected: "Unfortunately, your lease application was not approved. Reason: {reason}. You may reapply after {cooldown_period} days."
+lease_application_documents_required: "Please provide the following documents to complete your application:\n\n{required_documents}\n\nDeadline: {deadline_date}."
+
+tenant_screening_started: "Tenant screening process has started for application {application_id}. This process takes approximately {estimated_time} business days."
+tenant_screening_complete: "Screening completed:\n\n👤 Result: {screening_result}\n📊 Credit Score: {credit_score}\n💰 Income Verified: {income_verified}\n\nWe'll contact you about the final decision."
+tenant_screening_additional_info: "We need additional information to complete the screening:\n\n{additional_requirements}\n\nPlease provide this information by {deadline_date}."
+
+lease_signing_scheduled: "Your lease signing has been scheduled:\n\n📅 Date/Time: {date} at {time}\n📍 Location: {location}\n👥 Witness Info: {witness_info}\n\nPlease bring ID and related documents."
+lease_signed_completed: "Lease agreement signed successfully!\n\n📄 Lease ID: {lease_id}\n🏠 Unit: {unit_address}\n🔑 Keys have been handed over\n\nCongratulations on becoming our new resident!"
+lease_signing_reminder: "Reminder: Lease signing scheduled for tomorrow at {time}. Please prepare accordingly."
+
+move_in_scheduled: "Your move-in has been scheduled:\n\n📅 Move-in Date: {date}\n⏰ Time: {time}\n🏠 Unit: {unit_address}\n\nStaff will be present for key handover and orientation."
+move_in_completed: "Welcome to your new home! Move-in completed:\n\n🏠 Unit: {unit_address}\n🔑 Keys delivered\n📋 Procedures completed\n\nWe wish you a wonderful life here!"
+move_in_instructions: "Move-in Instructions:\n\n{move_in_checklist}\n\nIf you need assistance, contact: {contact_info}."
+
+maintenance_request_received: "Your maintenance request has been recorded:\n\n🔧 Request ID: {request_id}\n🏠 Unit: {unit_address}\n⚠️ Priority: {priority}\n📝 Description: {description}\n\nWe'll address this within {response_time}."
+maintenance_assigned: "Maintenance request #{request_id} has been assigned:\n\n👨‍🔧 Technician: {technician_name}\n📅 Estimated Time: {estimated_time}\n☎️ Contact: {technician_contact}\n\nPlease arrange access for the technician."
+maintenance_completed: "Maintenance request #{request_id} completed:\n\n✅ Completed at: {completion_time}\n🔧 Technician: {technician_name}\n💰 Cost: {cost}\n\nIf the issue persists, please let us know."
+maintenance_emergency: "EMERGENCY ALERT: Emergency maintenance request #{request_id} recorded. Technician is en route!\n\n🚨 ETA: {emergency_response_time}\n☎️ Emergency: {emergency_contact}"
+
+amenities_reservation_confirmed: "Amenity reservation confirmed:\n\n🏢 Amenity: {amenity_type}\n📅 Date/Time: {date} {time}\n⏰ Duration: {duration_hours} hours\n👥 People: {number_of_people}\n\nConfirmation Code: {confirmation_code}"
+amenities_reservation_reminder: "Reminder: Your {amenity_type} reservation is tomorrow at {time}. Confirmation Code: {confirmation_code}."
+amenities_reservation_cancelled: "Your {amenity_type} reservation on {date} has been successfully cancelled."
+
+community_event_announced: "Upcoming community event:\n\n🎉 Event: {event_name}\n📅 Date/Time: {date} at {time}\n📍 Location: {location}\n\nDetails: {description}\n\nRegister at: {registration_link}"
+community_event_reminder: "Reminder: Event '{event_name}' is tomorrow at {time} at {location}. See you there!"
+community_event_cancellation: "Event '{event_name}' has been cancelled. We'll announce a new date soon."
+
+lease_renewal_offer: "Lease renewal offer:\n\n🏠 Unit: {unit_address}\n📅 Expires: {expiry_date}\n💰 New Rent: {new_rent}/month\n⏰ Term: {renewal_months} months\n\nPlease respond by {response_deadline}."
+lease_renewal_accepted: "Lease renewal successful!\n\n📄 New Lease: {new_lease_id}\n💰 Rent: {new_rent}/month\n📅 Starts: {start_date}\n\nThank you for continuing as our resident."
+lease_renewal_negotiation: "We've received your lease renewal negotiation request:\n\n📊 Request: {negotiation_terms}\n💰 Current Offer: {current_offer}\n\nWe'll respond within {response_time} business days."
+
+property_analytics_ready: "Property analytics report ready:\n\n📊 Report Type: {analytics_type}\n📅 Period: {time_period}\n🏠 Property: {property_name}\n\nDownload at: {report_link}\nSummary: {executive_summary}"
+
+# Error and System Messages
+error_general: "An error occurred. Please try again later or contact support."
+error_validation: "Invalid data: {validation_error}. Please check your information."
+error_not_found: "Information not found: {resource_type} with ID {resource_id}."
+error_permission_denied: "You don't have permission to perform this action."
+error_server_unavailable: "Server temporarily unavailable. Please try again later."
+
+# Confirmation Messages
+confirmation_sent: "Confirmation sent to {contact_method}."
+action_completed: "Action completed successfully."
+request_submitted: "Your request has been submitted and is being processed."
+information_updated: "Information updated successfully."
+
+# Greeting and Closing
+greeting_morning: "Good morning! How can we help you today?"
+greeting_afternoon: "Good afternoon! How can we assist you?"
+greeting_evening: "Good evening! How can we help you?"
+greeting_general: "Hello! How can we assist you today?"
+
+closing_satisfied: "Have a great day! Feel free to reach out if you need anything else."
+closing_ongoing: "We'll continue processing your request and update you as soon as possible."
+closing_emergency: "Your emergency has been given highest priority. We'll contact you immediately."
+
+# Hotel Operations Templates (basic support)
+hotel_booking_confirmed: "Hotel booking confirmed:\n\n🏨 Hotel: {hotel_name}\n🏠 Room: {room_type}\n📅 Check-in: {check_in_date}\n📅 Check-out: {check_out_date}\n👥 Guests: {guests}\n\nConfirmation Code: {confirmation_code}"
+hotel_checkin_reminder: "Reminder: Check-in tomorrow at {hotel_name}. Please bring ID and payment method."
+hotel_checkout_invoice: "Invoice for room {room_number}:\n\n💰 Total Amount: {total_amount}\n📅 Nights: {nights}\n\nThank you for choosing {hotel_name}!"
+
+# Utility Messages
+loading: "Loading..."
+processing: "Processing your request..."
+searching: "Searching..."
+please_wait: "Please wait a moment..."
+connecting_agent: "Connecting to support agent..."
+
+# Navigation Help
+help_main_menu: "Choose from our services:\n1. 🏠 Apartments - Search and rent apartments\n2. 🏨 Hotels - Book hotel rooms\n3. 🔧 Maintenance - Repair requests\n4. 🎉 Events - Community events\n5. 📊 Other Services"
+help_apartment: "Apartment Services:\n1. 🔍 Find Apartment\n2. 📅 Schedule Tour\n3. 📝 Apply for Lease\n4. 🔧 Maintenance Request\n5. 🏃 Move-in/Move-out\n6. ⏰ Lease Renewal"
+help_hotel: "Hotel Services:\n1. 🏨 Book Room\n2. 🍽️ Dining & Restaurants\n3. 🚗 Transportation\n4. 🎁 Other Amenities"
+
+# Feedback Collection
+feedback_request: "How satisfied were you with our recent service? (1-5 stars)"
+feedback_thank_you: "Thank you for your feedback! We're always working to improve our services."
+survey_invitation: "Please take our service experience survey at: {survey_link}"
+
+# Emergency Messages
+emergency_maintenance: "EMERGENCY ALERT! Contact immediately: {emergency_phone}"
+emergency_safety: "Safety emergency! Please call: {safety_phone}"
+emergency_evacuation: "EVACUATION ALERT! Proceed to the nearest emergency exit immediately!"
+
+# Special Occasions
+welcome_new_tenant: "Welcome, new resident! We're delighted to have you join our community."
+holiday_greeting: "Happy holidays to you and your family! Wishing you joy and warmth."
+anniversary_greeting: "Happy anniversary of your time at {property_name}!"
