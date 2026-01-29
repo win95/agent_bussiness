@@ -3,6 +3,8 @@ from fastapi import APIRouter
 from . import (
     dynamic,
     integrations,
+    staff_management,
+    admin,
     # websocket_endpoints,  # Temporarily disabled due to circular imports
     sse,
     analytics,
@@ -18,6 +20,8 @@ router = APIRouter()
 # Include API routes
 router.include_router(dynamic.router, prefix="/dynamic", tags=["Dynamic AI Request"])
 router.include_router(integrations.router, prefix="/integrations", tags=["Communication Integrations"])
+router.include_router(staff_management.router, prefix="/api/staff", tags=["Staff Management"])
+router.include_router(admin.router, prefix="/api/admin", tags=["System Administration"])
 router.include_router(analytics.router, prefix="/analytics", tags=["Advanced Analytics"])
 # websocket_endpoints and dashboard disabled due to circular imports
 # if websocket_endpoints_router:

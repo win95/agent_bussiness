@@ -20,24 +20,31 @@ except ImportError as e:
     Graphiti = None
     Neo4jDriver = None
 
+from .config import settings
+
 logger = logging.getLogger(__name__)
 
 
 class GraphitiManager:
     """Manages Graphiti knowledge graph for Hotel AI operations"""
     
-    def __init__(self, neo4j_uri: str, openai_api_key: str):
+    def __init__(self, neo4j_uri: Optional[str] = None, openai_api_key: Optional[str] = None):
         """Initialize Graphiti manager with Neo4j backend"""
         if not Graphiti:
             logger.warning("Graphiti not available - using fallback search")
-            self.available = False
+            self._available = False
+            self.graphiti = None
             return
             
-        self.neo4j_driver = Neo4jDriver(uri=neo4j_uri)
-        self.llm_client = OpenAIClient(api_key=openai_api_key)
-        self.available = True
+        # Use settings if parameters not provided
+        neo4j_uri = neo4j_uri or settings.NEO4J_URI
+        openai_api_key = openai_api_key or settings.OPENAI_API_KEY
         
         try:
+            self.neo4j_driver = Neo4jDriver(uri=neo4j_uri)
+            self.llm_client = OpenAIClient(api_key=openai_api_key)
+            self._available = True
+            
             self.graphiti = Graphiti(
                 llm_client=self.llm_client,
                 database=self.neo4j_driver
@@ -45,7 +52,195 @@ class GraphitiManager:
             logger.info("Graphiti initialized with Neo4j backend")
         except Exception as e:
             logger.error(f"Failed to initialize Graphiti: {e}")
-            self.available = False
+            self._available = False
+            self.graphiti = None
+    
+    @property
+    def available(self) -> bool:
+        """Check if Graphiti is available and initialized"""
+        return self._available and self.graphiti is not None
+    
+    async def search(self, query: str, config=None) -> Dict[str, Any]:
+        """
+        Generic search method compatible with workflow expectations.
+        
+        Args:
+            query: Search query string
+            config: Optional search configuration
+            
+        Returns:
+            Dictionary with search results including nodes and edges
+        """
+        if not self.available:
+            logger.warning("Graphiti not available - returning empty results")
+            return {"nodes": [], "edges": [], "context": ""}
+        
+        try:
+            # Use default config if none provided
+            if config is None:
+                from graphiti_core.search.search_config_recipes import (
+                    COMBINED_HYBRID_SEARCH_MMR
+                )
+                config = COMBINED_HYBRID_SEARCH_MMR.model_copy(deep=True)
+                config.limit = 5
+            
+            # Perform search
+            results = await self.graphiti.search(query, config=config)
+            
+            # Format results for workflow compatibility
+            formatted_results = {
+                "nodes": list(results.nodes) if hasattr(results, 'nodes') else [],
+                "edges": list(results.edges) if hasattr(results, 'edges') else [],
+                "context": getattr(results, 'context', ''),
+                "query": query
+            }
+            
+            logger.info(f"Search returned {len(formatted_results['nodes'])} nodes, {len(formatted_results['edges'])} edges")
+            return formatted_results
+            
+        except Exception as e:
+            logger.error(f"Search failed for query '{query}': {e}")
+            return {"nodes": [], "edges": [], "context": "", "error": str(e)}
+    
+    async def add_knowledge_episode(
+        self,
+        name: str,
+        episode_body: str,
+        source_description: str = "",
+        reference_time: Optional[datetime] = None
+    ) -> bool:
+        """
+        Add a knowledge episode to the graph.
+        
+        Args:
+            name: Episode name/title
+            episode_body: Content to extract knowledge from
+            source_description: Source of the knowledge
+            reference_time: Timestamp for the episode
+            
+        Returns:
+            True if successfully added, False otherwise
+        """
+        if not self.available:
+            logger.warning("Graphiti not available - cannot add episode")
+            return False
+        
+        try:
+            if reference_time is None:
+                reference_time = datetime.utcnow()
+            
+            await self.graphiti.add_episode(
+                name=name,
+                episode_body=episode_body,
+                reference_time=reference_time,
+                source_description=source_description
+            )
+            
+            logger.info(f"✓ Added knowledge episode: {name}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Failed to add knowledge episode '{name}': {e}")
+            return False
+    
+    async def add_guest_knowledge(
+        self,
+        guest_id: str,
+        knowledge_data: Dict[str, Any],
+        source_description: str = ""
+    ) -> bool:
+        """
+        Add guest-specific knowledge to the graph.
+        
+        Args:
+            guest_id: Guest identifier
+            knowledge_data: Guest knowledge data
+            source_description: Source of the knowledge
+            
+        Returns:
+            True if successfully added, False otherwise
+        """
+        try:
+            # Format knowledge as episode
+            episode_body = f"Guest {guest_id} knowledge: {str(knowledge_data)}"
+            name = f"Guest Knowledge - {guest_id}"
+            
+            return await self.add_knowledge_episode(
+                name=name,
+                episode_body=episode_body,
+                source_description=f"Guest Data - {source_description}",
+                reference_time=datetime.utcnow()
+            )
+            
+        except Exception as e:
+            logger.error(f"Failed to add guest knowledge for {guest_id}: {e}")
+            return False
+    
+    async def add_room_knowledge(
+        self,
+        room_id: str,
+        room_data: Dict[str, Any],
+        source_description: str = ""
+    ) -> bool:
+        """
+        Add room-specific knowledge to the graph.
+        
+        Args:
+            room_id: Room identifier
+            room_data: Room knowledge data
+            source_description: Source of the knowledge
+            
+        Returns:
+            True if successfully added, False otherwise
+        """
+        try:
+            # Format knowledge as episode
+            episode_body = f"Room {room_id} information: {str(room_data)}"
+            name = f"Room Knowledge - {room_id}"
+            
+            return await self.add_knowledge_episode(
+                name=name,
+                episode_body=episode_body,
+                source_description=f"Room Data - {source_description}",
+                reference_time=datetime.utcnow()
+            )
+            
+        except Exception as e:
+            logger.error(f"Failed to add room knowledge for {room_id}: {e}")
+            return False
+    
+    async def add_service_knowledge(
+        self,
+        service_id: str,
+        service_data: Dict[str, Any],
+        source_description: str = ""
+    ) -> bool:
+        """
+        Add service-specific knowledge to the graph.
+        
+        Args:
+            service_id: Service identifier
+            service_data: Service knowledge data
+            source_description: Source of the knowledge
+            
+        Returns:
+            True if successfully added, False otherwise
+        """
+        try:
+            # Format knowledge as episode
+            episode_body = f"Service {service_id} information: {str(service_data)}"
+            name = f"Service Knowledge - {service_id}"
+            
+            return await self.add_knowledge_episode(
+                name=name,
+                episode_body=episode_body,
+                source_description=f"Service Data - {source_description}",
+                reference_time=datetime.utcnow()
+            )
+            
+        except Exception as e:
+            logger.error(f"Failed to add service knowledge for {service_id}: {e}")
+            return False
     
     async def initialize(self):
         """Initialize Graphiti and register hotel entities"""
@@ -116,7 +311,7 @@ class GraphitiManager:
                 "role": "string",  # reception, housekeeping, maintenance, management
                 "department": "string",
                 "skills": "array[string]",
-                "status": "string"  # on_duty, off_duty, on_break
+                "status": "string",  # on_duty, off_duty, on_break
                 "current_task": "string"
             }
         ))
@@ -328,8 +523,5 @@ class GraphitiManager:
         return "Unknown"
 
 
-# Global Graphiti manager instance
-graphiti_manager = GraphitiManager(
-    neo4j_uri="bolt://localhost:7687",
-    openai_api_key="your-openai-key-here"  # This should come from settings
-)
+# Global Graphiti manager instance - uses settings from config
+graphiti_manager = GraphitiManager()

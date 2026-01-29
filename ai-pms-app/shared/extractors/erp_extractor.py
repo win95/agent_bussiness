@@ -16,7 +16,7 @@ from typing import Dict, List, Any, Optional
 from datetime import datetime
 
 from core.config import settings
-from knowledge.graphiti_manager import graphiti_manager
+from core.graphiti_manager import graphiti_manager
 
 logger = logging.getLogger(__name__)
 
