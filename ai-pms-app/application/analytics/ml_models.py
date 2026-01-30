@@ -19,7 +19,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 import joblib
 
-from ..knowledge_graph.graphiti_manager import GraphitiManager
+from knowledge_graph.graphiti_manager import GraphitiManager
 
 logger = logging.getLogger(__name__)
 

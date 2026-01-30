@@ -1,0 +1,51 @@
+# Hotel AI System - Consolidated Requirements
+# Core web framework
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+starlette==0.27.0
+anyio==3.7.1
+
+# Data validation and configuration
+pydantic>=2.7.4
+pydantic-settings==2.1.0
+annotated-types==0.6.0
+typing-extensions==4.8.0
+
+# Database and caching
+neo4j==5.15.0
+redis==5.0.1
+sqlalchemy[asyncio]==2.0.23
+asyncpg==0.29.0
+alembic==1.13.1
+
+# AI and ML framework
+langchain>=0.2.0
+langchain-core>=0.2.20
+langchain-ollama>=0.1.0
+langchain-openai>=0.1.0
+langgraph>=0.0.26
+langsmith>=0.1.17
+
+# HTTP and networking
+httpx==0.25.2
+python-multipart==0.0.6
+sse-starlette==2.1.3
+
+# Security and authentication
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+
+# Configuration and environment
+python-dotenv==1.0.0
+PyYAML==6.0.2
+
+# Development and testing
+pytest==7.4.3
+pytest-asyncio==0.21.1
+pytest-cov==4.1.0
+
+# Code quality and formatting
+black==23.11.0
+isort==5.12.0
+flake8==6.1.0
+mypy==1.7.1

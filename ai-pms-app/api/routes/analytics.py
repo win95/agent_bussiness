@@ -7,10 +7,10 @@ from typing import Dict, List, Optional, Any
 from datetime import datetime
 import logging
 
-from ...analytics.analytics_engine import AdvancedAnalyticsEngine
-from ...knowledge_graph.graphiti_manager import GraphitiManager
-from ...knowledge_graph.graphiti_client import GraphitiConfig
-from ...knowledge_graph.graphiti_cache import GraphitiCacheManager
+from analytics.analytics_engine import AdvancedAnalyticsEngine
+from knowledge_graph.graphiti_manager import GraphitiManager
+from knowledge_graph.graphiti_client import GraphitiConfig
+from knowledge_graph.graphiti_cache import GraphitiCacheManager
 
 logger = logging.getLogger(__name__)
 
