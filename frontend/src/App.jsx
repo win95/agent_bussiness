@@ -2,13 +2,14 @@ import React from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom'
 import { Layout } from './components/common/Layout.jsx'
 import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
-import { AuthProvider, useAuth } from './hooks/useAuth.js'
+import { AuthProvider, useAuth } from './hooks/useAuth.jsx'
 
 // Import pages
 import Login from './pages/Login.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import Agents from './pages/Agents.jsx'
 import Staff from './pages/Staff.jsx'
+import Health from './pages/Health.jsx'
 import Analytics from './pages/Analytics.jsx'
 import Integrations from './pages/Integrations.jsx'
 import Settings from './pages/Settings.jsx'
@@ -54,11 +55,35 @@ function App() {
                   </ProtectedRoute>
                 } 
               />
-              <Route 
+<Route 
                 path="staff" 
                 element={
                   <ProtectedRoute>
                     <Staff />
+                  </ProtectedRoute>
+                } 
+              />
+              <Route 
+                path="health" 
+                element={
+                  <ProtectedRoute>
+                    <Health />
+                  </ProtectedRoute>
+                } 
+              />
+              <Route 
+                path="analytics" 
+                element={
+                  <ProtectedRoute>
+                    <Analytics />
+                  </ProtectedRoute>
+                } 
+              />
+              <Route 
+                path="health" 
+                element={
+                  <ProtectedRoute>
+                    <Health />
                   </ProtectedRoute>
                 } 
               />

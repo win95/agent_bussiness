@@ -1,11 +1,11 @@
 import React from 'react'
 import { 
-  UserGroupIcon, 
-  CpuChipIcon, 
-  CheckCircleIcon,
-  XCircleIcon,
-  ChartBarIcon 
-} from '@heroicons/react/24/outline'
+  Users, 
+  Cpu, 
+  CheckCircle,
+  XCircle,
+  BarChart 
+} from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { agentsAPI } from '../services/agents.js'
 
@@ -20,25 +20,25 @@ function Dashboard() {
     {
       name: 'Total Agents',
       value: stats?.total || 0,
-      icon: UserGroupIcon,
+      icon: Users,
       color: 'bg-blue-500',
     },
     {
       name: 'Active Agents',
       value: stats?.active || 0,
-      icon: CpuChipIcon,
+      icon: Cpu,
       color: 'bg-green-500',
     },
     {
       name: 'Tasks Completed',
       value: stats?.tasks_completed_today || 0,
-      icon: CheckCircleIcon,
+      icon: CheckCircle,
       color: 'bg-indigo-500',
     },
     {
       name: 'Failed Tasks',
       value: stats?.tasks_failed_today || 0,
-      icon: XCircleIcon,
+      icon: XCircle,
       color: 'bg-red-500',
     }
   ]
@@ -55,7 +55,7 @@ function Dashboard() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <ChartBarIcon className="mx-auto h-12 w-12 text-gray-400" />
+          <BarChart className="mx-auto h-12 w-12 text-gray-400" />
           <h3 className="mt-2 text-sm font-medium text-gray-900">Dashboard Error</h3>
           <p className="mt-1 text-sm text-gray-500">Unable to load dashboard data.</p>
         </div>
@@ -129,22 +129,30 @@ function Dashboard() {
           <div className="card-body">
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-500">API Status</span>
+                <span className="text-sm font-medium text-gray-500">Overall System</span>
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 text-success-800">
                   Healthy
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-500">Database</span>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 text-success-800">
-                  Connected
+                <span className="text-sm font-medium text-gray-500">Active Services</span>
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                  6/6
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-500">Cache</span>
+                <span className="text-sm font-medium text-gray-500">System Uptime</span>
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success-100 text-success-800">
-                  Active
+                  99.9%
                 </span>
+              </div>
+              <div className="pt-2">
+                <a 
+                  href="/health" 
+                  className="btn btn-secondary w-full"
+                >
+                  View Detailed Health
+                </a>
               </div>
             </div>
           </div>

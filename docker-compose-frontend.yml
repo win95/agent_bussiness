@@ -1,0 +1,29 @@
+# Docker Compose - Frontend Development
+# For frontend-only development with hot reload
+
+version: '3.8'
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.dev-frontend
+    container_name: hotel-ai-frontend-dev
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app/frontend
+      - /app/frontend/node_modules
+    environment:
+      - NODE_ENV=development
+      - VITE_API_URL=http://localhost:8000
+      - VITE_APP_NAME=Hotel AI Admin
+      - VITE_APP_VERSION=1.0.0
+    networks:
+      - hotel-ai-network
+    command: npm run dev
+
+networks:
+  hotel-ai-network:
+    driver: bridge
+    external: true  # Connect to existing network

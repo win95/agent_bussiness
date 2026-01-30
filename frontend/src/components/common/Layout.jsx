@@ -1,23 +1,14 @@
 import React from 'react'
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
-import { 
-  HomeIcon, 
-  UsersIcon, 
-  UserGroupIcon, 
-  ChartBarIcon, 
-  CogIcon, 
-  ArrowRightOnRectangleIcon,
-  Bars3Icon,
-  XMarkIcon
-} from 'lucide-react'
-import { useAuth } from '../hooks/useAuth.js'
+import { useAuth } from '../../hooks/useAuth.jsx'
 
 const navigation = [
-  { name: 'Dashboard', href: '/dashboard', icon: HomeIcon },
-  { name: 'Agents', href: '/agents', icon: UsersIcon },
-  { name: 'Staff', href: '/staff', icon: UserGroupIcon },
-  { name: 'Analytics', href: '/analytics', icon: ChartBarIcon },
-  { name: 'Integrations', href: '/integrations', icon: CogIcon },
+  { name: 'Dashboard', href: '/dashboard' },
+  { name: 'Agents', href: '/agents' },
+  { name: 'Staff', href: '/staff' },
+  { name: 'Health', href: '/health' },
+  { name: 'Analytics', href: '/analytics' },
+  { name: 'Integrations', href: '/integrations' },
 ]
 
 function Layout() {
@@ -56,7 +47,7 @@ function Layout() {
             className="ml-1 flex h-10 w-10 items-center justify-center rounded-full focus:outline-none focus:ring-2 focus:ring-inset focus:ring-white"
             onClick={() => setSidebarOpen(false)}
           >
-            <XMarkIcon className="h-6 w-6 text-white" />
+            <span className="h-6 w-6 text-white">X</span>
           </button>
         </div>
 
@@ -81,7 +72,6 @@ function Layout() {
                   }
                 `}
               >
-                <item.icon className="mr-3 h-5 w-5 shrink-0" />
                 {item.name}
               </Link>
             )
@@ -99,7 +89,7 @@ function Layout() {
               onClick={handleLogout}
               className="flex items-center text-gray-400 hover:text-white transition-colors"
             >
-              <ArrowRightOnRectangleIcon className="h-5 w-5" />
+              <span className="h-5 w-5">Logout</span>
             </button>
           </div>
         </div>
@@ -114,7 +104,7 @@ function Layout() {
               onClick={() => setSidebarOpen(true)}
               className="text-gray-500 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500"
             >
-              <Bars3Icon className="h-6 w-6" />
+              <span className="h-6 w-6">☰</span>
             </button>
             <h1 className="text-lg font-medium text-gray-900">Hotel AI Admin</h1>
             <div className="w-6 h-6"></div> {/* Spacer */}

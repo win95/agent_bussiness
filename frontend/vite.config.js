@@ -7,6 +7,7 @@ export default defineConfig({
     outDir: 'dist',
     assetsDir: 'static',
     rollupOptions: {
+      input: './public/index.html',
       output: {
         manualChunks: {
           vendor: ['react', 'react-dom'],

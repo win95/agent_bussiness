@@ -1,12 +1,13 @@
 # Hotel AI Admin Dashboard
 
-A modern React-based admin dashboard for the Hotel AI System.
+A modern React-based admin dashboard for Hotel AI System with comprehensive system health monitoring.
 
-## Features
+## 🚀 Features
 
 - 🎯 **Modern React SPA** built with Vite and Tailwind CSS
 - 🔐 **Authentication System** with token-based auth and RBAC
 - 📊 **Real-time Dashboard** with system metrics
+- 🏥 **System Health Monitoring** - Real-time service health dashboard (NEW)
 - 🤖 **Agent Management** (Full CRUD interface coming soon)
 - 👥 **Staff Management** (Employee and department management)
 - 📈 **Analytics** (Performance metrics and charts)
@@ -37,9 +38,40 @@ A modern React-based admin dashboard for the Hotel AI System.
    ```
 
 2. **Start development server:**
-   ```bash
-   npm run dev
-   ```
+    ```bash
+    npm run dev
+    ```
+
+3. **Build for production:**
+    ```bash
+    npm run build
+    ```
+
+4. **Code Quality:**
+    ```bash
+    npm run lint         # Run ESLint
+    npm run lint:fix     # Fix ESLint issues automatically
+    ```
+
+### Docker Development
+    ```bash
+    # Full stack deployment
+    docker-compose up --build
+
+    # Frontend development only
+    docker-compose -f docker-compose-frontend.yml up
+    ```
+
+### Environment Variables
+
+Create a `.env` file in frontend directory:
+
+```env
+VITE_API_URL=http://localhost:8000
+VITE_APP_NAME=Hotel AI Admin
+VITE_APP_VERSION=1.0.0
+NODE_ENV=development
+```
 
 3. **Build for production:**
    ```bash
@@ -70,6 +102,10 @@ The frontend connects to the existing FastAPI backend at:
 - `GET /api/admin/agents/stats` - Agent statistics
 - `GET /api/staff/employees` - Staff management
 - `GET /analytics/health` - System analytics
+- `GET /health` - Main system health
+- `GET /api/analytics/health` - Analytics service health
+- `GET /graphiti-admin/health` - Knowledge graph health
+- `GET /integrations/stats` - Integration system health
 
 ## Architecture
 
@@ -118,6 +154,9 @@ The FastAPI backend automatically serves the frontend:
 - Responsive layout with sidebar navigation
 - API service layer with error handling
 - Route protection and user management
+- **System Health Dashboard** - Real-time monitoring of all services (NEW)
+- Mobile-responsive design with touch interactions
+- Comprehensive error handling and retry logic
 
 🚧 **Coming Soon:**
 - Full agent CRUD operations
@@ -125,6 +164,7 @@ The FastAPI backend automatically serves the frontend:
 - Analytics charts and visualizations
 - Integration management tools
 - Real-time SSE integration
+- Performance metrics and alerting
 
 ## Security
 
