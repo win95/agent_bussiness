@@ -15,7 +15,8 @@ import re
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 # Core imports
@@ -78,6 +79,13 @@ app.add_middleware(
 # Include API routes
 app.include_router(api_router, prefix="/api")
 app.include_router(integration_routes)
+
+# Mount static files for frontend (in production)
+# Only mount if frontend build exists
+import os
+if os.path.exists("/app/frontend/dist"):
+    app.mount("/static", StaticFiles(directory="frontend/dist/static"), name="static")
+    logger.info("Static files mounted from /app/frontend/dist/static")
 
 # OpenAI-compatible request/response models
 class OpenAIMessage(BaseModel):
@@ -447,6 +455,25 @@ async def list_models():
             }
         ]
     }
+
+# SPA catch-all route for frontend (in production)
+@app.get("/{full_path:path}")
+async def serve_frontend(full_path: str):
+    """Serve the React SPA for all non-API routes"""
+    # Only serve frontend if built
+    if os.path.exists("/app/frontend/dist/index.html"):
+        # Don't serve frontend for API routes
+        if full_path.startswith("api/") or full_path.startswith("docs") or full_path.startswith("redoc"):
+            raise HTTPException(status_code=404, detail="API endpoint not found")
+        
+        # Serve index.html for SPA routing
+        return FileResponse("/app/frontend/dist/index.html")
+    else:
+        # Frontend not built - return info
+        raise HTTPException(
+            status_code=404, 
+            detail="Frontend not built. Access /docs for API documentation."
+        )
 
 if __name__ == "__main__":
     import uvicorn

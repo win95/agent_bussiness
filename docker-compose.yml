@@ -1,5 +1,4 @@
 # docker-compose.yml
-version: "3.9"
 
 services:
 
@@ -38,7 +37,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile
     container_name: ai-pms-app
-    command: uvicorn main:app --host 0.0.0.0 --port 8000 --workers 1
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
     environment:
       - NEO4J_URI=neo4j://neo4j:7687
       - NEO4J_USERNAME=neo4j
@@ -64,7 +63,9 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./ai-pms-app/app:/app/app
+      - ./ai-pms-app:/app/ai-pms-app
+      # For development: mount frontend for hot-reload
+      - ./frontend:/app/frontend
     depends_on:
       neo4j:
         condition: service_healthy
