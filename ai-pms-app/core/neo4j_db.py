@@ -144,22 +144,64 @@ async def init_neo4j_constraints():
     indexes_queries = [
         # Agent indexes for performance
         "CREATE INDEX agent_status_index IF NOT EXISTS FOR (a:Agent) ON (a.status)",
+        "CREATE INDEX agent_erp_id_index IF NOT EXISTS FOR (a:Agent) ON (a.erp_agent_id)",
         "CREATE INDEX agent_group_index IF NOT EXISTS FOR (a:Agent) ON (a.group_names)",
         "CREATE INDEX agent_last_active_index IF NOT EXISTS FOR (a:Agent) ON (a.last_active_at)",
+        "CREATE INDEX agent_created_at_index IF NOT EXISTS FOR (a:Agent) ON (a.created_at)",
+        "CREATE INDEX agent_updated_at_index IF NOT EXISTS FOR (a:Agent) ON (a.updated_at)",
+        "CREATE INDEX agent_current_task_index IF NOT EXISTS FOR (a:Agent) ON (a.current_task_id)",
+        "CREATE INDEX agent_composite_status_group IF NOT EXISTS FOR (a:Agent) ON (a.status, a.group_names)",
+        
+        # Group indexes
+        "CREATE INDEX group_name_index IF NOT EXISTS FOR (g:Group) ON (g.name)",
+        "CREATE INDEX group_created_at_index IF NOT EXISTS FOR (g:Group) ON (g.created_at)",
         
         # Chat indexes
         "CREATE INDEX chat_user_id_index IF NOT EXISTS FOR (c:Chat) ON (c.user_id)",
         "CREATE INDEX chat_session_id_index IF NOT EXISTS FOR (c:Chat) ON (c.session_id)",
         "CREATE INDEX chat_created_at_index IF NOT EXISTS FOR (c:Chat) ON (c.created_at)",
+        "CREATE INDEX chat_updated_at_index IF NOT EXISTS FOR (c:Chat) ON (c.updated_at)",
+        "CREATE INDEX chat_status_index IF NOT EXISTS FOR (c:Chat) ON (c.status)",
         
         # Integration indexes
         "CREATE INDEX integration_platform_index IF NOT EXISTS FOR (i:Integration) ON (i.platform)",
         "CREATE INDEX integration_status_index IF NOT EXISTS FOR (i:Integration) ON (i.status)",
         "CREATE INDEX integration_name_index IF NOT EXISTS FOR (i:Integration) ON (i.name)",
+        "CREATE INDEX integration_type_index IF NOT EXISTS FOR (i:Integration) ON (i.type)",
+        "CREATE INDEX integration_created_at_index IF NOT EXISTS FOR (i:Integration) ON (i.created_at)",
         
         # Webhook indexes
         "CREATE INDEX webhook_status_index IF NOT EXISTS FOR (w:Webhook) ON (w.status)",
         "CREATE INDEX webhook_created_at_index IF NOT EXISTS FOR (w:Webhook) ON (w.created_at)",
+        "CREATE INDEX webhook_url_index IF NOT EXISTS FOR (w:Webhook) ON (w.url)",
+        
+        # Workflow checkpoint indexes
+        "CREATE INDEX checkpoint_thread_id IF NOT EXISTS FOR (c:Checkpoint) ON (c.thread_id)",
+        "CREATE INDEX checkpoint_created_at IF NOT EXISTS FOR (c:Checkpoint) ON (c.created_at)",
+        "CREATE INDEX checkpoint_checkpoint_ns IF NOT EXISTS FOR (c:Checkpoint) ON (c.checkpoint_ns)",
+        "CREATE INDEX checkpoint_step IF NOT EXISTS FOR (c:Checkpoint) ON (c.step)",
+        "CREATE INDEX checkpoint_thread_ns IF NOT EXISTS FOR (c:Checkpoint) ON (c.thread_id, c.checkpoint_ns)",
+        
+        # Thread indexes
+        "CREATE INDEX thread_thread_id_unique IF NOT EXISTS FOR (t:Thread) REQUIRE t.thread_id IS UNIQUE",
+        "CREATE INDEX thread_created_at IF NOT EXISTS FOR (t:Thread) ON (t.created_at)",
+        "CREATE INDEX thread_updated_at IF NOT EXISTS FOR (t:Thread) ON (t.updated_at)",
+        
+        # CheckpointWrite indexes
+        "CREATE INDEX checkpoint_write_task_id IF NOT EXISTS FOR (w:CheckpointWrite) ON (w.task_id)",
+        "CREATE INDEX checkpoint_write_created_at IF NOT EXISTS FOR (w:CheckpointWrite) ON (w.created_at)",
+        
+        # Relationship indexes
+        "CREATE INDEX agent_group_rel IF NOT EXISTS FOR ()-[r:MEMBER_OF]-() ON (r.created_at)",
+        "CREATE INDEX checkpoint_version_rel IF NOT EXISTS FOR ()-[r:NEXT_VERSION]-() ON (r.created_at)",
+        "CREATE INDEX checkpoint_has_write_rel IF NOT EXISTS FOR ()-[r:HAS_WRITE]-() ON (r.created_at)",
+        
+        # Performance composite indexes for common queries
+        "CREATE INDEX agent_status_last_active_composite IF NOT EXISTS FOR (a:Agent) ON (a.status, a.last_active_at DESC)",
+        "CREATE INDEX agent_group_status_composite IF NOT EXISTS FOR (a:Agent) ON (a.status, a.group_names)",
+        "CREATE INDEX chat_session_created_composite IF NOT EXISTS FOR (c:Chat) ON (c.session_id, c.created_at DESC)",
+        "CREATE INDEX checkpoint_thread_created_composite IF NOT EXISTS FOR (c:Checkpoint) ON (c.thread_id, c.created_at DESC)",
+        "CREATE INDEX integration_status_platform_composite IF NOT EXISTS FOR (i:Integration) ON (i.status, i.platform)",
     ]
     
     try:
