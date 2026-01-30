@@ -47,6 +47,9 @@ class Neo4jCheckpointSaver(BaseCheckpointSaver):
                         "CREATE INDEX checkpoint_thread_id IF NOT EXISTS FOR (c:Checkpoint) ON (c.thread_id)",
                         "CREATE INDEX checkpoint_created_at IF NOT EXISTS FOR (c:Checkpoint) ON (c.created_at)",
                         "CREATE INDEX checkpoint_checkpoint_ns IF NOT EXISTS FOR (c:Checkpoint) ON (c.checkpoint_ns)",
+                        "CREATE INDEX checkpoint_step IF NOT EXISTS FOR (c:Checkpoint) ON (c.step)",
+                        "CREATE INDEX thread_updated_at IF NOT EXISTS FOR (t:Thread) ON (t.updated_at)",
+                        "CREATE INDEX checkpoint_write_task_id IF NOT EXISTS FOR (w:CheckpointWrite) ON (w.task_id)",
                     ]
                     
                     for constraint in constraints:
@@ -385,6 +388,123 @@ class Neo4jCheckpointSaver(BaseCheckpointSaver):
     ) -> None:
         """Synchronous version of aput_writes."""
         asyncio.run(self.aput_writes(config, writes, task_id, task_path))
+    
+    async def cleanup_old_checkpoints(self, thread_id: str, keep_count: int = 50) -> int:
+        """
+        Clean up old checkpoints for a thread, keeping only the most recent ones.
+        
+        Args:
+            thread_id: Thread ID to clean up
+            keep_count: Number of recent checkpoints to keep
+            
+        Returns:
+            Number of checkpoints cleaned up
+        """
+        try:
+            async with self.neo4j_manager.get_session() as session:
+                result = await session.run(
+                    """
+                    MATCH (t:Thread {thread_id: $thread_id})-[:HAS_CHECKPOINT]->(c:Checkpoint)
+                    WITH c ORDER BY c.created_at DESC SKIP $keep_count
+                    DETACH DELETE c
+                    RETURN count(c) as deleted_count
+                    """,
+                    thread_id=thread_id,
+                    keep_count=keep_count
+                )
+                
+                record = await result.single()
+                deleted_count = record["deleted_count"] if record else 0
+                
+                if deleted_count > 0:
+                    logger.info(f"Cleaned up {deleted_count} old checkpoints for thread {thread_id}")
+                
+                return deleted_count
+                
+        except Exception as e:
+            logger.error(f"Failed to cleanup old checkpoints for thread {thread_id}: {e}")
+            return 0
+    
+    async def get_thread_metadata(self, thread_id: str) -> Optional[Dict[str, Any]]:
+        """
+        Get metadata about a thread including checkpoint count and latest activity.
+        
+        Args:
+            thread_id: Thread ID to get metadata for
+            
+        Returns:
+            Thread metadata dictionary
+        """
+        try:
+            async with self.neo4j_manager.get_session() as session:
+                result = await session.run(
+                    """
+                    MATCH (t:Thread {thread_id: $thread_id})
+                    OPTIONAL MATCH (t)-[:HAS_CHECKPOINT]->(c:Checkpoint)
+                    OPTIONAL MATCH (t)-[:HAS_CHECKPOINT]->(latest:Checkpoint)
+                    WITH t, count(c) as checkpoint_count, latest
+                    ORDER BY latest.created_at DESC LIMIT 1
+                    RETURN t.thread_id, t.created_at, t.updated_at, 
+                           checkpoint_count, latest.created_at as latest_checkpoint_at
+                    """,
+                    thread_id=thread_id
+                )
+                
+                record = await result.single()
+                if not record:
+                    return None
+                
+                return {
+                    "thread_id": record["t.thread_id"],
+                    "created_at": record["t.created_at"],
+                    "updated_at": record["t.updated_at"],
+                    "checkpoint_count": record["checkpoint_count"],
+                    "latest_checkpoint_at": record["latest_checkpoint_at"]
+                }
+                
+        except Exception as e:
+            logger.error(f"Failed to get thread metadata for {thread_id}: {e}")
+            return None
+    
+    async def rollback_to_checkpoint(self, thread_id: str, checkpoint_id: str) -> bool:
+        """
+        Rollback a thread to a specific checkpoint by removing newer checkpoints.
+        
+        Args:
+            thread_id: Thread ID to rollback
+            checkpoint_id: Checkpoint ID to rollback to
+            
+        Returns:
+            True if rollback successful
+        """
+        try:
+            async with self.neo4j_manager.get_session() as session:
+                # Remove checkpoints newer than the target
+                result = await session.run(
+                    """
+                    MATCH (t:Thread {thread_id: $thread_id})-[:HAS_CHECKPOINT]->(c:Checkpoint)
+                    WHERE c.created_at > (
+                        MATCH (target:Checkpoint {id: $checkpoint_id})
+                        RETURN target.created_at
+                    )
+                    DETACH DELETE c
+                    RETURN count(c) as deleted_count
+                    """,
+                    thread_id=thread_id,
+                    checkpoint_id=checkpoint_id
+                )
+                
+                record = await result.single()
+                deleted_count = record["deleted_count"] if record else 0
+                
+                logger.info(f"Rolled back thread {thread_id} to checkpoint {checkpoint_id}, "
+                           f"deleted {deleted_count} newer checkpoints")
+                
+                return True
+                
+        except Exception as e:
+            logger.error(f"Failed to rollback thread {thread_id} to checkpoint {checkpoint_id}: {e}")
+            return False
 
 
 # Global checkpointer instance

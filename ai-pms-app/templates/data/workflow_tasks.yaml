@@ -1,0 +1,461 @@
+# Combined workflow tasks for hotel and apartment management
+# Supports both hospitality and residential property management workflows
+
+tasks:
+  # Apartment Operations
+  - task_id: "apartment_search"
+    name:
+      en: "Search Available Apartments"
+    description:
+      en: "Search for available apartment units based on criteria"
+    agent_group: "leasing_agents"
+    tools_required: ["apartment_tool"]
+    workflow_nodes: ["analyze_apartment_request", "apartment_search_node"]
+    parameters:
+      - name: "bedrooms"
+        type: "integer"
+        description:
+          en: "Number of bedrooms required"
+      - name: "max_rent"
+        type: "float"
+        description:
+          en: "Maximum monthly rent amount"
+      - name: "property_id"
+        type: "string"
+        description:
+          en: "Specific property ID to filter"
+      - name: "unit_type"
+        type: "string"
+        description:
+          en: "Type of apartment unit"
+        enum: ["studio", "one_bedroom", "two_bedroom", "three_bedroom", "penthouse"]
+      - name: "move_in_date"
+        type: "string"
+        description:
+          en: "Preferred move-in date (YYYY-MM-DD)"
+    requires_human: false
+    estimated_duration: 30
+    success_criteria:
+      - "search_results_available"
+      - "units_returned"
+    chain_next: []
+
+  - task_id: "apartment_tour"
+    name:
+      en: "Schedule Apartment Tour"
+    description:
+      en: "Schedule in-person or virtual apartment tour"
+    agent_group: "leasing_agents"
+    tools_required: ["apartment_tool", "notification_tool"]
+    workflow_nodes: ["schedule_tour_node"]
+    parameters:
+      - name: "unit_id"
+        type: "string"
+        required: true
+        description:
+          en: "Apartment unit ID to tour"
+      - name: "tour_type"
+        type: "string"
+        description:
+          en: "Type of tour (in-person, virtual, self-guided)"
+        enum: ["in_person", "virtual", "self_guided"]
+      - name: "scheduled_date"
+        type: "string"
+        description:
+          en: "Preferred tour date and time"
+      - name: "contact_info"
+        type: "object"
+        required: true
+        description:
+          en: "Prospect contact information"
+    requires_human: false
+    estimated_duration: 60
+    success_criteria:
+      - "tour_scheduled"
+      - "confirmation_sent"
+    chain_next: ["lease_application"]
+
+  - task_id: "lease_application"
+    name:
+      en: "Process Lease Application"
+    description:
+      en: "Process apartment lease application with tenant screening"
+    agent_group: "leasing_agents"
+    tools_required: ["apartment_tool", "notification_tool"]
+    workflow_nodes: ["analyze_apartment_request", "lease_application_node"]
+    parameters:
+      - name: "unit_id"
+        type: "string"
+        required: true
+        description:
+          en: "Apartment unit ID for lease"
+      - name: "tenant_info"
+        type: "object"
+        required: true
+        description:
+          en: "Complete tenant personal and financial information"
+      - name: "lease_start"
+        type: "string"
+        required: true
+        description:
+          en: "Lease start date (YYYY-MM-DD)"
+      - name: "lease_term_months"
+        type: "integer"
+        description:
+          en: "Lease duration in months"
+        enum: [6, 12, 24]
+      - name: "monthly_rent"
+        type: "float"
+        required: true
+        description:
+          en: "Monthly rent amount"
+      - name: "security_deposit"
+        type: "float"
+        description:
+          en: "Security deposit amount"
+    requires_human: true
+    estimated_duration: 120
+    success_criteria:
+      - "tenant_screened"
+      - "application_approved"
+      - "lease_created"
+    chain_next: ["lease_signing"]
+
+  - task_id: "tenant_screening"
+    name:
+      en: "Tenant Screening"
+    description:
+      en: "Comprehensive tenant screening and background check"
+    agent_group: "leasing_agents"
+    tools_required: ["apartment_tool"]
+    workflow_nodes: ["tenant_screening_node"]
+    parameters:
+      - name: "tenant_data"
+        type: "object"
+        required: true
+        description:
+          en: "Applicant personal and financial data"
+      - name: "screening_type"
+        type: "string"
+        description:
+          en: "Level of screening required"
+        enum: ["standard", "enhanced", "comprehensive"]
+    requires_human: false
+    estimated_duration: 45
+    success_criteria:
+      - "background_check_completed"
+      - "credit_verified"
+      - "income_verified"
+    chain_next: []
+
+  - task_id: "lease_signing"
+    name:
+      en: "Lease Agreement Signing"
+    description:
+      en: "Prepare and execute lease agreement signing"
+    agent_group: "lease_administration"
+    tools_required: ["apartment_tool", "notification_tool"]
+    workflow_nodes: ["lease_signing_node"]
+    parameters:
+      - name: "lease_id"
+        type: "string"
+        required: true
+        description:
+          en: "Approved lease agreement ID"
+      - name: "signing_method"
+        type: "string"
+        description:
+          en: "Method of signing (digital, in_person, electronic)"
+        enum: ["digital", "in_person", "electronic"]
+      - name: "witness_info"
+        type: "object"
+        description:
+          en: "Witness information for in-person signing"
+    requires_human: true
+    estimated_duration: 180
+    success_criteria:
+      - "lease_signed"
+      - "documents_stored"
+      - "keys_handed_over"
+    chain_next: ["move_in_coordination"]
+
+  - task_id: "move_in_coordination"
+    name:
+      en: "Move-in Coordination"
+    description:
+      en: "Coordinate tenant move-in process"
+    agent_group: "community_managers"
+    tools_required: ["apartment_tool", "notification_tool"]
+    workflow_nodes: ["move_in_node"]
+    parameters:
+      - name: "lease_id"
+        type: "string"
+        required: true
+        description:
+          en: "Active lease agreement ID"
+      - name: "move_in_date"
+        type: "string"
+        required: true
+        description:
+          en: "Scheduled move-in date and time"
+      - name: "special_requirements"
+        type: "array"
+        description:
+          en: "Special moving requirements or accommodations"
+    requires_human: false
+    estimated_duration: 90
+    success_criteria:
+      - "unit_inspected"
+      - "keys_delivered"
+      - "welcome_package_provided"
+    chain_next: []
+
+  - task_id: "maintenance_request"
+    name:
+      en: "Submit Maintenance Request"
+    description:
+      en: "Process apartment maintenance requests"
+    agent_group: "tenant_services"
+    tools_required: ["apartment_tool"]
+    workflow_nodes: ["analyze_apartment_request", "maintenance_request_node"]
+    parameters:
+      - name: "unit_id"
+        type: "string"
+        required: true
+        description:
+          en: "Apartment unit ID with issue"
+      - name: "issue_type"
+        type: "string"
+        required: true
+        description:
+          en: "Category of maintenance issue"
+        enum: ["plumbing", "electrical", "hvac", "appliance", "structural", "pest"]
+      - name: "description"
+        type: "string"
+        required: true
+        description:
+          en: "Detailed description of the maintenance issue"
+      - name: "priority"
+        type: "string"
+        description:
+          en: "Urgency level of maintenance request"
+        enum: ["low", "medium", "high", "emergency"]
+      - name: "access_instructions"
+        type: "string"
+        description:
+          en: "Special access instructions for maintenance"
+    requires_human: false
+    estimated_duration: 15
+    success_criteria:
+      - "request_created"
+      - "assigned_technician"
+      - "confirmation_sent"
+    chain_next: []
+
+  - task_id: "maintenance_coordination"
+    name:
+      en: "Maintenance Coordination"
+    description:
+      en: "Coordinate and schedule maintenance work"
+    agent_group: "facility_coordinators"
+    tools_required: ["apartment_tool", "notification_tool"]
+    workflow_nodes: ["maintenance_coordination_node"]
+    parameters:
+      - name: "maintenance_id"
+        type: "string"
+        required: true
+        description:
+          en: "Maintenance request ID to coordinate"
+      - name: "vendor_id"
+        type: "string"
+        description:
+          en: "Preferred maintenance vendor (if any)"
+      - name: "scheduled_date"
+        type: "string"
+        description:
+          en: "Preferred date for maintenance work"
+    requires_human: false
+    estimated_duration: 30
+    success_criteria:
+      - "vendor_assigned"
+      - "work_scheduled"
+      - "tenant_notified"
+    chain_next: []
+
+  - task_id: "lease_renewal"
+    name:
+      en: "Process Lease Renewal"
+    description:
+      en: "Handle lease renewal requests and negotiations"
+    agent_group: "property_managers"
+    tools_required: ["apartment_tool", "notification_tool"]
+    workflow_nodes: ["analyze_apartment_request", "lease_renewal_node"]
+    parameters:
+      - name: "lease_id"
+        type: "string"
+        required: true
+        description:
+          en: "Current lease agreement ID"
+      - name: "renewal_term_months"
+        type: "integer"
+        description:
+          en: "Desired renewal term in months"
+        enum: [6, 12, 24]
+      - name: "renewal_type"
+        type: "string"
+        description:
+          en: "Type of renewal option"
+        enum: ["standard", "extended", "month_to_month"]
+      - name: "rent_adjustment"
+        type: "float"
+        description:
+          en: "Proposed rent adjustment amount"
+    requires_human: true
+    estimated_duration: 90
+    success_criteria:
+      - "renewal_terms_negotiated"
+      - "new_lease_created"
+      - "tenant_satisfied"
+    chain_next: []
+
+  - task_id: "community_event"
+    name:
+      en: "Community Event Management"
+    description:
+      en: "Organize and manage community events for residents"
+    agent_group: "community_managers"
+    tools_required: ["apartment_tool", "notification_tool"]
+    workflow_nodes: ["community_event_node"]
+    parameters:
+      - name: "event_type"
+        type: "string"
+        description:
+          en: "Type of community event"
+        enum: ["social", "educational", "fitness", "holiday", "maintenance"]
+      - name: "event_date"
+        type: "string"
+        required: true
+        description:
+          en: "Event date and time"
+      - name: "location"
+        type: "string"
+        description:
+          en: "Event location within property"
+      - name: "max_attendees"
+        type: "integer"
+        description:
+          en: "Maximum number of attendees"
+      - name: "amenities_required"
+        type: "array"
+        description:
+          en: "Amenities and equipment needed"
+    requires_human: false
+    estimated_duration: 60
+    success_criteria:
+      - "event_planned"
+      - "residents_notified"
+      - "arrangements_made"
+    chain_next: []
+
+  - task_id: "property_analytics"
+    name:
+      en: "Property Analytics"
+    description:
+      en: "Generate property performance analytics and reports"
+    agent_group: "property_managers"
+    tools_required: ["apartment_tool"]
+    workflow_nodes: ["property_analytics_node"]
+    parameters:
+      - name: "property_id"
+        type: "string"
+        required: true
+        description:
+          en: "Property ID to analyze"
+      - name: "analytics_type"
+        type: "string"
+        description:
+          en: "Type of analytics report"
+        enum: ["occupancy", "financial", "maintenance", "resident_satisfaction", "market_performance"]
+      - name: "time_period"
+        type: "string"
+        description:
+          en: "Time period for analysis (monthly, quarterly, yearly)"
+        enum: ["monthly", "quarterly", "yearly"]
+    requires_human: false
+    estimated_duration: 45
+    success_criteria:
+      - "data_analyzed"
+      - "report_generated"
+      - "insights_identified"
+    chain_next: []
+
+  - task_id: "amenities_reservation"
+    name:
+      en: "Amenities Reservation"
+    description:
+      en: "Reserve shared amenities and facilities"
+    agent_group: "facility_coordinators"
+    tools_required: ["apartment_tool", "notification_tool"]
+    workflow_nodes: ["amenities_reservation_node"]
+    parameters:
+      - name: "amenity_type"
+        type: "string"
+        required: true
+        description:
+          en: "Type of amenity to reserve"
+        enum: ["gym", "pool", "clubhouse", "business_center", "parking", "storage_unit", "party_room"]
+      - name: "reservation_date"
+        type: "string"
+        required: true
+        description:
+          en: "Date and time for reservation"
+      - name: "duration_hours"
+        type: "integer"
+        description:
+          en: "Duration of reservation in hours"
+      - name: "number_of_people"
+        type: "integer"
+        description:
+          en: "Number of people using the amenity"
+    requires_human: false
+    estimated_duration: 15
+    success_criteria:
+      - "reservation_confirmed"
+      - "access_granted"
+      - "notification_sent"
+    chain_next: []
+
+  # Hotel Operations (placeholder for existing hotel workflows)
+  - task_id: "hotel_booking"
+    name:
+      en: "Hotel Room Booking"
+    description:
+      en: "Book hotel rooms for short-term stays"
+    agent_group: "reservation_agents"
+    tools_required: ["hotel_tool"]
+    workflow_nodes: ["hotel_booking_node"]
+    parameters:
+      - name: "check_in"
+        type: "string"
+        required: true
+        description:
+          en: "Check-in date (YYYY-MM-DD)"
+      - name: "check_out"
+        type: "string"
+        required: true
+        description:
+          en: "Check-out date (YYYY-MM-DD)"
+      - name: "room_type"
+        type: "string"
+        description:
+          en: "Type of room required"
+      - name: "guests"
+        type: "integer"
+        description:
+          en: "Number of guests"
+    requires_human: false
+    estimated_duration: 30
+    success_criteria:
+      - "room_booked"
+      - "confirmation_sent"
+    chain_next: []

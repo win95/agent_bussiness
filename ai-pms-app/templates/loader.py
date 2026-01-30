@@ -40,7 +40,7 @@ class TemplateLoader:
     _loaded = False
     workflow_tasks: dict = {}
     prompts: dict = {}
-    message_templates: dict = {"vi": {}, "en": {}}
+    message_templates: dict = {"en": {}}
 
     @classmethod
     def load_all(cls):
@@ -60,18 +60,14 @@ class TemplateLoader:
             PromptsConfig(**cls.prompts)
             logger.info("Prompts template loaded")
 
-            # Load message templates (Vietnamese primary)
-            vi_path = TEMPLATE_DIR / "message_templates.vi.yaml"
-            cls.message_templates["vi"] = yaml.safe_load(vi_path.read_text(encoding="utf-8"))
-            MessageTemplatesConfig(**cls.message_templates["vi"])
-            logger.info("Vietnamese message templates loaded")
-
-            # Optional English templates
+            # Load message templates (English primary)
             en_path = TEMPLATE_DIR / "message_templates.en.yaml"
             if en_path.exists():
                 cls.message_templates["en"] = yaml.safe_load(en_path.read_text(encoding="utf-8"))
                 MessageTemplatesConfig(**cls.message_templates["en"])
                 logger.info("English message templates loaded")
+            else:
+                raise FileNotFoundError("English message templates file not found")
 
             cls._loaded = True
             logger.info("All templates loaded and validated successfully")
@@ -99,24 +95,24 @@ class TemplateLoader:
         return cls.prompts["prompts"][prompt_key]
 
     @classmethod
-    def get_message_template(cls, key: str, lang: str = "vi") -> str:
+    def get_message_template(cls, key: str, lang: str = "en") -> str:
         cls.load_all()
-        templates = cls.message_templates.get(lang, cls.message_templates["vi"])
+        templates = cls.message_templates.get(lang, cls.message_templates["en"])
         return templates.get(key, templates.get("default", "Message not available"))
 
     @classmethod
     def get_task_list_str(cls, with_chain: bool = False) -> str:
         """
-        Trả về chuỗi danh sách task để đưa vào prompt LLM.
-        Dùng trong dispatcher và analyze_flow.
+        Returns task list string for LLM prompts.
+        Used in dispatcher and analyze_flow.
         """
-        cls.load_all()  # Đảm bảo đã load
+        cls.load_all()  # Ensure templates are loaded
 
         tasks = cls.workflow_tasks.get("tasks", [])
 
         lines = []
         for task in tasks:
-            task_name = task["name"].get("en", task["task_id"])  # hoặc "vi"
+            task_name = task["name"].get("en", task["task_id"])
             desc = task["description"].get("en", "")
             chain = f" → next: {task.get('chain_next', [])}" if with_chain else ""
             lines.append(f"- {task['task_id']}: {task_name} ({desc}){chain}")
