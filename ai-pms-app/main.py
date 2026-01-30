@@ -1,132 +1,461 @@
 # ai-pms-app/main.py
 """
 Main entry point for the AI PMS FastAPI application.
-Initializes the FastAPI app, loads templates, registers business tools,
-initializes the async checkpointer, and includes the API router.
+Consolidated version that includes all functionality from multiple entry points.
 """
 
-from fastapi import FastAPI
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+from typing import Optional, Dict, Any, List, Union
+from uuid import uuid4
+import time
+import json
+import re
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
+# Core imports
 from core.config import settings
-from models.core import Employee, Department, DepartmentType
-from infrastructure.templates.loader import TemplateLoader
-from infrastructure.business_tools.tool_registry import tool_registry
-from infrastructure.business_tools.reservation_tool import ReservationTool
-from infrastructure.business_tools.enhanced_reservation_tool import EnhancedReservationTool
-from infrastructure.business_tools.room_tool import RoomTool
-from infrastructure.business_tools.client_tool import ClientTool
-from infrastructure.business_tools.notification_tool import NotificationTool
-from services.base.service_registry import service_registry
-from application.workflows.neo4j_checkpointer import neo4j_checkpointer
-from presentation.routes.router import api_router
-from models import Employee, DynamicRequest
-from core.neo4j_db import init_neo4j_constraints
-from application.agents.neo4j_agent_manager import neo4j_agent_manager
+from core.neo4j_db import neo4j_manager
 from core.redis_manager import redis_manager
 from core.event_bus import event_bus
-from core.websocket_manager import websocket_manager
+from core.api_key_manager import api_key_manager
+
+# Models
+from models.api.dynamic import DynamicRequest, OpenAIRequest, OpenAIResponse, ResumeRequest
+
+# Tools and workflows
+from tools.tool_registry import tool_registry
+from workflows.dynamic.graph import dynamic_app
+from workflows.neo4j_checkpointer import neo4j_checkpointer
+
+# Business tools
+from business_tools.client_tool import ClientTool
+from business_tools.notification_tool import NotificationTool
+from business_tools.enhanced_reservation_tool import EnhancedReservationTool
+from business_tools.room_tool import RoomTool
+
+# Managers and systems
+from agents.neo4j_agent_manager import neo4j_agent_manager
+from core.graphiti_manager import graphiti_manager
+from core.graphiti_cache import graphiti_cache
+from core.graphiti_index_manager import GraphitiIndexManager
+from core.graphiti_monitoring import graphiti_monitor
+
+# Templates and integrations
+from templates.loader import TemplateLoader
+from integrations.models import IntegrationPlatform, IntegrationStatus, WebhookStatus
 from integration import initialize_integration, shutdown_integration, integration_routes
-import os
 
-if settings.LANGCHAIN_TRACING_V2:
-    os.environ["LANGCHAIN_PROJECT"] = "hotel-ai-prod"
-    os.environ["LANGCHAIN_METADATA"] = str({
-        "system": "hotel-ai",
-        "erp_type": settings.ERP_TYPE,
-        "environment": settings.ENVIRONMENT
-    })
+# API routes
+from api.routes import router as api_router
 
+# Initialize logging
+logger = logging.getLogger(__name__)
+
+# Create FastAPI app
 app = FastAPI(
     title="Hotel AI System",
-    description="Dynamic AI-powered workflow engine for modern hotel operations",
-    version="1.0.0",
-    debug=settings.DEBUG
+    description="AI-powered hotel operations with Neo4j knowledge graph and OpenAI compatibility",
+    version="2.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc"
 )
 
-@app.on_event("startup")
-async def startup_event():
-    """Application startup event - initialize all required components"""
-    print("Starting Hotel AI System...")
-
-    # Load all YAML templates (tasks, prompts, messages)
-    TemplateLoader.load_all()
-    print("Templates loaded successfully")
-
-    # Initialize all services in correct order
-    await service_registry.initialize()
-    print("Services initialized successfully")
-
-    # Register all business tools
-    tool_registry.register("reservation_tool", EnhancedReservationTool())  # Using enhanced tool!
-    tool_registry.register("room_tool", RoomTool())
-    tool_registry.register("client_tool", ClientTool())
-    tool_registry.register("notification_tool", NotificationTool())
-    
-    print("Business tools registered")
-
-    # Initialize Neo4j database constraints and indexes
-    await init_neo4j_constraints()
-    print("Neo4j constraints and indexes initialized")
-    
-    # Initialize Neo4j checkpointer for LangGraph
-    await neo4j_checkpointer.setup()
-    print("Neo4j checkpointer initialized")
-
-    # Optional: sync agents from ERP at startup
-    # await agent_manager.sync_agents_from_erp()
-    # print("Agents synced from ERP")
-
-    # Enable LangSmith tracing if configured
-    if settings.LANGCHAIN_TRACING_V2 and settings.LANGCHAIN_API_KEY:
-        os.environ["LANGCHAIN_TRACING_V2"] = "true"
-        os.environ["LANGCHAIN_API_KEY"] = settings.LANGCHAIN_API_KEY
-        os.environ["LANGCHAIN_PROJECT"] = settings.LANGCHAIN_PROJECT
-        os.environ["LANGCHAIN_ENDPOINT"] = settings.LANGCHAIN_ENDPOINT
-        print(f"LangSmith tracing enabled - Project: {settings.LANGCHAIN_PROJECT}")
-    else:
-        print("LangSmith tracing disabled")
-    
-    # Neo4j tables (constraints/indexes) are initialized above
-    # Integration tables will be migrated to Neo4j in separate step
-    
-    # Register Neo4j agent manager as a tool
-    tool_registry.register("neo4j_agent_manager", neo4j_agent_manager)
-    
-    # Initialize real-time systems
-    await redis_manager.connect()
-    await event_bus.start()
-    print("Real-time systems initialized")
-    
-    # Initialize integration system
-    await initialize_integration()
-    print("Integration system initialized")
-    
-    print("Hotel AI System started successfully")
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    """Application shutdown - clean up resources if needed"""
-    print("Shutting down Hotel AI System...")
-    
-    # Shutdown integration system
-    await shutdown_integration()
-    print("Integration system shutdown")
-    
-    # Shutdown real-time systems
-    await event_bus.stop()
-    await redis_manager.disconnect()
-    print("Real-time systems shutdown")
+# Add CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 # Include API routes
-app.include_router(api_router)
-
-# Include integration routes
+app.include_router(api_router, prefix="/api")
 app.include_router(integration_routes)
 
+# OpenAI-compatible request/response models
+class OpenAIMessage(BaseModel):
+    role: str
+    content: str
+    name: Optional[str] = None
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Application lifespan management"""
+    logger.info("Starting Hotel AI System...")
+    
+    # Setup LangSmith tracing
+    if settings.LANGCHAIN_TRACING_V2:
+        import os
+        os.environ["LANGCHAIN_PROJECT"] = "hotel-ai-prod"
+        os.environ["LANGCHAIN_METADATA"] = str({
+            "system": "hotel-ai",
+            "erp_type": settings.ERP_TYPE,
+            "environment": settings.ENVIRONMENT
+        })
+    
+    # Load templates
+    try:
+        TemplateLoader.load_all()
+        logger.info("Templates loaded successfully")
+    except Exception as e:
+        logger.error(f"Failed to load templates: {e}")
+    
+    # Initialize Neo4j database
+    try:
+        await neo4j_manager.initialize()
+        logger.info("Neo4j database initialized")
+    except Exception as e:
+        logger.error(f"Failed to initialize Neo4j: {e}")
+        raise
+    
+    # Initialize Graphiti
+    try:
+        if graphiti_manager.available:
+            await graphiti_manager.initialize()
+            logger.info("Graphiti knowledge graph initialized")
+        else:
+            logger.warning("Graphiti not available - using fallback search")
+    except Exception as e:
+        logger.error(f"Failed to initialize Graphiti: {e}")
+    
+    # Initialize Neo4j checkpointer
+    try:
+        await neo4j_checkpointer.setup()
+        logger.info("Neo4j checkpointer initialized")
+    except Exception as e:
+        logger.error(f"Failed to initialize Neo4j checkpointer: {e}")
+    
+    # Initialize Neo4j agent manager
+    try:
+        await neo4j_agent_manager.initialize()
+        logger.info("Neo4j agent manager initialized")
+    except Exception as e:
+        logger.error(f"Failed to initialize Neo4j agent manager: {e}")
+    
+    # Initialize Graphiti cache
+    try:
+        await graphiti_cache.clear_all()
+        logger.info("Graphiti cache initialized")
+    except Exception as e:
+        logger.error(f"Failed to initialize Graphiti cache: {e}")
+    
+    # Initialize Graphiti indexes
+    try:
+        index_manager = GraphitiIndexManager(neo4j_manager)
+        await index_manager.create_all_indexes()
+        logger.info("Neo4j indexes created for Graphiti")
+    except Exception as e:
+        logger.error(f"Failed to create Neo4j indexes: {e}")
+    
+    # Initialize event bus
+    try:
+        await event_bus.start()
+        logger.info("Event bus initialized")
+    except Exception as e:
+        logger.error(f"Failed to initialize event bus: {e}")
+    
+    # Initialize Redis
+    try:
+        await redis_manager.connect()
+        logger.info("Redis connected")
+    except Exception as e:
+        logger.error(f"Failed to connect to Redis: {e}")
+    
+    # Initialize API key manager
+    try:
+        await api_key_manager.initialize()
+        logger.info("API key manager initialized")
+    except Exception as e:
+        logger.error(f"Failed to initialize API key manager: {e}")
+    
+    # Register business tools
+    try:
+        tool_registry.register("reservation_tool", EnhancedReservationTool())
+        tool_registry.register("room_tool", RoomTool())
+        tool_registry.register("client_tool", ClientTool())
+        tool_registry.register("notification_tool", NotificationTool())
+        tool_registry.register("neo4j_agent_manager", neo4j_agent_manager)
+        logger.info("Business tools registered successfully")
+    except Exception as e:
+        logger.error(f"Failed to register business tools: {e}")
+    
+    # Initialize integration system
+    try:
+        await initialize_integration()
+        logger.info("Integration system initialized")
+    except Exception as e:
+        logger.error(f"Failed to initialize integration system: {e}")
+    
+    logger.info("Hotel AI System started successfully")
+    
+    yield
+    
+    # Cleanup
+    logger.info("Shutting down Hotel AI System...")
+    
+    try:
+        await shutdown_integration()
+        logger.info("Integration system shutdown")
+    except Exception as e:
+        logger.error(f"Error shutting down integration: {e}")
+    
+    try:
+        await event_bus.stop()
+        await redis_manager.disconnect()
+        logger.info("Real-time systems shutdown")
+    except Exception as e:
+        logger.error(f"Error shutting down real-time systems: {e}")
+    
+    try:
+        await neo4j_manager.close()
+        logger.info("Neo4j connection closed")
+    except Exception as e:
+        logger.error(f"Error closing Neo4j: {e}")
+    
+    logger.info("Hotel AI System shutdown complete")
+
+app.router.lifespan_context = lifespan
+
+# OpenAI compatibility functions
+def detect_language(text: str) -> str:
+    """Simple language detection based on content"""
+    vietnamese_chars = re.findall(r'[àáạảãâầấẩậẫăằắẳặẵèéẹẻẽêềếểệễìíịỉĩòóọỏõôồốổộỗơờớởợỡùúụủũưừứửựỡỳýỷỹđ]', text.lower())
+    return "vi" if vietnamese_chars else "en"
+
+def estimate_tokens(text: str) -> int:
+    """Rough token estimation (4 chars per token as approximation)"""
+    return max(1, len(text) // 4)
+
+def convert_openai_to_hotel_request(openai_request: OpenAIRequest) -> DynamicRequest:
+    """Convert OpenAI format to internal hotel workflow format"""
+    
+    # Extract the last user message
+    user_message = ""
+    for msg in reversed(openai_request.messages):
+        if msg.role == "user":
+            user_message = msg.content
+            break
+    
+    # Build conversation context for internal processing
+    context_parts = []
+    for msg in openai_request.messages:
+        if msg.role == "system":
+            context_parts.append(f"System: {msg.content}")
+        elif msg.role == "user":
+            context_parts.append(f"User: {msg.content}")
+        elif msg.role == "assistant":
+            context_parts.append(f"Assistant: {msg.content}")
+    
+    # Convert to internal format
+    return DynamicRequest(
+        request_text=user_message,
+        request_source="client",
+        thread_id=openai_request.thread_id,
+        guest_language=detect_language(user_message),
+        additional_params={
+            "openai_messages": [msg.dict() for msg in openai_request.messages],
+            "conversation_context": "\n".join(context_parts),
+            "temperature": openai_request.temperature,
+            "max_tokens": openai_request.max_tokens,
+            "tools": openai_request.tools,
+            "tool_choice": openai_request.tool_choice,
+            "model": openai_request.model,
+        }
+    )
+
+def convert_hotel_to_openai_response(
+    hotel_response: Dict[str, Any], 
+    openai_request: OpenAIRequest
+) -> OpenAIResponse:
+    """Convert hotel workflow response to OpenAI format"""
+    
+    result_message = hotel_response.get("result_message", "I apologize, but I couldn't process your request.")
+    
+    return OpenAIResponse(
+        id=f"chatcmpl-{uuid4().hex[:8]}",
+        created=int(time.time()),
+        model=openai_request.model or "hotel-ai",
+        choices=[{
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": result_message,
+                "hotel_context": {
+                    "thread_id": hotel_response.get("thread_id"),
+                    "assigned_agent": hotel_response.get("assigned_agent"),
+                    "workflow_status": hotel_response.get("status"),
+                    "executed_tasks": hotel_response.get("messages", [])[-5:]  # Last 5 messages
+                }
+            },
+            "finish_reason": "stop"
+        }],
+        usage={
+            "prompt_tokens": estimate_tokens(hotel_response.get("request_text", "")),
+            "completion_tokens": estimate_tokens(result_message),
+            "total_tokens": estimate_tokens(hotel_response.get("request_text", "")) + estimate_tokens(result_message)
+        },
+        thread_id=hotel_response.get("thread_id"),
+        hotel_metadata={
+            "workflow_status": hotel_response.get("status"),
+            "assigned_agent": hotel_response.get("assigned_agent"),
+            "executed_tasks": hotel_response.get("messages", [])[-5:]  # Last 5 messages
+        }
+    )
+
+# Endpoints
 @app.get("/")
 async def root():
     """Root endpoint - health check"""
     return {
         "message": "Hotel AI System is running",
         "erp_type": settings.ERP_TYPE,
-        "version": "1.0.0"
+        "version": "2.0.0",
+        "features": [
+            "Neo4j Graph Database",
+            "Graphiti Knowledge Graph", 
+            "LangGraph Workflows",
+            "Real-time Agent Management",
+            "OpenAI Compatibility",
+            "Dynamic Workflow Engine"
+        ],
+        "endpoints": {
+            "api": "/api",
+            "docs": "/docs",
+            "openai_compatible": "/api/dynamic/invoke",
+            "health": "/health"
+        }
     }
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    try:
+        # Check Neo4j
+        neo4j_status = "connected"
+        try:
+            await neo4j_manager.get_session().run("RETURN 1")
+        except:
+            neo4j_status = "disconnected"
+        
+        # Check Graphiti
+        graphiti_status = "available" if graphiti_manager.available else "unavailable"
+        
+        # Check Redis
+        redis_status = "connected"
+        try:
+            await redis_manager.ping()
+        except:
+            redis_status = "disconnected"
+        
+        return {
+            "status": "healthy",
+            "neo4j": neo4j_status,
+            "graphiti": graphiti_status,
+            "redis": redis_status,
+            "erp_type": settings.ERP_TYPE,
+            "timestamp": time.time()
+        }
+    except Exception as e:
+        return {
+            "status": "unhealthy",
+            "error": str(e),
+            "timestamp": time.time()
+        }
+
+@app.post("/api/dynamic/invoke")
+async def openai_compatible_invoke(request: OpenAIRequest):
+    """OpenAI-compatible chat completion endpoint using hotel workflow engine"""
+    
+    # Convert OpenAI format to internal format
+    hotel_request = convert_openai_to_hotel_request(request)
+    
+    # Generate thread_id if not provided
+    thread_id = request.thread_id or str(uuid4())
+    config = {"configurable": {"thread_id": thread_id}}
+    
+    # Create initial state for hotel workflow
+    initial_state = {
+        "request_text": hotel_request.request_text,
+        "request_source": hotel_request.request_source,
+        "guest_language": hotel_request.guest_language,
+        "action_params": hotel_request.additional_params or {},
+        "messages": [f"OpenAI request received: {hotel_request.request_text}"],
+        "workflow_status": "received",
+        "thread_id": thread_id,
+        "openai_messages": [msg.dict() for msg in request.messages]
+    }
+    
+    try:
+        # Execute hotel workflow
+        async for output in dynamic_app.astream(initial_state, config):
+            pass  # Workflow processing happens in the graph
+        
+        final_state = dynamic_app.get_state(config).value
+        
+        # Convert to OpenAI format
+        response = convert_hotel_to_openai_response({
+            "thread_id": thread_id,
+            "status": final_state.get("workflow_status", "unknown"),
+            "result_message": final_state.get("result_message"),
+            "assigned_agent": final_state.get("assigned_agent_name"),
+            "messages": final_state.get("messages", []),
+            "request_text": hotel_request.request_text
+        }, request)
+        
+        return response
+        
+    except Exception as e:
+        # Return OpenAI-compatible error response
+        return OpenAIResponse(
+            id=f"error-{uuid4().hex[:8]}",
+            created=int(time.time()),
+            model=request.model or "hotel-ai",
+            choices=[{
+                "index": 0,
+                "message": {
+                    "role": "assistant", 
+                    "content": f"I apologize, but I encountered an error while processing your request: {str(e)}. Please try again or contact support if the issue persists."
+                },
+                "finish_reason": "error"
+            }],
+            usage=None
+        )
+
+@app.post("/api/dynamic/chat/completions")
+async def openai_chat_completions(request: OpenAIRequest):
+    """Alternative OpenAI-compatible endpoint following standard /v1/chat/completions format"""
+    return await openai_compatible_invoke(request)
+
+@app.get("/v1/models")
+async def list_models():
+    """List available models in OpenAI-compatible format"""
+    return {
+        "object": "list",
+        "data": [
+            {
+                "id": "hotel-ai",
+                "object": "model",
+                "created": int(time.time()),
+                "owned_by": "hotel-ai-system"
+            }
+        ]
+    }
+
+if __name__ == "__main__":
+    import uvicorn
+    
+    # Run the application
+    uvicorn.run(
+        "main:app",
+        host="0.0.0.0",
+        port=8000,
+        reload=True,
+        log_level="info"
+    )

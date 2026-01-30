@@ -7,12 +7,12 @@ import logging
 from datetime import datetime
 from typing import Dict, List, Optional, Any
 
-from .ml_models import (
+from application.analytics.ml_models import (
     GuestBehaviorPredictor, DemandForecaster, AnomalyDetector,
     MLRecommendationEngine, PredictionResult, AnomalyScore
 )
-from ..data.unified_manager import UnifiedDataManager
-from ..knowledge_graph.graphiti_client import GraphitiConfig
+from data.unified_manager import UnifiedDataManager
+from knowledge_graph.graphiti_client import GraphitiConfig
 
 logger = logging.getLogger(__name__)
 
