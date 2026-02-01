@@ -51,11 +51,14 @@ x-redis-health: &redis-healthcheck
   start_period: 10s
 
 services:
-  # Redis - Single instance with multiple databases for better performance
+   # Redis - Single instance with multiple databases for better performance
   redis:
     image: redis:7-alpine
     container_name: ai-pms-redis
     <<: *restart-policy
+    labels:
+      - "app.hotel-ai.service=redis"
+      - "app.hotel-ai.ports=6379"
     healthcheck:
       <<: *redis-healthcheck
     ports:
@@ -64,7 +67,10 @@ services:
       - redis_data:/data
     command: redis-server --appendonly yes --databases 4
     networks:
-      - ai_pms_network
+      ai_pms_network:
+        aliases:
+          - redis
+          - cache.hotel-ai.local
     deploy:
       resources:
         limits:
@@ -72,11 +78,14 @@ services:
         reservations:
           memory: 256M
 
-  # Neo4j Database - Optimized for performance
+   # Neo4j Database - Optimized for performance
   neo4j:
     image: neo4j:5.15-community
     container_name: ai-pms-neo4j
     <<: *restart-policy
+    labels:
+      - "app.hotel-ai.service=neo4j"
+      - "app.hotel-ai.ports=7474,7687"
     ports:
       - "7474:7474"  # HTTP
       - "7687:7687"  # Bolt
@@ -113,22 +122,25 @@ services:
         reservations:
           memory: 2G
 
-  # AI Application - FastAPI + LangGraph
+   # AI Application - FastAPI + LangGraph
   ai-app:
     build:
       context: .
       dockerfile: docker/Dockerfile.optimized
       target: development
-      cache_from:
-        - ai-pms-app:latest
-      args:
-        BUILDKIT_INLINE_CACHE: 1
     container_name: ai-pms-app
     <<: *restart-policy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.ai-app.rule=Host(`localhost`)"
+      - "traefik.http.services.ai-app.loadbalancer.server.port=8000"
+      - "app.hotel-ai.service=ai-app"
+      - "app.hotel-ai.ports=8000,5678"
     environment:
       <<: *common-variables
     ports:
-      - "8000:8000"
+      - "8000:8000"  # FastAPI main port
+      - "5678:5678"  # Debug port for development
     volumes:
       # Code mounting for hot reload
       - ./ai-pms-app:/app/ai-pms-app
@@ -143,7 +155,10 @@ services:
       redis:
         condition: service_healthy
     networks:
-      - ai_pms_network
+      ai_pms_network:
+        aliases:
+          - ai-app
+          - api.hotel-ai.local
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 30s
@@ -159,7 +174,7 @@ services:
 
 
 
-  # Optional: Redis Commander for Redis GUI
+   # Optional: Redis Commander for Redis GUI
   redis-commander:
     image: rediscommander/redis-commander:latest
     container_name: ai-pms-redis-gui
@@ -173,14 +188,20 @@ services:
     depends_on:
       - redis
     networks:
-      - ai_pms_network
-    profiles:
-      - tools  # Only start with --profile tools
+      ai_pms_network:
+        aliases:
+          - neo4j
+          - db.hotel-ai.local
 
 networks:
   ai_pms_network:
     driver: bridge
     name: ai_pms_network
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.20.0.0/16
+          gateway: 172.20.0.1
 
 volumes:
   neo4j_data:

@@ -2,13 +2,13 @@
 # Automatically loaded by docker-compose when present
 # Provides hot reload and development tools
 
-version: '3.8'
+
 
 services:
   ai-app:
     build:
       target: development
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --log-level debug
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload --log-level debug
     environment:
       - DEBUG=true
       - LOG_LEVEL=DEBUG
@@ -21,10 +21,10 @@ services:
       - ./ai-pms-app/app:/app/app
       # Cache directories
       - ai_app_dev_cache:/root/.cache
-    # Expose debug port
+    # Additional development ports (override only)
     ports:
-      - "8000:8000"
-      - "5678:5678"  # Debug port
+      - "3000:3000"  # Frontend development server
+      - "8081:8081"  # Redis Commander GUI
     # Enable faster container startup
     depends_on:
       neo4j:

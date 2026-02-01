@@ -43,14 +43,14 @@ check_docker() {
 
 # Check if docker-compose is available
 check_docker_compose() {
-    if ! command -v docker-compose > /dev/null 2>&1; then
-        if ! docker compose version > /dev/null 2>&1; then
-            print_error "Docker Compose is not available. Please install Docker Compose."
-            exit 1
-        fi
+    # Prefer docker compose (v2) over docker-compose (v1)
+    if docker compose version > /dev/null 2>&1; then
         DOCKER_COMPOSE="docker compose"
-    else
+    elif command -v docker-compose > /dev/null 2>&1; then
         DOCKER_COMPOSE="docker-compose"
+    else
+        print_error "Docker Compose is not available. Please install Docker Compose."
+        exit 1
     fi
     print_status "Using: $DOCKER_COMPOSE"
 }
