@@ -157,21 +157,7 @@ services:
         reservations:
           memory: 1G
 
-  # Optional: Hop Workflow GUI (commented out for faster startup)
-  hop:
-    image: apache/hop:latest
-    container_name: ai-pms-hop
-    <<: *restart-policy
-    ports:
-      - "8080:8080"
-    volumes:
-      - hop_projects:/hop/projects
-    depends_on:
-      - neo4j
-    networks:
-      - ai_pms_network
-    profiles:
-      - tools  # Only start with --profile tools
+
 
   # Optional: Redis Commander for Redis GUI
   redis-commander:
@@ -207,8 +193,7 @@ volumes:
     name: ai_pms_neo4j_plugins
   redis_data:
     name: ai_pms_redis_data
-  hop_projects:
-    name: ai_pms_hop_projects
+
   ai_app_cache:
     name: ai_pms_app_cache
   pip_cache:
