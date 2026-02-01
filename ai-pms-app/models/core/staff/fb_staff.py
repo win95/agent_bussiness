@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import List, Optional, Dict, Any
 from enum import Enum
 from pydantic import BaseModel, Field
+from .common import TaskPriority
 
 class ServiceRoleType(str, Enum):
     """F&B Service role types"""

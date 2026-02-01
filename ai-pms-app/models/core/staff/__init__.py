@@ -18,7 +18,7 @@ from .common import (
 )
 
 # Department-specific imports
-from .housekeeping_staff import HousekeepingStaff, HousekeepingSkills, HousekeepingAssignment, HousekeepingPerformance
+from .housekeeping_staff import HousekeepingStaff, HousekeepingSkills, HousekeepingAssignment
 from .fb_staff import FBStaff, ServiceSkills, KitchenSkills, FBAvailability, FBAssignment, FBPerformance
 from .front_office_staff import FrontOfficeStaff, FrontOfficeSkills, FrontOfficeAssignment, FrontOfficePerformance
 
@@ -39,7 +39,7 @@ __all__ = [
     'WorkAssignment', 'PerformanceMetrics',
     
     # Department-specific models
-    'HousekeepingStaff', 'HousekeepingSkills', 'HousekeepingAssignment', 'HousekeepingPerformance',
+    'HousekeepingStaff', 'HousekeepingSkills', 'HousekeepingAssignment',
     'FBStaff', 'ServiceSkills', 'KitchenSkills', 'FBAvailability', 'FBAssignment', 'FBPerformance',
     'FrontOfficeStaff', 'FrontOfficeSkills', 'FrontOfficeAssignment', 'FrontOfficePerformance',
     

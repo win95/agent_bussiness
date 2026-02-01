@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import List, Optional, Dict, Any
 from enum import Enum
 from pydantic import BaseModel, Field, validator
+from .common import TaskPriority
 
 class RoomAssignmentType(str, Enum):
     """Room assignment types for housekeeping"""
