@@ -7,13 +7,14 @@ Consolidated version that includes all functionality from multiple entry points.
 import asyncio
 import logging
 from contextlib import asynccontextmanager
-from typing import Optional, Dict, Any, List, Union
+from typing import Optional, Dict, Any, List, Union, Literal
 from uuid import uuid4
 import time
 import json
 import re
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from pydantic import ValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -28,6 +29,16 @@ from core.api_key_manager import api_key_manager
 
 # Models
 from models.api.dynamic import DynamicRequest, OpenAIRequest, OpenAIResponse, ResumeRequest
+from models.api.openai_v1 import (
+    ChatCompletionRequest, ChatCompletionResponse, ChatCompletionChunk,
+    ModelList, ModelInfo, ErrorResponse, validate_chat_request, 
+    OpenAIErrorException, ChatMessage, ToolCall, Tool, FunctionDefinition
+)
+from models.api.openai_v1 import (
+    ChatCompletionRequest, ChatCompletionResponse, ChatCompletionChunk,
+    ModelList, ModelInfo, ErrorResponse, validate_chat_request, 
+    OpenAIErrorException, ChatMessage, ToolCall, Tool, FunctionDefinition
+)
 
 # Tools and workflows
 from tools.tool_registry import tool_registry
@@ -70,7 +81,7 @@ from api.routes.v1 import v1_router  # OpenAI v1 compatible routes
 from api.middleware.openai_errors import openai_exception_handler  # OpenAI error handling
 
 app.include_router(api_router, prefix="/api")
-app.include_router(v1_router)  # Add OpenAI v1 router
+app.include_router(v1_router, prefix="/v1")  # Add OpenAI v1 router with explicit prefix
 app.include_router(integration_routes)
 
 # Add OpenAI exception handler
@@ -312,6 +323,117 @@ def convert_hotel_to_openai_response(
         )
     )
 
+# V1 to existing format conversion functions
+def convert_v1_to_existing_openai_request(v1_request: ChatCompletionRequest) -> OpenAIRequest:
+    """Convert OpenAI v1 ChatCompletionRequest to existing OpenAIRequest format"""
+    
+    # Convert v1 messages to existing format
+    converted_messages = []
+    for msg in v1_request.messages:
+        content = ""
+        if isinstance(msg.content, str):
+            content = msg.content
+        elif isinstance(msg.content, list):
+            # Handle complex content (like arrays of text/image objects)
+            content = " ".join([item.get("text", "") for item in msg.content if isinstance(item, dict) and "text" in item])
+        
+        converted_messages.append(
+            OpenAIMessage(role=msg.role, content=content)
+        )
+    
+    return OpenAIRequest(
+        model=v1_request.model,
+        messages=converted_messages,
+        temperature=v1_request.temperature,
+        max_tokens=v1_request.max_tokens,
+        stream=v1_request.stream,
+        thread_id=v1_request.thread_id,
+        tools=[tool.dict() for tool in v1_request.tools] if v1_request.tools else None,
+        tool_choice=v1_request.tool_choice
+    )
+
+async def dynamic_invoke_with_workflow(request: OpenAIRequest):
+    """
+    Reuse existing /api/dynamic/invoke logic from main.py
+    Copy the exact same approach as existing /api/dynamic/invoke endpoint
+    Returns both response and hotel metadata for v1 compatibility
+    """
+    
+    # Convert OpenAI format to internal format (reusing existing function)
+    hotel_request = convert_openai_to_hotel_request(request)
+    
+    # Generate thread_id if not provided
+    thread_id = request.thread_id or str(uuid4())
+    config = {"configurable": {"thread_id": thread_id}}
+    
+    # Create initial state for hotel workflow
+    initial_state = {
+        "request_text": hotel_request.request_text,
+        "request_source": hotel_request.request_source,
+        "guest_language": hotel_request.guest_language,
+        "action_params": hotel_request.additional_params or {},
+        "messages": [f"OpenAI request received: {hotel_request.request_text}"],
+        "workflow_status": "received",
+        "thread_id": thread_id,
+        "openai_messages": [msg.dict() for msg in request.messages]
+    }
+    
+    try:
+        # Execute hotel workflow (reusing existing logic)
+        async for output in dynamic_app.astream(initial_state, config):
+            pass  # Workflow processing happens in the graph
+        
+        final_state = dynamic_app.get_state(config).value
+        
+        # Prepare hotel response data
+        hotel_response_data = {
+            "thread_id": thread_id,
+            "status": final_state.get("workflow_status", "unknown"),
+            "result_message": final_state.get("result_message"),
+            "assigned_agent": final_state.get("assigned_agent_name"),
+            "messages": final_state.get("messages", []),
+            "request_text": hotel_request.request_text
+        }
+        
+        # Convert to OpenAI format (reusing existing function)
+        response = convert_hotel_to_openai_response(hotel_response_data, request)
+        
+        # Extract hotel metadata for v1 response
+        hotel_metadata = {
+            "thread_id": thread_id,
+            "assigned_agent": final_state.get("assigned_agent_name"),
+            "workflow_status": final_state.get("workflow_status"),
+            "executed_tasks": final_state.get("messages", [])[-5:]  # Last 5 messages
+        }
+        
+        return response, hotel_metadata
+        
+    except Exception as e:
+        # Return OpenAI-compatible error response
+        from models.api.dynamic import OpenAIChoice, OpenAIMessage
+        error_response = OpenAIResponse(
+            id=f"error-{uuid4().hex[:8]}",
+            created=int(time.time()),
+            model=request.model or "hotel-ai",
+            choices=[OpenAIChoice(
+                index=0,
+                message=OpenAIMessage(
+                    role="assistant", 
+                    content=f"I apologize, but I encountered an error while processing your request: {str(e)}. Please try again or contact support if the issue persists."
+                ),
+                finish_reason="error"
+            )],
+            usage=None
+        )
+        
+        error_metadata = {
+            "error": str(e),
+            "workflow_status": "failed",
+            "thread_id": request.thread_id
+        }
+        
+        return error_response, error_metadata
+
 # Endpoints
 @app.get("/")
 async def root():
@@ -438,6 +560,105 @@ async def openai_chat_completions(request: OpenAIRequest):
     """Alternative OpenAI-compatible endpoint following standard /v1/chat/completions format"""
     return await openai_compatible_invoke(request)
 
+# V1 Chat Completions Endpoint (based on dynamic workflow)
+@app.post("/v1/chat/completions", 
+          response_model=Union[ChatCompletionResponse, ErrorResponse],
+          responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}})
+async def v1_chat_completions(request: ChatCompletionRequest):
+    """
+    OpenAI v1 chat completions using existing dynamic workflow engine.
+    Converts v1 format to existing OpenAI format and reuses proven dynamic workflow logic.
+    """
+    
+    try:
+        # Validate v1 request
+        validate_chat_request(request)
+        
+        # Convert v1 format to existing OpenAI format
+        existing_request = convert_v1_to_existing_openai_request(request)
+        
+        # Reuse existing dynamic workflow logic
+        dynamic_response, hotel_metadata = await dynamic_invoke_with_workflow(existing_request)
+        
+        # Convert dynamic response to v1 format
+        from models.api.openai_v1 import ChatCompletionChoice, ChatCompletionUsage, ChatMessage
+        
+        # Convert choices
+        v1_choices = []
+        for choice in dynamic_response.choices:
+            # Handle role type conversion with proper typing
+            role: Literal["system", "user", "assistant", "developer", "function", "tool"] = "assistant"
+            if choice.message.role in ["system", "user", "assistant", "developer", "function", "tool"]:
+                role = choice.message.role  # type: ignore
+            
+            # Handle finish reason type conversion with proper typing
+            finish_reason: Optional[Literal["stop", "length", "tool_calls", "content_filter", "function_call", "max_tokens"]] = "stop"
+            if choice.finish_reason in ["stop", "length", "tool_calls", "content_filter", "function_call", "max_tokens"]:
+                finish_reason = choice.finish_reason  # type: ignore
+            
+            v1_choices.append(ChatCompletionChoice(
+                index=choice.index,
+                message=ChatMessage(
+                    role=role,
+                    content=choice.message.content
+                ),
+                finish_reason=finish_reason
+            ))
+        
+        # Convert usage if available
+        v1_usage = None
+        if dynamic_response.usage:
+            v1_usage = ChatCompletionUsage(
+                prompt_tokens=dynamic_response.usage.prompt_tokens,
+                completion_tokens=dynamic_response.usage.completion_tokens,
+                total_tokens=dynamic_response.usage.total_tokens
+            )
+        
+        return ChatCompletionResponse(
+            id=dynamic_response.id,
+            created=dynamic_response.created,
+            model=dynamic_response.model,
+            choices=v1_choices,
+            usage=v1_usage,
+            hotel_metadata=hotel_metadata
+        )
+        
+    except ValidationError as e:
+        logger.error(f"V1 validation error: {e}")
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error": {
+                    "message": f"Invalid request: {str(e)}",
+                    "type": "invalid_request_error"
+                }
+            }
+        )
+    except OpenAIErrorException as e:
+        logger.error(f"V1 OpenAI API error: {e.message}")
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error": {
+                    "message": e.message,
+                    "type": e.type,
+                    "param": e.param,
+                    "code": e.code
+                }
+            }
+        )
+    except Exception as e:
+        logger.error(f"V1 unexpected error: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "error": {
+                    "message": "Internal server error",
+                    "type": "internal_server_error"
+                }
+            }
+        )
+
 @app.get("/v1/models")
 async def list_models():
     """List available models in OpenAI-compatible format"""
@@ -452,6 +673,32 @@ async def list_models():
             }
         ]
     }
+
+@app.get("/v1/tools")
+async def v1_get_available_tools():
+    """
+    Get available hotel tools in OpenAI function format.
+    Reuses existing hotel_and_apartment_tools_to_openai_functions from dynamic API.
+    """
+    try:
+        # Import the existing tools function from dynamic routes
+        from api.routes.dynamic import hotel_and_apartment_tools_to_openai_functions
+        
+        return {
+            "object": "list",
+            "data": hotel_and_apartment_tools_to_openai_functions(),
+            "model": "hotel-ai",
+            "description": "Hotel AI business tools for reservations, room management, and apartment operations"
+        }
+        
+    except Exception as e:
+        logger.error(f"Error getting v1 tools: {e}")
+        return {
+            "object": "list", 
+            "data": [],
+            "model": "hotel-ai",
+            "description": "Tools temporarily unavailable"
+        }
 
 # SPA catch-all route for frontend (in production)
 @app.get("/{full_path:path}")
