@@ -1,9 +1,11 @@
 import React from 'react'
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth.jsx'
+import { NotificationPanel } from './NotificationPanel.jsx'
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard' },
+  { name: 'Manager', href: '/manager' },
   { name: 'Agents', href: '/agents' },
   { name: 'Staff', href: '/staff' },
   { name: 'Health', href: '/health' },
@@ -77,6 +79,11 @@ function Layout() {
             )
           })}
         </nav>
+
+        {/* Notifications */}
+        <div className="absolute top-4 right-4">
+          <NotificationPanel />
+        </div>
 
         {/* User menu */}
         <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-800">

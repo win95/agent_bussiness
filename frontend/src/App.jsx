@@ -3,10 +3,12 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { Layout } from './components/common/Layout.jsx'
 import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
 import { AuthProvider, useAuth } from './hooks/useAuth.jsx'
+import { NotificationProvider } from './hooks/useNotifications.jsx'
 
 // Import pages
 import Login from './pages/Login.jsx'
 import Dashboard from './pages/Dashboard.jsx'
+import ManagerDashboard from './pages/ManagerDashboard.jsx'
 import Agents from './pages/Agents.jsx'
 import Staff from './pages/Staff.jsx'
 import Health from './pages/Health.jsx'
@@ -26,10 +28,11 @@ function App() {
   }
 
   return (
-    <AuthProvider>
-      <Router>
-        <div className="App">
-          <Routes>
+    <NotificationProvider>
+      <AuthProvider>
+        <Router>
+          <div className="App">
+            <Routes>
             {/* Public routes */}
             <Route 
               path="/login" 
@@ -44,6 +47,14 @@ function App() {
                 element={
                   <ProtectedRoute>
                     <Dashboard />
+                  </ProtectedRoute>
+                } 
+              />
+              <Route 
+                path="manager" 
+                element={
+                  <ProtectedRoute>
+                    <ManagerDashboard />
                   </ProtectedRoute>
                 } 
               />
@@ -116,9 +127,10 @@ function App() {
             {/* Fallback route */}
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
-        </div>
-      </Router>
-    </AuthProvider>
+          </div>
+        </Router>
+      </AuthProvider>
+    </NotificationProvider>
   )
 }
 
