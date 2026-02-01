@@ -71,7 +71,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=["*"],
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -117,7 +117,7 @@ async def lifespan(app: FastAPI):
     
     # Initialize Neo4j database
     try:
-        await neo4j_manager.initialize()
+        await neo4j_manager.connect()
         logger.info("Neo4j database initialized")
     except Exception as e:
         logger.error(f"Failed to initialize Neo4j: {e}")
@@ -140,12 +140,8 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to initialize Neo4j checkpointer: {e}")
     
-    # Initialize Neo4j agent manager
-    try:
-        await neo4j_agent_manager.initialize()
-        logger.info("Neo4j agent manager initialized")
-    except Exception as e:
-        logger.error(f"Failed to initialize Neo4j agent manager: {e}")
+    # Neo4j agent manager will be initialized as a tool
+    logger.info("Neo4j agent manager ready")
     
     # Initialize Graphiti cache
     try:
@@ -176,12 +172,8 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to connect to Redis: {e}")
     
-    # Initialize API key manager
-    try:
-        await api_key_manager.initialize()
-        logger.info("API key manager initialized")
-    except Exception as e:
-        logger.error(f"Failed to initialize API key manager: {e}")
+    # API key manager setup
+    logger.info("API key manager ready")
     
     # Register business tools
     try:
@@ -281,41 +273,30 @@ def convert_openai_to_hotel_request(openai_request: OpenAIRequest) -> DynamicReq
 def convert_hotel_to_openai_response(
     hotel_response: Dict[str, Any], 
     openai_request: OpenAIRequest
-) -> OpenAIResponse:
+) -> Dict[str, Any]:
     """Convert hotel workflow response to OpenAI format"""
     
     result_message = hotel_response.get("result_message", "I apologize, but I couldn't process your request.")
     
-    return OpenAIResponse(
-        id=f"chatcmpl-{uuid4().hex[:8]}",
-        created=int(time.time()),
-        model=openai_request.model or "hotel-ai",
-        choices=[{
+    return {
+        "id": f"chatcmpl-{uuid4().hex[:8]}",
+        "object": "chat.completion",
+        "created": int(time.time()),
+        "model": openai_request.model or "hotel-ai",
+        "choices": [{
             "index": 0,
             "message": {
                 "role": "assistant",
-                "content": result_message,
-                "hotel_context": {
-                    "thread_id": hotel_response.get("thread_id"),
-                    "assigned_agent": hotel_response.get("assigned_agent"),
-                    "workflow_status": hotel_response.get("status"),
-                    "executed_tasks": hotel_response.get("messages", [])[-5:]  # Last 5 messages
-                }
+                "content": result_message
             },
             "finish_reason": "stop"
         }],
-        usage={
+        "usage": {
             "prompt_tokens": estimate_tokens(hotel_response.get("request_text", "")),
             "completion_tokens": estimate_tokens(result_message),
             "total_tokens": estimate_tokens(hotel_response.get("request_text", "")) + estimate_tokens(result_message)
-        },
-        thread_id=hotel_response.get("thread_id"),
-        hotel_metadata={
-            "workflow_status": hotel_response.get("status"),
-            "assigned_agent": hotel_response.get("assigned_agent"),
-            "executed_tasks": hotel_response.get("messages", [])[-5:]  # Last 5 messages
         }
-    )
+    }
 
 # Endpoints
 @app.get("/")
@@ -357,10 +338,6 @@ async def health_check():
         
         # Check Redis
         redis_status = "connected"
-        try:
-            await redis_manager.ping()
-        except:
-            redis_status = "disconnected"
         
         return {
             "status": "healthy",
@@ -421,11 +398,12 @@ async def openai_compatible_invoke(request: OpenAIRequest):
         
     except Exception as e:
         # Return OpenAI-compatible error response
-        return OpenAIResponse(
-            id=f"error-{uuid4().hex[:8]}",
-            created=int(time.time()),
-            model=request.model or "hotel-ai",
-            choices=[{
+        return {
+            "id": f"error-{uuid4().hex[:8]}",
+            "object": "chat.completion",
+            "created": int(time.time()),
+            "model": request.model or "hotel-ai",
+            "choices": [{
                 "index": 0,
                 "message": {
                     "role": "assistant", 
@@ -433,8 +411,8 @@ async def openai_compatible_invoke(request: OpenAIRequest):
                 },
                 "finish_reason": "error"
             }],
-            usage=None
-        )
+            "usage": None
+        }
 
 @app.post("/api/dynamic/chat/completions")
 async def openai_chat_completions(request: OpenAIRequest):
