@@ -1,0 +1,115 @@
+# Dockerfile - Hotel AI System (Optimized for Performance)
+# Multi-stage build: Frontend build + Backend with better caching
+
+# Use BuildKit for better performance
+# syntax=docker/dockerfile:1.6
+
+# Stage 1: Node.js - Frontend Build with Caching
+FROM node:18-alpine AS frontend-base
+WORKDIR /app/frontend
+
+# Copy frontend package files first for better caching
+COPY frontend/package*.json ./
+COPY frontend/package-lock.json* ./
+
+# Use npm cache for faster builds
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --only=production
+
+# Stage 2: Frontend Build
+FROM frontend-base AS frontend-build
+
+# Copy frontend source code (this layer will be rebuilt less often)
+COPY frontend/ ./
+
+# Build frontend with caching
+RUN --mount=type=cache,target=/root/.npm \
+    npm run build
+
+# Stage 3: Python Base with System Dependencies
+FROM python:3.12-slim AS python-base
+
+# Environment variables
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DEBIAN_FRONTEND=noninteractive \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+# Install system dependencies in a single layer with cleanup
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    ca-certificates \
+    build-essential \
+    gcc \
+    g++ \
+    && rm -rf /var/lib/apt/lists/* \
+    && apt-get clean
+
+# Create non-root user for security
+RUN adduser --disabled-password --gecos '' appuser
+
+# Stage 4: Python Dependencies with Caching
+FROM python-base AS python-deps
+WORKDIR /app
+
+# Copy Python requirements first for better caching
+COPY ai-pms-app/requirements.txt* ./
+
+# Use pip cache for faster builds
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --upgrade pip \
+    && pip install --no-cache-dir -r requirements.txt
+
+# Stage 5: Development Dependencies (optional)
+FROM python-deps AS python-dev-deps
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --no-cache-dir \
+    pytest \
+    pytest-asyncio \
+    black \
+    flake8 \
+    mypy \
+    isort
+
+# Final Production Stage
+FROM python-base AS production
+WORKDIR /app
+
+# Copy installed Python packages from deps stage
+COPY --from=python-deps /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+COPY --from=python-deps /usr/local/bin /usr/local/bin
+
+# Copy backend application code with correct ownership
+COPY --chown=appuser:appuser ai-pms-app /app
+
+# Copy built frontend from frontend-build stage
+COPY --from=frontend-build --chown=appuser:appuser /app/frontend/dist /app/frontend/dist
+
+# Switch to non-root user
+USER appuser
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+# Expose port
+EXPOSE 8000
+
+# Production: optimized for performance
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
+
+# Development Stage
+FROM production AS development
+
+# Install development dependencies
+COPY --from=python-dev-deps /usr/local/lib/python3.12/site-packages /usr/local/lib/python3.12/site-packages
+
+# Create development directories
+RUN mkdir -p /app/logs /app/uploads
+
+# Switch to root for development volume mounts
+USER root
+
+# Development with hot reload
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]

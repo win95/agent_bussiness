@@ -1,104 +1,85 @@
-# docker-compose.yml
+# docker-compose.yml - Optimized Hotel AI System
+# Performance-focused configuration for development
+
+
+
+x-common-variables: &common-variables
+  # Database Configuration
+  NEO4J_URI: neo4j://neo4j:7687
+  NEO4J_USERNAME: neo4j
+  NEO4J_PASSWORD: hotel_ai_password_2024
+  GRAPHITI_DATABASE: neo4j
+  
+  # Redis Configuration (single Redis with multiple databases)
+  REDIS_URL: redis://redis:6379/0
+  REDIS_CACHE_URL: redis://redis:6379/1
+  REDIS_QUEUE_URL: redis://redis:6379/2
+  REDIS_SOCKETIO_URL: redis://redis:6379/3
+  
+  # LangSmith Configuration
+  LANGCHAIN_TRACING_V2: ${LANGCHAIN_TRACING_V2:-true}
+  LANGCHAIN_API_KEY: ${LANGCHAIN_API_KEY:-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}
+  LANGCHAIN_PROJECT: ${LANGCHAIN_PROJECT:-hotel-ai-development}
+  LANGCHAIN_ENDPOINT: ${LANGCHAIN_ENDPOINT:-https://api.smith.langchain.com}
+  
+  # Application Configuration
+  APP_ENV: development
+  LOG_LEVEL: INFO
+  DEBUG: "true"
+  
+  # ERP Configuration
+  ERPNEXT_URL: ${ERPNEXT_URL:-http://erpnext:8000}
+  ERPNEXT_API_KEY: ${ERPNEXT_API_KEY:-}
+  ERPNEXT_API_SECRET: ${ERPNEXT_API_SECRET:-}
+  
+  # LLM Configuration (Ollama)
+  LLM_PROVIDER: ollama
+  OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+  OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b-instruct}
+  OLLAMA_TEMPERATURE: ${OLLAMA_TEMPERATURE:-0.1}
+  OLLAMA_MAX_TOKENS: ${OLLAMA_MAX_TOKENS:-4000}
+  OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-60}
+
+x-restart-policy: &restart-policy
+  restart: unless-stopped
+
+x-redis-health: &redis-healthcheck
+  test: ["CMD", "redis-cli", "ping"]
+  interval: 10s
+  timeout: 5s
+  retries: 5
+  start_period: 10s
 
 services:
-
-  redis-queue:
-    image: redis:7-alpine
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-    networks:
-      - ai_pms_network
-
-  redis-cache:
-    image: redis:7-alpine
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-    networks:
-      - ai_pms_network
-
-  redis-socketio:
-    image: redis:7-alpine
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-    networks:
-      - ai_pms_network
-
-  ai-app:
-    build: 
-      context: .
-      dockerfile: docker/Dockerfile
-    container_name: ai-pms-app
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1
-    environment:
-      - NEO4J_URI=neo4j://neo4j:7687
-      - NEO4J_USERNAME=neo4j
-      - NEO4J_PASSWORD=hotel_ai_password_2024
-      - GRAPHITI_DATABASE=neo4j
-      - ERPNEXT_URL=http://erpnext:8000
-      - ERPNEXT_API_KEY=${ERPNEXT_API_KEY}
-      - ERPNEXT_API_SECRET=${ERPNEXT_API_SECRET}
-      - REDIS_URL=redis://redis:6379/0
-      # External Ollama Configuration
-      - LLM_PROVIDER=ollama
-      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://192.168.100.151:11434}
-      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen2.5:7b-instruct}
-      - OLLAMA_TEMPERATURE=${OLLAMA_TEMPERATURE:-0.1}
-      - OLLAMA_MAX_TOKENS=${OLLAMA_MAX_TOKENS:-4000}
-      - OLLAMA_TIMEOUT=${OLLAMA_TIMEOUT:-60}
-      - LANGCHAIN_TRACING_V2=true
-      - LANGCHAIN_API_KEY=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
-      - LANGCHAIN_PROJECT=pr-aching-adrenalin-19
-      - LANGCHAIN_ENDPOINT="https://api.smith.langchain.com"
-      # AI_POSTGRES_URL removed - using Neo4j exclusively
-      # - AI_POSTGRES_URL=postgresql+asyncpg://postgres:postgres@192.168.19.141:5432/ai_pms_system_db  # Legacy for migration
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./ai-pms-app:/app/ai-pms-app
-      # For development: mount frontend for hot-reload
-      - ./frontend:/app/frontend
-    depends_on:
-      neo4j:
-        condition: service_healthy
-      redis:
-        condition: service_started
-      redis-queue:
-        condition: service_started
-      redis-cache:
-        condition: service_started
-      redis-socketio:
-        condition: service_started
-    networks:
-      - ai_pms_network
-
+  # Redis - Single instance with multiple databases for better performance
   redis:
     image: redis:7-alpine
+    container_name: ai-pms-redis
+    <<: *restart-policy
+    healthcheck:
+      <<: *redis-healthcheck
     ports:
       - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --databases 4
     networks:
       - ai_pms_network
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+        reservations:
+          memory: 256M
 
+  # Neo4j Database - Optimized for performance
   neo4j:
-    image: neo4j:latest
-    container_name: ai-pms-neo4j-local
-    restart: unless-stopped
+    image: neo4j:5.15-community
+    container_name: ai-pms-neo4j
+    <<: *restart-policy
     ports:
-      - "7474:7474"  # Neo4j Browser (HTTP)
-      - "7687:7687"  # Bolt protocol (used for driver/LangChain)
+      - "7474:7474"  # HTTP
+      - "7687:7687"  # Bolt
     volumes:
       - neo4j_data:/data
       - neo4j_logs:/logs
@@ -108,41 +89,129 @@ services:
       - NEO4J_AUTH=neo4j/hotel_ai_password_2024
       - NEO4J_dbms_memory_heap_initial__size=1g
       - NEO4J_dbms_memory_heap_max__size=2g
-      - NEO4J_dbms_memory_pagecache_size=512m
+      - NEO4J_dbms_memory_pagecache_size=1g
+      - NEO4J_dbms_default__database=neo4j
       - NEO4J_PLUGINS=["apoc", "graph-data-science"]
+      - NEO4J_dbms_security_procedures_unrestricted=apoc,gds.*
+      - NEO4J_dbms_security_procedures_allowlist=apoc,gds.*
     ulimits:
       nofile:
         soft: 65536
         hard: 65536
     healthcheck:
       test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "hotel_ai_password_2024", "RETURN 1"]
-      interval: 30s
+      interval: 15s
       timeout: 10s
-      retries: 5
+      retries: 10
       start_period: 40s
     networks:
       - ai_pms_network
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 2G
 
-  hop:
-    image: apache/hop:latest  # Official Hop image
-    container_name: ai-pms-hop-gui
+  # AI Application - FastAPI + LangGraph
+  ai-app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.optimized
+      target: development
+      cache_from:
+        - ai-pms-app:latest
+      args:
+        BUILDKIT_INLINE_CACHE: 1
+    container_name: ai-pms-app
+    <<: *restart-policy
+    environment:
+      <<: *common-variables
     ports:
-      - "8080:8080"  # Hop Web (nếu cần)
+      - "8000:8000"
     volumes:
-      - ./hop-projects:/hop/projects  # Mount folder projects của bạn
+      # Code mounting for hot reload
+      - ./ai-pms-app:/app/ai-pms-app
+      - ./frontend:/app/frontend
+      # Cache directories for performance
+      - ai_app_cache:/root/.cache
+      - pip_cache:/root/.cache/pip
+      - npm_cache:/root/.npm
+    depends_on:
+      neo4j:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - ai_pms_network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 1G
+
+  # Optional: Hop Workflow GUI (commented out for faster startup)
+  hop:
+    image: apache/hop:latest
+    container_name: ai-pms-hop
+    <<: *restart-policy
+    ports:
+      - "8080:8080"
+    volumes:
+      - hop_projects:/hop/projects
     depends_on:
       - neo4j
     networks:
       - ai_pms_network
+    profiles:
+      - tools  # Only start with --profile tools
+
+  # Optional: Redis Commander for Redis GUI
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: ai-pms-redis-gui
+    <<: *restart-policy
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+      - HTTP_USER=admin
+      - HTTP_PASSWORD=admin123
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis
+    networks:
+      - ai_pms_network
+    profiles:
+      - tools  # Only start with --profile tools
 
 networks:
   ai_pms_network:
     driver: bridge
+    name: ai_pms_network
 
 volumes:
   neo4j_data:
+    name: ai_pms_neo4j_data
   neo4j_logs:
+    name: ai_pms_neo4j_logs
   neo4j_import:
+    name: ai_pms_neo4j_import
   neo4j_plugins:
-
-# PostgreSQL volume removed - now using Neo4j
+    name: ai_pms_neo4j_plugins
+  redis_data:
+    name: ai_pms_redis_data
+  hop_projects:
+    name: ai_pms_hop_projects
+  ai_app_cache:
+    name: ai_pms_app_cache
+  pip_cache:
+    name: ai_pms_pip_cache
+  npm_cache:
+    name: ai_pms_npm_cache

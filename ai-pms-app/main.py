@@ -52,33 +52,33 @@ from templates.loader import TemplateLoader
 from integrations.models import IntegrationPlatform, IntegrationStatus, WebhookStatus
 from integration import initialize_integration, shutdown_integration, integration_routes
 
-# API routes
-from api.routes import router as api_router
-
-# Initialize logging
-logger = logging.getLogger(__name__)
-
-# Create FastAPI app
+# Initialize FastAPI app
 app = FastAPI(
     title="Hotel AI System",
-    description="AI-powered hotel operations with Neo4j knowledge graph and OpenAI compatibility",
+    description="AI-powered hotel management system with OpenAI v1 API compatibility",
     version="2.0.0",
     docs_url="/docs",
     redoc_url="/redoc"
 )
 
-# Add CORS middleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# Configure logging
+logger = logging.getLogger(__name__)
 
-# Include API routes
+# API routes
+from api.routes import router as api_router
+from api.routes.v1 import v1_router  # OpenAI v1 compatible routes
+from api.middleware.openai_errors import openai_exception_handler  # OpenAI error handling
+
 app.include_router(api_router, prefix="/api")
+app.include_router(v1_router)  # Add OpenAI v1 router
 app.include_router(integration_routes)
+
+# Add OpenAI exception handler
+app.add_exception_handler(Exception, openai_exception_handler)
+
+# Import confirmation processing routes
+from api.routes.confirmation import router as confirmation_router
+app.include_router(confirmation_router)
 
 # Mount static files for frontend (in production)
 # Only mount if frontend build exists
@@ -117,7 +117,7 @@ async def lifespan(app: FastAPI):
     
     # Initialize Neo4j database
     try:
-        await neo4j_manager.initialize()
+        await neo4j_manager.connect()
         logger.info("Neo4j database initialized")
     except Exception as e:
         logger.error(f"Failed to initialize Neo4j: {e}")
@@ -140,12 +140,8 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to initialize Neo4j checkpointer: {e}")
     
-    # Initialize Neo4j agent manager
-    try:
-        await neo4j_agent_manager.initialize()
-        logger.info("Neo4j agent manager initialized")
-    except Exception as e:
-        logger.error(f"Failed to initialize Neo4j agent manager: {e}")
+    # Neo4j agent manager doesn't need separate initialization
+    logger.info("Neo4j agent manager ready")
     
     # Initialize Graphiti cache
     try:
@@ -176,12 +172,8 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to connect to Redis: {e}")
     
-    # Initialize API key manager
-    try:
-        await api_key_manager.initialize()
-        logger.info("API key manager initialized")
-    except Exception as e:
-        logger.error(f"Failed to initialize API key manager: {e}")
+    # API key manager initializes automatically in __init__
+    logger.info("API key manager ready")
     
     # Register business tools
     try:
@@ -286,35 +278,38 @@ def convert_hotel_to_openai_response(
     
     result_message = hotel_response.get("result_message", "I apologize, but I couldn't process your request.")
     
+    # Note: thread_id and hotel_metadata are hotel-specific extensions not in standard OpenAIResponse
+    # For the existing dynamic endpoints, we include them in the message content
+    
+    message_content = result_message
+    if hotel_response.get("thread_id") or hotel_response.get("assigned_agent"):
+        # Add hotel metadata to message content for compatibility
+        metadata_info = []
+        if hotel_response.get("thread_id"):
+            metadata_info.append(f"Thread ID: {hotel_response.get('thread_id')}")
+        if hotel_response.get("assigned_agent"):
+            metadata_info.append(f"Agent: {hotel_response.get('assigned_agent')}")
+        if metadata_info:
+            message_content = f"{result_message}\n\n[Hotel Info: {' | '.join(metadata_info)}]"
+    
+    from models.api.dynamic import OpenAIChoice, OpenAIMessage, OpenAIUsage
     return OpenAIResponse(
         id=f"chatcmpl-{uuid4().hex[:8]}",
         created=int(time.time()),
         model=openai_request.model or "hotel-ai",
-        choices=[{
-            "index": 0,
-            "message": {
-                "role": "assistant",
-                "content": result_message,
-                "hotel_context": {
-                    "thread_id": hotel_response.get("thread_id"),
-                    "assigned_agent": hotel_response.get("assigned_agent"),
-                    "workflow_status": hotel_response.get("status"),
-                    "executed_tasks": hotel_response.get("messages", [])[-5:]  # Last 5 messages
-                }
-            },
-            "finish_reason": "stop"
-        }],
-        usage={
-            "prompt_tokens": estimate_tokens(hotel_response.get("request_text", "")),
-            "completion_tokens": estimate_tokens(result_message),
-            "total_tokens": estimate_tokens(hotel_response.get("request_text", "")) + estimate_tokens(result_message)
-        },
-        thread_id=hotel_response.get("thread_id"),
-        hotel_metadata={
-            "workflow_status": hotel_response.get("status"),
-            "assigned_agent": hotel_response.get("assigned_agent"),
-            "executed_tasks": hotel_response.get("messages", [])[-5:]  # Last 5 messages
-        }
+        choices=[OpenAIChoice(
+            index=0,
+            message=OpenAIMessage(
+                role="assistant",
+                content=message_content
+            ),
+            finish_reason="stop"
+        )],
+        usage=OpenAIUsage(
+            prompt_tokens=estimate_tokens(hotel_response.get("request_text", "")),
+            completion_tokens=estimate_tokens(result_message),
+            total_tokens=estimate_tokens(hotel_response.get("request_text", "")) + estimate_tokens(result_message)
+        )
     )
 
 # Endpoints
@@ -358,7 +353,8 @@ async def health_check():
         # Check Redis
         redis_status = "connected"
         try:
-            await redis_manager.ping()
+            # Try to get stats to check connection
+            await redis_manager.get_stats()
         except:
             redis_status = "disconnected"
         
@@ -421,18 +417,19 @@ async def openai_compatible_invoke(request: OpenAIRequest):
         
     except Exception as e:
         # Return OpenAI-compatible error response
+        from models.api.dynamic import OpenAIChoice, OpenAIMessage
         return OpenAIResponse(
             id=f"error-{uuid4().hex[:8]}",
             created=int(time.time()),
             model=request.model or "hotel-ai",
-            choices=[{
-                "index": 0,
-                "message": {
-                    "role": "assistant", 
-                    "content": f"I apologize, but I encountered an error while processing your request: {str(e)}. Please try again or contact support if the issue persists."
-                },
-                "finish_reason": "error"
-            }],
+            choices=[OpenAIChoice(
+                index=0,
+                message=OpenAIMessage(
+                    role="assistant", 
+                    content=f"I apologize, but I encountered an error while processing your request: {str(e)}. Please try again or contact support if the issue persists."
+                ),
+                finish_reason="error"
+            )],
             usage=None
         )
 
