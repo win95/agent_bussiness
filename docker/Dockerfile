@@ -65,4 +65,4 @@ EXPOSE 8000
 
 # Production: multi-worker
 # Development: override with --reload via docker-compose
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]

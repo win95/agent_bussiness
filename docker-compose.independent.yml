@@ -1,0 +1,116 @@
+# docker-compose.independent.yml - Independent Services Setup with Different Ports
+# Each service runs independently with its own configuration and ports
+
+services:
+  # Database Services with alternative ports
+  redis:
+    image: redis:7-alpine
+    container_name: hotel-redis-indie
+    ports:
+      - "6380:6379"  # Redis on 6380 to avoid conflict
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  neo4j:
+    image: neo4j:5.15-community
+    container_name: hotel-neo4j-indie
+    ports:
+      - "7475:7474"  # HTTP on 7475
+      - "7688:7687"  # Bolt on 7688
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+      - neo4j_import:/var/lib/neo4j/import
+      - neo4j_plugins:/plugins
+    environment:
+      - NEO4J_AUTH=neo4j/hotel_ai_password_2024
+      - NEO4J_dbms_memory_heap_initial__size=512m
+      - NEO4J_dbms_memory_heap_max__size=1g
+      - NEO4J_dbms_memory_pagecache_size=512m
+      - NEO4J_dbms_default__database=neo4j
+      - NEO4J_PLUGINS=["apoc"]
+      - NEO4J_dbms_security_procedures_unrestricted=apoc.*
+      - NEO4J_dbms_security_procedures_allowlist=apoc.*
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "hotel_ai_password_2024", "RETURN 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  # Backend Service with alternative port
+  backend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.independent
+      target: development
+    container_name: hotel-backend-indie
+    ports:
+      - "8001:8000"  # Backend on 8001 to avoid conflict
+    environment:
+      - NEO4J_URI=neo4j://hotel-neo4j-indie:7688
+      - NEO4J_USERNAME=neo4j
+      - NEO4J_PASSWORD=hotel_ai_password_2024
+      - REDIS_URL=redis://hotel-redis-indie:6379
+      - DEBUG=true
+      - LOG_LEVEL=INFO
+      - LLM_PROVIDER=ollama
+      - OLLAMA_BASE_URL=http://host.docker.internal:11434
+      - OLLAMA_MODEL=qwen2.5:7b-instruct
+      - OLLAMA_TEMPERATURE=0.1
+      - OLLAMA_MAX_TOKENS=4000
+    volumes:
+      - ./ai-pms-app:/app
+      - backend_cache:/root/.cache
+    depends_on:
+      redis:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # Frontend Service with alternative port
+  frontend:
+    image: node:18-alpine
+    container_name: hotel-frontend-indie
+    ports:
+      - "3001:3000"  # Frontend on 3001 to avoid conflict
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 3000"
+    environment:
+      - NODE_ENV=development
+      - REACT_APP_API_URL=http://localhost:8001
+    volumes:
+      - ./frontend:/app
+      - frontend_cache:/app/node_modules
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+volumes:
+  redis_data:
+  neo4j_data:
+  neo4j_logs:
+  neo4j_import:
+  neo4j_plugins:
+  backend_cache:
+  frontend_cache:
+
+networks:
+  default:
+    name: hotel-indie-network
