@@ -224,6 +224,16 @@ class ToolRegistry:
                     'business_tools.room_tool', 
                     'business_tools.client_tool',
                     'business_tools.notification_tool',
+                    'business_tools.agent_schedule_tool',
+                    'business_tools.agent_workload_tool',
+                    'business_tools.agent_skills_tool',
+                    'business_tools.agent_performance_tool',
+                    'business_tools.agent_communication_tool',
+                    'business_tools.role_management_tool',
+                    'business_tools.contextual_permission_tool',
+                    'business_tools.security_audit_tool',
+                    'business_tools.compliance_framework_tool',
+                    'business_tools.permission_integration',
                     'agents.neo4j_agent_manager'
                 ]
                 
