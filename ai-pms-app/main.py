@@ -80,8 +80,10 @@ from api.routes import router as api_router
 # from api.routes.v1 import v1_router  # OpenAI v1 compatible routes - temporarily disabled
 # from api.middleware.openai_errors import openai_exception_handler  # OpenAI error handling - temporarily disabled
 
-app.include_router(api_router, prefix="/api")
-# app.include_router(v1_router, prefix="/v1")  # Add OpenAI v1 router with explicit prefix - temporarily disabled
+# Replace old dynamic API with new OpenAI v1 compatible API
+from api.v1_router import v1_router
+app.include_router(v1_router)  # Clean OpenAI v1 API with built-in /v1 prefix
+# app.include_router(api_router, prefix="/api")  # REMOVE - old dynamic API deprecated
 # app.include_router(integration_routes)  # Temporarily disabled
 
 # Add OpenAI exception handler - temporarily disabled
