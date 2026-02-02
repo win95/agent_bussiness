@@ -65,7 +65,7 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
-    command: redis-server --appendonly yes --databases 4
+    command: redis-server --appendonly yes --databases 4 --maxmemory 256mb --maxmemory-policy allkeys-lru
     networks:
       ai_pms_network:
         aliases:
@@ -96,31 +96,33 @@ services:
       - neo4j_plugins:/plugins
     environment:
       - NEO4J_AUTH=neo4j/hotel_ai_password_2024
-      - NEO4J_dbms_memory_heap_initial__size=1g
-      - NEO4J_dbms_memory_heap_max__size=2g
-      - NEO4J_dbms_memory_pagecache_size=1g
+      - NEO4J_dbms_memory_heap_initial__size=512m
+      - NEO4J_dbms_memory_heap_max__size=1g
+      - NEO4J_dbms_memory_pagecache_size=512m
       - NEO4J_dbms_default__database=neo4j
       - NEO4J_PLUGINS=["apoc", "graph-data-science"]
       - NEO4J_dbms_security_procedures_unrestricted=apoc,gds.*
       - NEO4J_dbms_security_procedures_allowlist=apoc,gds.*
+      - NEO4J_dbms_logs_debug_level=WARN  # Reduce log verbosity
+      - NEO4J_dbms_tx_log_rotation_retention_policy=100M size  # Limit transaction logs
     ulimits:
       nofile:
         soft: 65536
         hard: 65536
     healthcheck:
       test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "hotel_ai_password_2024", "RETURN 1"]
-      interval: 15s
-      timeout: 10s
-      retries: 10
-      start_period: 40s
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
     networks:
       - ai_pms_network
     deploy:
       resources:
         limits:
-          memory: 4G
-        reservations:
           memory: 2G
+        reservations:
+          memory: 1G
 
    # AI Application - FastAPI + LangGraph
   ai-app:
@@ -128,16 +130,19 @@ services:
       context: .
       dockerfile: docker/Dockerfile.optimized
       target: development
+      cache_from:
+        - ai-pms-app:latest
+      args:
+        BUILDKIT_INLINE_CACHE: "1"
     container_name: ai-pms-app
     <<: *restart-policy
     labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.ai-app.rule=Host(`localhost`)"
-      - "traefik.http.services.ai-app.loadbalancer.server.port=8000"
       - "app.hotel-ai.service=ai-app"
       - "app.hotel-ai.ports=8000,5678"
     environment:
       <<: *common-variables
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
     ports:
       - "8000:8000"  # FastAPI main port
       - "5678:5678"  # Debug port for development
@@ -161,16 +166,16 @@ services:
           - api.hotel-ai.local
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 60s
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
     deploy:
       resources:
         limits:
-          memory: 2G
+          memory: 1.5G
         reservations:
-          memory: 1G
+          memory: 512M
 
 
 
@@ -180,18 +185,31 @@ services:
     container_name: ai-pms-redis-gui
     <<: *restart-policy
     environment:
-      - REDIS_HOSTS=local:redis:6379
-      - HTTP_USER=admin
-      - HTTP_PASSWORD=admin123
+      REDIS_HOSTS: local:redis:6379
+      HTTP_USER: admin
+      HTTP_PASSWORD: admin123
     ports:
       - "8081:8081"
     depends_on:
-      - redis
+      redis:
+        condition: service_healthy
     networks:
       ai_pms_network:
         aliases:
-          - neo4j
-          - db.hotel-ai.local
+          - redis-commander
+          - redis-gui.hotel-ai.local
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+        reservations:
+          memory: 64M
 
 networks:
   ai_pms_network:
