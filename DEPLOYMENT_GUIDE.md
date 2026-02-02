@@ -32,15 +32,18 @@ sudo docker-compose logs -f ai-app
 | **Redis Queue** | - | Background job queue |
 | **Redis Cache Service** | - | Dedicated cache service |
 | **Redis Socket.IO** | - | Real-time WebSocket support |
-| **Hotel AI Backend** | 8000 | FastAPI application with built frontend |
+| **Hotel AI Backend** | 8000 | OpenAI v1 compatible FastAPI application |
 | **Frontend** | 8000 | React admin dashboard (served by backend) |
 
 ### Access URLs
 
-Once deployed, access your Hotel AI System:
+Once deployed, access your Hotel AI System with OpenAI v1 API:
 
 - **🏠 Main Dashboard**: `http://localhost:8000/dashboard`
-- **❤️ Health Dashboard**: `http://localhost:8000/health` ⭐ **NEW**
+- **🤖 OpenAI v1 API**: `http://localhost:8000/v1/chat/completions` ⭐ **NEW**
+- **🤖 Models**: `http://localhost:8000/v1/models` ⭐ **NEW**
+- **🔧 Tools**: `http://localhost:8000/v1/tools` ⭐ **NEW**
+- **❤️ Health Dashboard**: `http://localhost:8000/v1/health` ⭐ **NEW**
 - **📊 API Documentation**: `http://localhost:8000/docs`
 - **🗃️ Neo4j Browser**: `http://localhost:7474`
 - **📊 Analytics**: `http://localhost:8000/analytics`
