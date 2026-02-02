@@ -1,5 +1,5 @@
-# Dockerfile - Hotel AI System (Optimized for Performance)
-# Multi-stage build: Frontend build + Backend with better caching
+# Dockerfile - Hotel AI System with OpenAI v1 API (Optimized for Performance)
+# Multi-stage build: OpenAI v1 API + Backend with better caching
 
 # Use BuildKit for better performance
 # syntax=docker/dockerfile:1.6

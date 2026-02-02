@@ -24,27 +24,51 @@ cd hotel-ai
 
 ## 🎯 **WHAT YOU CAN DO**
 
-### **🤖 Natural Language Booking**
-Talk to the system like you would to a human:
+### **🤖 Natural Language Booking (OpenAI v1 Compatible)**
+Talk to the system using standard OpenAI client libraries:
 
-```
-"Book a deluxe room for next weekend, 2 guests"
-"Check available rooms for January 15-17"
-"What's the price for a suite this weekend?"
-"I need a room for tomorrow night, 3 people"
+```javascript
+// Using any OpenAI client
+import OpenAI from 'openai';
+
+const client = new OpenAI({
+  baseURL: 'http://localhost:8000/v1',
+  apiKey: 'your-key'
+});
+
+const response = await client.chat.completions.create({
+  model: "hotel-ai",
+  messages: [{role: "user", content: "Book a deluxe room for next weekend, 2 guests"}],
+  tools: [{"type": "function", "function": {"name": "create_reservation"}}],
+  stream: true
+});
 ```
 
-### **📊 Real-Time Dashboard**
+### **📡 Standard OpenAI v1 Endpoints**
+- **`POST /v1/chat/completions`** - Main chat completion with function calling
+- **`GET /v1/models`** - List available AI models
+- **`GET /v1/tools`** - Discover hotel business tools
+- **`GET /v1/tools/{tool_name}`** - Get tool schema for integration
+- **Server-Sent Events** streaming for real-time responses
+
+### **🔧 Advanced Function Calling**
+- **Sophisticated parameter extraction**: Rule-based extraction for hotel operations
+- **Hotel business tools**: Reservations, rooms, apartments, maintenance, notifications
+- **Parallel execution**: Multiple tool calls in single request
+- **Error handling**: Comprehensive validation and fallback mechanisms
+
+### **📊 Real-Time Analytics**
 - **Live booking metrics** and conversion tracking
 - **Revenue optimization** with AI recommendations  
 - **Occupancy analytics** and forecasting
-- **Staff performance** monitoring
+- **Function calling statistics** and usage tracking
 
-### **🔧 Smart Automation**
+### **🏨 Hotel-Specific Features**
 - **Multi-step workflows**: Availability → Pricing → Booking → Confirmation
 - **Dynamic pricing** based on demand, seasonality, and events
 - **Automated notifications** via email and SMS
-- **Intelligent agent assignment** for tasks
+- **Agent management** with Neo4j integration
+- **Language detection**: Automatic Vietnamese/English support
 
 ---
 
@@ -59,12 +83,33 @@ After running `./setup-local.sh`, you can access:
 | **🧠 Database Manager** | http://localhost:7474 | Neo4j browser for data |
 | **🛠️ Development Tools** | http://localhost:8081 | Redis manager (optional) |
 
-**Quick API Test:**
+**OpenAI v1 API Test:**
 ```bash
-# Simple booking request
-curl -X POST 'http://localhost:8000/dynamic/invoke' \
+# Standard OpenAI v1 chat completion
+curl -X POST 'http://localhost:8000/v1/chat/completions' \
   -H 'Content-Type: application/json' \
-  -d '{"messages":[{"role":"user","content":"Book a room for 2 guests tomorrow"}]}'
+  -d '{
+    "model": "hotel-ai",
+    "messages": [{"role": "user", "content": "Book a room for 2 guests tomorrow"}],
+    "tools": [{"type": "function", "function": {"name": "create_reservation"}}],
+    "temperature": 0.7,
+    "max_tokens": 150
+  }'
+
+# Get available models
+curl -X GET 'http://localhost:8000/v1/models'
+
+# Get function calling tools
+curl -X GET 'http://localhost:8000/v1/tools'
+
+# Streaming request
+curl -X POST 'http://localhost:8000/v1/chat/completions' \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "model": "hotel-ai",
+    "messages": [{"role": "user", "content": "Tell me about hotel amenities"}],
+    "stream": true
+  }'
 ```
 
 ---

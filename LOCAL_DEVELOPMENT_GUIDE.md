@@ -1,4 +1,4 @@
-# Hotel AI Local Development Guide
+# Hotel AI Local Development Guide - OpenAI v1 Compatible
 
 ## 🚀 Quick Start
 
@@ -30,20 +30,25 @@ python main.py
 
 Once running, the system will be available at:
 
-- **API**: http://localhost:8000
+- **OpenAI v1 API**: http://localhost:8000/v1/chat/completions
+- **Models**: http://localhost:8000/v1/models
+- **Tools**: http://localhost:8000/v1/tools
 - **Documentation**: http://localhost:8000/docs
-- **Health Check**: http://localhost:8000/health
+- **Health Check**: http://localhost:8000/v1/health
 - **Interactive API**: http://localhost:8000/redoc
 
 ## 🔧 System Status
 
 ### ✅ Working Features
 - Core FastAPI application framework
-- Basic API endpoints
-- OpenAI-compatible request processing
-- LangGraph workflow engine (basic)
-- Dynamic request handling
-- CORS support
+- OpenAI v1 compatible API endpoints (/v1/*)
+- Sophisticated function calling with hotel business logic
+- Server-Sent Events streaming support
+- LangGraph workflow engine with hotel business tools
+- Agent management with Neo4j integration
+- Multi-model support (hotel-ai variants)
+- Comprehensive error handling
+- Tool management and validation endpoints
 
 ### ⚠️ Temporarily Disabled (due to dependency issues)
 - Staff management routes (employee/department models)

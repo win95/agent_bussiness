@@ -1,8 +1,8 @@
-# Hotel AI System - Phase 1 Quick Start Guide
+# Hotel AI System - OpenAI v1 Compatible Quick Start Guide
 
 ## 🚀 5-Minute Quick Start
 
-Get the Hotel AI system running on your local machine in minutes with our optimized Phase 1 deployment.
+Get the Hotel AI system with OpenAI v1 compatible API running on your local machine in minutes with our optimized deployment.
 
 ### Prerequisites
 

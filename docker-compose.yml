@@ -51,7 +51,7 @@ x-redis-health: &redis-healthcheck
   start_period: 10s
 
 services:
-   # Redis - Single instance with multiple databases for better performance
+   # Redis - Optimized for hotel AI system
   redis:
     image: redis:7-alpine
     container_name: ai-pms-redis
@@ -124,7 +124,7 @@ services:
         reservations:
           memory: 1G
 
-   # AI Application - FastAPI + LangGraph
+   # AI Application - OpenAI v1 Compatible FastAPI + LangGraph
   ai-app:
     build:
       context: .
