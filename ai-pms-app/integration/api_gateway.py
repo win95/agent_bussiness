@@ -456,7 +456,7 @@ def initialize_default_routes():
         method="GET",
         service_name="analytics",
         rate_limit=100
-    }))
+    ))
     
     # Revenue Management routes
     api_gateway.add_route(APIRoute(

@@ -4,7 +4,7 @@ Consolidated from multiple locations:
 - templates/loader.py
 - infrastructure/templates/loader.py
 """
-from pydantic import BaseModel, RootModel, ValidationError
+from pydantic import BaseModel, RootModel, ValidationError, Field
 from typing import Dict, List, Optional, Any
 
 class MessageTemplatesConfig(RootModel):

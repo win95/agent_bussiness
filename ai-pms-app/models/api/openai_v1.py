@@ -230,7 +230,8 @@ class OpenAIError(Exception):
 
 class ErrorResponse(BaseModel):
     """Standard error response wrapper"""
-    error: OpenAIError
+    error: Dict[str, Any]
+    model_config = {"arbitrary_types_allowed": True}
 
 
 # Validation Functions

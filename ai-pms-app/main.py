@@ -61,7 +61,7 @@ from core.graphiti_monitoring import graphiti_monitor
 # Templates and integrations
 from templates.loader import TemplateLoader
 from integrations.models import IntegrationPlatform, IntegrationStatus, WebhookStatus
-from integration import initialize_integration, shutdown_integration, integration_routes
+# from integration import initialize_integration, shutdown_integration, integration_routes  # Temporarily disabled
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -77,19 +77,19 @@ logger = logging.getLogger(__name__)
 
 # API routes
 from api.routes import router as api_router
-from api.routes.v1 import v1_router  # OpenAI v1 compatible routes
-from api.middleware.openai_errors import openai_exception_handler  # OpenAI error handling
+# from api.routes.v1 import v1_router  # OpenAI v1 compatible routes - temporarily disabled
+# from api.middleware.openai_errors import openai_exception_handler  # OpenAI error handling - temporarily disabled
 
 app.include_router(api_router, prefix="/api")
-app.include_router(v1_router, prefix="/v1")  # Add OpenAI v1 router with explicit prefix
-app.include_router(integration_routes)
+# app.include_router(v1_router, prefix="/v1")  # Add OpenAI v1 router with explicit prefix - temporarily disabled
+# app.include_router(integration_routes)  # Temporarily disabled
 
-# Add OpenAI exception handler
-app.add_exception_handler(Exception, openai_exception_handler)
+# Add OpenAI exception handler - temporarily disabled
+# app.add_exception_handler(Exception, openai_exception_handler)
 
-# Import confirmation processing routes
-from api.routes.confirmation import router as confirmation_router
-app.include_router(confirmation_router)
+# Import confirmation processing routes - temporarily disabled
+# from api.routes.confirmation import router as confirmation_router
+# app.include_router(confirmation_router)
 
 # Mount static files for frontend (in production)
 # Only mount if frontend build exists
@@ -197,12 +197,12 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to register business tools: {e}")
     
-    # Initialize integration system
-    try:
-        await initialize_integration()
-        logger.info("Integration system initialized")
-    except Exception as e:
-        logger.error(f"Failed to initialize integration system: {e}")
+    # Initialize integration system - temporarily disabled
+    # try:
+    #     await initialize_integration()
+    #     logger.info("Integration system initialized")
+    # except Exception as e:
+    #     logger.error(f"Failed to initialize integration system: {e}")
     
     logger.info("Hotel AI System started successfully")
     
@@ -211,11 +211,11 @@ async def lifespan(app: FastAPI):
     # Cleanup
     logger.info("Shutting down Hotel AI System...")
     
-    try:
-        await shutdown_integration()
-        logger.info("Integration system shutdown")
-    except Exception as e:
-        logger.error(f"Error shutting down integration: {e}")
+    # try:
+    #     await shutdown_integration()
+    #     logger.info("Integration system shutdown")
+    # except Exception as e:
+    #     logger.error(f"Error shutting down integration: {e}")
     
     try:
         await event_bus.stop()
