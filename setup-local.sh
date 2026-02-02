@@ -1,7 +1,7 @@
 #!/bin/bash
 
-# Hotel AI System - Phase 1 Quick Start Setup
-# Optimized for immediate deployment with health verification
+# Hotel AI System - OpenAI v1 Compatible Quick Start Setup
+# Optimized for immediate deployment with OpenAI v1 API health verification
 
 set -e
 
@@ -57,6 +57,12 @@ check_prerequisites() {
     # Check if Docker is running
     if ! docker info > /dev/null 2>&1; then
         print_error "Docker is not running. Please start Docker and try again."
+        echo ""
+        echo "🔧 Docker Setup Instructions:"
+        echo "1. Start Docker daemon: sudo systemctl start docker"
+        echo "2. Add user to docker group: sudo usermod -aG docker \$USER"
+        echo "3. Log out and log back in for group changes to take effect"
+        echo "4. Alternatively, use 'sudo' for docker commands"
         exit 1
     fi
     
@@ -203,9 +209,9 @@ deploy_services() {
     print_status "Waiting for AI application to start..."
     app_ready=false
     for i in {1..45}; do
-        if curl -f http://localhost:8000/health > /dev/null 2>&1; then
+        if curl -f http://localhost:8000/v1/health > /dev/null 2>&1; then
             app_ready=true
-            print_success "AI application is ready"
+            print_success "AI application v1 health endpoint is ready"
             break
         fi
         echo -n "."
@@ -234,18 +240,45 @@ verify_deployment() {
     echo ""
     echo "🧪 Testing Connectivity:"
     
-    # Test AI Application
-    if curl -f http://localhost:8000/health > /dev/null 2>&1; then
-        print_success "✅ AI Application API is responding"
+    # Test AI Application Health
+    if curl -f http://localhost:8000/v1/health > /dev/null 2>&1; then
+        print_success "✅ AI Application v1 health endpoint is responding"
     else
-        print_warning "⚠️ AI Application API not yet ready"
+        print_warning "⚠️ AI Application v1 health endpoint not yet ready"
     fi
     
-    # Test OpenAI-compatible endpoint
-    if curl -f http://localhost:8000/dynamic/tools > /dev/null 2>&1; then
-        print_success "✅ OpenAI-compatible API is working"
+    # Test OpenAI v1 Chat Completions
+    if curl -f http://localhost:8000/v1/chat/completions -X POST -H "Content-Type: application/json" -d '{"model":"hotel-ai","messages":[{"role":"user","content":"test"}],"temperature":0.7}' > /dev/null 2>&1; then
+        print_success "✅ OpenAI v1 chat completions endpoint is working"
     else
-        print_warning "⚠️ OpenAI-compatible API not yet ready"
+        print_warning "⚠️ OpenAI v1 chat completions endpoint not yet ready"
+    fi
+    
+    # Test OpenAI v1 Models
+    if curl -f http://localhost:8000/v1/models > /dev/null 2>&1; then
+        print_success "✅ OpenAI v1 models endpoint is working"
+    else
+        print_warning "⚠️ OpenAI v1 models endpoint not yet ready"
+    fi
+    
+    # Test OpenAI v1 Tools
+    if curl -f http://localhost:8000/v1/tools > /dev/null 2>&1; then
+        print_success "✅ OpenAI v1 tools endpoint is working"
+    else
+        print_warning "⚠️ OpenAI v1 tools endpoint not yet ready"
+    fi
+    
+    # Test OpenAI v1 API endpoints
+    if curl -f http://localhost:8000/v1/models > /dev/null 2>&1; then
+        print_success "✅ OpenAI v1 models endpoint is working"
+    else
+        print_warning "⚠️ OpenAI v1 models endpoint not yet ready"
+    fi
+    
+    if curl -f http://localhost:8000/v1/tools > /dev/null 2>&1; then
+        print_success "✅ OpenAI v1 tools endpoint is working"
+    else
+        print_warning "⚠️ OpenAI v1 tools endpoint not yet ready"
     fi
     
     # Test Redis
@@ -298,9 +331,17 @@ show_access_info() {
     echo "    -H 'Content-Type: application/json' \\"
     echo "    -d '{\"messages\":[{\"role\":\"user\",\"content\":\"Book a room\"}], \"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"create_reservation\"}}]}'"
     echo ""
-    echo "🔧 Management Commands:"
-    echo "  # View logs"
-    echo "  $DOCKER_COMPOSE logs -f ai-app"
+    echo "🌐 Access your Hotel AI System - OpenAI v1 Compatible:"
+    echo ""
+    echo " | Service | URL | What it does |"
+    echo " |---------|-----|-------------|"
+    echo " | **🌐 Main Dashboard** | http://localhost:8000 | Interactive booking interface |"
+    echo " | **🤖 OpenAI v1 Chat API** | http://localhost:8000/v1/chat/completions | Standard OpenAI compatible |"
+    echo " | **🔧 OpenAI v1 Models** | http://localhost:8000/v1/models | Available AI models |"
+    echo " | **🛠️ OpenAI v1 Tools** | http://localhost:8000/v1/tools | Function calling tools |"
+    echo " | **📚 API Documentation** | http://localhost:8000/docs | Test all features live |"
+    echo " | **🧠 Database Manager** | http://localhost:7474 | Neo4j browser for data |"
+    echo " | **🛠️ Development Tools** | http://localhost:8081 | Redis manager (optional) |"
     echo ""
     echo "  # Check service status"
     echo "  $DOCKER_COMPOSE ps"
