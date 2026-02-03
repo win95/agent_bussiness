@@ -87,6 +87,22 @@ class DynamicWorkflowState(TypedDict):
     maintenance_response_time: Optional[float]    # Service metrics
     rent_collection_rate: Optional[float]          # Financial metrics
 
+    # Extended stay specific
+    stay_type: Optional[str]                     # "daily", "weekly", "monthly", "hybrid"
+    extended_stay_config: Optional[Dict[str, Any]]
+    pricing_strategy: Optional[str]              # Selected pricing strategy
+    extended_stay_savings: Optional[float]       # Savings vs standard rates
+    
+    # Property conversion tracking
+    hotel_to_apartment_conversion: bool           # Track hotel->apartment transitions
+    cross_property_eligibility: bool              # Eligible for cross-property offers
+    conversion_options: List[Dict[str, Any]]      # Available conversion options
+    
+    # Long-term analytics
+    projected_revenue: Optional[float]           # Projected total revenue
+    occupancy_forecast: Optional[Dict[str, Any]] # Occupancy predictions
+    conversion_potential: Optional[float]         # Cross-property conversion potential
+
     # Operations analytics integration
     operations_analytics: Optional[Dict[str, Any]]        # Overall analytics results
     maintenance_predictions: Optional[List[Dict]]         # Predictive maintenance
@@ -153,6 +169,16 @@ def create_default_state(request_text: str, request_source: str = "client", gues
         tenant_satisfaction_score=None,
         maintenance_response_time=None,
         rent_collection_rate=None,
+        stay_type=None,
+        extended_stay_config=None,
+        pricing_strategy=None,
+        extended_stay_savings=None,
+        hotel_to_apartment_conversion=False,
+        cross_property_eligibility=False,
+        conversion_options=[],
+        projected_revenue=None,
+        occupancy_forecast=None,
+        conversion_potential=None,
         operations_analytics=None,
         maintenance_predictions=None,
         quality_analysis=None,

@@ -17,8 +17,22 @@ class RoomStatus(str, Enum):
     RESERVED = "reserved"
     INSPECTION = "inspection"
 
+class ExtendedStayConfig(BaseModel):
+    """Configuration for extended stay rooms"""
+    minimum_nights: int = Field(ge=1, default=14, description="Minimum nights for extended stay")
+    maximum_nights: Optional[int] = Field(ge=30, default=None, description="Maximum nights allowed")
+    includes_housekeeping: bool = Field(default=True, description="Housekeeping included")
+    housekeeping_frequency: str = Field(default="weekly", description="Frequency: daily, weekly, biweekly")
+    includes_utilities: bool = Field(default=True, description="Utilities included")
+    kitchen_access: bool = Field(default=True, description="Kitchen/kitchenette access")
+    wifi_included: bool = Field(default=True, description="WiFi included")
+    work_space: bool = Field(default=True, description="Dedicated workspace")
+    laundry_access: bool = Field(default=True, description="Laundry facilities access")
+    parking_included: bool = Field(default=False, description="Parking included")
+
 class RoomType(str, Enum):
-    """Room types"""
+    """Room types with extended stay options"""
+    # Existing hotel types
     STANDARD = "standard"
     DELUXE = "deluxe"
     SUITE = "suite"
@@ -26,6 +40,14 @@ class RoomType(str, Enum):
     PRESIDENTIAL = "presidential"
     CONNECTING = "connecting"
     HANDICAPPED = "handicapped"
+    
+    # NEW: Extended stay types
+    EXTENDED_STAY = "extended_stay"           # 14+ nights
+    CORPORATE_SUITE = "corporate_suite"        # Business extended stays
+    MONTHLY_STUDIO = "monthly_studio"         # Studio apartments
+    SERVICED_APARTMENT = "serviced_apartment"  # Hybrid hotel/apartment
+    ONE_BEDROOM_SUITE = "one_bedroom_suite"   # Extended stay 1BR
+    TWO_BEDROOM_SUITE = "two_bedroom_suite"   # Extended stay 2BR
 
 class Room(BaseModel):
     """Main room model"""
@@ -55,6 +77,11 @@ class Room(BaseModel):
     last_cleaned: Optional[datetime] = None
     last_inspected: Optional[datetime] = None
     maintenance_notes: Optional[str] = None
+    
+    # NEW: Extended stay support
+    extended_stay_config: Optional[ExtendedStayConfig] = Field(default=None, description="Extended stay configuration")
+    supports_extended_stay: bool = Field(default=False, description="Room supports extended stays")
+    extended_stay_only: bool = Field(default=False, description="Room only for extended stays (≥14 nights)")
     
     # Metadata
     created_at: datetime = Field(default_factory=datetime.utcnow)

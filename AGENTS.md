@@ -1,10 +1,10 @@
-# AGENTS.md - Hotel AI System Development Guide
+# AGENTS.md - Multi-Property AI System Development Guide
 
 This file contains essential information for agentic coding agents working in the Hotel AI repository.
 
 ## Project Overview
 
-Hotel AI is a FastAPI + LangGraph dynamic workflow system for hotel operations. It integrates with ERP systems (Tryton/ERPNext) and provides AI-powered task automation, agent management, and real-time workflow execution.
+Hotel AI is a **multi-property intelligent operations platform** that combines FastAPI + LangGraph dynamic workflows for hotel, apartment, and extended stay management. It integrates with ERP systems (Tryton/ERPNext) and provides AI-powered task automation, agent management, and real-time workflow execution across multiple property types.
 
 ## Build & Development Commands
 
@@ -76,9 +76,20 @@ ai-pms-app/
 ├── main.py                 # FastAPI app entry point
 ├── core/                   # Configuration, security, Neo4j DB
 ├── agents/                 # Neo4j-based agent management
-├── workflows/              # LangGraph workflows and checkpointer
-├── api/routes/             # FastAPI route definitions
+├── workflows/              # LangGraph workflows + multi-property routing
+│   ├── dynamic/
+│   │   ├── graph.py       # Integrated hotel + apartment workflow graph
+│   │   ├── dispatcher.py  # Multi-property request analysis
+│   │   ├── apartment_nodes.py # Apartment-specific workflow nodes
+│   │   └── state.py      # Enhanced state for cross-property operations
+├── api/routes/             # FastAPI routes with OpenAI compatibility
 ├── business_tools/         # Business logic tools
+│   ├── apartment_tool.py # Comprehensive apartment management
+│   └── enhanced_reservation_tool.py # Multi-property booking tools
+├── models/core/room/      # Enhanced room models
+│   └── room.py         # Extended stay room types & configurations
+├── services/pricing/        # Dynamic pricing with extended stay tiers
+│   └── pricing_service.py # Multi-property pricing engine
 ├── templates/              # YAML template loading system
 └── tests/                  # Test suite with fixtures
 ```
@@ -198,6 +209,7 @@ async def update_agent_status(agent_id: str, status: str):
 - Use `TypedDict` for state objects
 - Include `messages` field with `add_messages` annotation
 - Add timestamps for audit trails
+- Support multi-property fields: `property_type`, `extended_stay`, `stay_duration`
 
 ### Node Functions
 - Accept state as parameter and return updated state
@@ -213,6 +225,59 @@ async def execute_task(state: DynamicWorkflowState) -> DynamicWorkflowState:
     state["updated_at"] = datetime.utcnow().isoformat()
     
     return state
+```
+
+### Multi-Property Workflow Integration (NEW!)
+```python
+# Property type routing function
+def route_by_property_type(state: DynamicWorkflowState) -> str:
+    """Route to hotel vs apartment workflow"""
+    property_type = state.get("property_type", "hotel")
+    
+    if property_type == "apartment":
+        workflow_status = state.get("workflow_status")
+        if workflow_status == "apartment_search":
+            return "apartment_search"
+        elif workflow_status == "lease_application":
+            return "lease_application"
+        else:
+            return "apartment_search"  # Default
+    else:
+        return "validate"  # Continue with hotel flow
+
+# Apartment-specific workflow nodes
+async def apartment_search_node(state: DynamicWorkflowState) -> DynamicWorkflowState:
+    """Handle apartment search requests with advanced filtering"""
+    apartment_tool = ApartmentTool()
+    search_results = await apartment_tool.search_available_units(
+        state.get("action_params", {})
+    )
+    state["search_results"] = search_results
+    state["workflow_status"] = "search_complete"
+    return state
+
+async def lease_application_node(state: DynamicWorkflowState) -> DynamicWorkflowState:
+    """Process lease application with tenant screening"""
+    apartment_tool = ApartmentTool()
+    application_result = await apartment_tool.apply_for_lease(
+        state.get("action_params", {})
+    )
+    state["application_result"] = application_result
+    state["workflow_status"] = "application_processed"
+    return state
+
+# Extended stay pricing integration
+async def calculate_extended_stay_price(
+    room_type: str, 
+    checkin_date: str, 
+    checkout_date: str,
+    stay_type: str = "auto"
+) -> Dict[str, Any]:
+    """Calculate pricing for extended stays with tiered discounts"""
+    pricing_service = PricingService()
+    return await pricing_service.calculate_extended_stay_price(
+        room_type, checkin_date, checkout_date, stay_type="auto"
+    )
 ```
 
 ## API Patterns
@@ -276,11 +341,13 @@ class OpenAIResponse(BaseModel):
 ```
 
 **Key Features:**
-- ✅ **Dual Compatibility**: Native hotel format + OpenAI standard format
-- ✅ **Function Calling**: Hotel tools available as OpenAI functions (`GET /dynamic/tools`)
+- ✅ **Multi-Property Compatibility**: Hotel + apartment + extended stay workflows
+- ✅ **Function Calling**: All property tools available as OpenAI functions (`GET /dynamic/tools`)
 - ✅ **Streaming Support**: Real-time responses (`/dynamic/invoke/stream`)
 - ✅ **Thread Persistence**: Continue conversations via `thread_id`
-- ✅ **Hotel Context**: Agent assignment, workflow status, executed tasks in metadata
+- ✅ **Property Type Detection**: Automatic hotel vs apartment routing
+- ✅ **Extended Stay Pricing**: Tiered discounts for 14+ night stays
+- ✅ **Hybrid Search**: Compare extended stay hotels vs apartments
 - ✅ **Language Detection**: Automatic Vietnamese/English based on content
 
 **Usage Examples:**
@@ -332,6 +399,27 @@ curl -X POST "/dynamic/invoke/stream" \
 3. **API Endpoints**: Add to appropriate route file
 4. **Business Tools**: Register in `tool_registry.py`
 5. **Templates**: Add YAML files to `templates/data/`
+
+### **Multi-Property Development (NEW!)**
+1. **Property Type Testing**: Verify detection accuracy with diverse requests
+2. **Extended Stay Pricing**: Test tiered discounts across duration ranges
+3. **Apartment Workflows**: Verify lease application and maintenance flows
+4. **Cross-Property Routing**: Test automatic hotel vs apartment routing
+5. **Hybrid Search**: Validate accommodation comparison and recommendations
+
+### **Test Coverage Requirements**
+```bash
+# Multi-property test suite
+pytest tests/multi_property/ -v
+
+# Specific test areas
+- Property type detection accuracy (>95%)
+- Extended stay pricing calculations (all tiers)
+- Apartment workflow integration
+- Cross-property conversion flows
+- Neo4j schema validation
+- OpenAI tool function registration
+```
 
 ## Key Dependencies
 
