@@ -172,12 +172,440 @@ tasks:
         description:
           en: "Witness information for in-person signing"
     requires_human: true
-    estimated_duration: 180
+    estimated_duration: 90
     success_criteria:
       - "lease_signed"
       - "documents_stored"
       - "keys_handed_over"
     chain_next: ["move_in_coordination"]
+
+  # Advanced Reservation Management - Phase 1: Core Gaps
+  - task_id: "create_business_block"
+    name:
+      en: "Create Business Block"
+    description:
+      en: "Create new business block with room allocation and contract terms"
+    agent_group: "reservation_agents"
+    tools_required: ["advanced_reservation_management_tool"]
+    workflow_nodes: ["create_business_block_node"]
+    parameters:
+      - name: "block_name"
+        type: "string"
+        required: true
+        description:
+          en: "Unique name for the business block"
+      - name: "group_name"
+        type: "string"
+        required: true
+        description:
+          en: "Name of the group/company"
+      - name: "contact_person"
+        type: "string"
+        required: true
+        description:
+          en: "Primary contact person for the block"
+      - name: "contact_email"
+        type: "string"
+        required: true
+        description:
+          en: "Contact person's email address"
+      - name: "contact_phone"
+        type: "string"
+        required: false
+        description:
+          en: "Contact person's phone number"
+      - name: "block_type"
+        type: "string"
+        required: true
+        description:
+          en: "Type of business block"
+        enum: ["corporate", "tour_group", "conference", "wedding", "sports_team", "government", "other"]
+      - name: "room_type"
+        type: "string"
+        required: true
+        description:
+          en: "Room type for the block"
+      - name: "room_count"
+        type: "integer"
+        required: true
+        description:
+          en: "Number of rooms to block"
+      - name: "checkin_date"
+        type: "string"
+        required: true
+        description:
+          en: "Check-in date (YYYY-MM-DD)"
+      - name: "checkout_date"
+        type: "string"
+        required: true
+        description:
+          en: "Check-out date (YYYY-MM-DD)"
+      - name: "rate_per_room"
+        type: "float"
+        required: true
+        description:
+          en: "Rate per room per night"
+      - name: "cut_off_date"
+        type: "string"
+        required: false
+        description:
+          en: "Cut-off date for room release (YYYY-MM-DD)"
+      - name: "payment_terms"
+        type: "string"
+        required: false
+        description:
+          en: "Payment terms for the block"
+        enum: ["direct_bill", "guaranteed", "deposit"]
+      - name: "commission_rate"
+        type: "float"
+        required: false
+        description:
+          en: "Commission rate percentage"
+    requires_human: false
+    estimated_duration: 120
+    success_criteria:
+      - "block_created"
+      - "rooms_blocked"
+      - "inventory_updated"
+    chain_next: []
+
+  - task_id: "manage_block"
+    name:
+      en: "Manage Business Block"
+    description:
+      en: "Update, extend, or modify existing business block"
+    agent_group: "reservation_agents"
+    tools_required: ["advanced_reservation_management_tool"]
+    workflow_nodes: ["manage_block_node"]
+    parameters:
+      - name: "block_id"
+        type: "string"
+        required: true
+        description:
+          en: "ID of the block to manage"
+      - name: "action"
+        type: "string"
+        required: true
+        description:
+          en: "Management action to perform"
+        enum: ["update", "increase", "decrease", "extend", "rate_change", "release"]
+      - name: "action_data"
+        type: "object"
+        required: false
+        description:
+          en: "Data for the block management action"
+      - name: "reason"
+        type: "string"
+        required: true
+        description:
+          en: "Reason for the block modification"
+      - name: "requested_by"
+        type: "string"
+        required: true
+        description:
+          en: "Person requesting the change"
+    requires_human: true
+    estimated_duration: 90
+    success_criteria:
+      - "block_updated"
+      - "inventory_adjusted"
+      - "notifications_sent"
+    chain_next: []
+
+  - task_id: "create_rooming_list"
+    name:
+      en: "Create Rooming List"
+    description:
+      en: "Create guest rooming list for existing business block"
+    agent_group: "reservation_agents"
+    tools_required: ["advanced_reservation_management_tool"]
+    workflow_nodes: ["create_rooming_list_node"]
+    parameters:
+      - name: "block_id"
+        type: "string"
+        required: true
+        description:
+          en: "ID of the business block"
+      - name: "guest_entries"
+        type: "array"
+        required: true
+        description:
+          en: "Array of guest information for rooming list"
+      - name: "auto_create_reservations"
+        type: "boolean"
+        required: false
+        description:
+          en: "Automatically create reservations from rooming list"
+        default: true
+    requires_human: false
+    estimated_duration: 150
+    success_criteria:
+      - "rooming_list_created"
+      - "reservations_generated"
+      - "guest_confirmed"
+    chain_next: []
+
+  # Advanced Reservation Management - Phase 2: Enhanced Business Logic
+  - task_id: "check_advanced_availability"
+    name:
+      en: "Advanced Availability Check"
+    description:
+      en: "Comprehensive availability checking with inventory controls and alternatives"
+    agent_group: "reservation_agents"
+    tools_required: ["advanced_reservation_management_tool"]
+    workflow_nodes: ["check_advanced_availability_node"]
+    parameters:
+      - name: "room_type"
+        type: "string"
+        required: true
+        description:
+          en: "Room type to check availability for"
+      - name: "checkin_date"
+        type: "string"
+        required: true
+        description:
+          en: "Check-in date (YYYY-MM-DD)"
+      - name: "checkout_date"
+        type: "string"
+        required: true
+        description:
+          en: "Check-out date (YYYY-MM-DD)"
+      - name: "occupancy"
+        type: "integer"
+        required: false
+        description:
+          en: "Number of guests (adults + children)"
+        default: 2
+      - name: "exclude_reservation_id"
+        type: "string"
+        required: false
+        description:
+          en: "Reservation ID to exclude from availability check"
+      - name: "include_alternatives"
+        type: "boolean"
+        required: false
+        description:
+          en: "Include alternative room types and dates"
+        default: true
+      - name: "show_inventory_details"
+        type: "boolean"
+        required: false
+        description:
+          en: "Include detailed inventory breakdown"
+        default: false
+    requires_human: false
+    estimated_duration: 30
+    success_criteria:
+      - "availability_checked"
+      - "alternatives_provided"
+      - "inventory_status_validated"
+    chain_next: []
+
+  - task_id: "assign_intelligent_room"
+    name:
+      en: "Intelligent Room Assignment"
+    description:
+      en: "Assign optimal room based on guest preferences and availability"
+    agent_group: "reservation_agents"
+    tools_required: ["advanced_reservation_management_tool"]
+    workflow_nodes: ["assign_intelligent_room_node"]
+    parameters:
+      - name: "reservation_id"
+        type: "string"
+        required: true
+        description:
+          en: "Reservation ID to assign room"
+      - name: "guest_preferences"
+        type: "object"
+        required: false
+        description:
+          en: "Guest preferences for room assignment"
+      - name: "auto_upgrade"
+        type: "boolean"
+        required: false
+        description:
+          en: "Allow automatic upgrades if preferred type unavailable"
+        default: false
+      - name: "match_score_threshold"
+        type: "float"
+        required: false
+        description:
+          en: "Minimum preference match score (0.0-1.0)"
+        default: 0.7
+    requires_human: false
+    estimated_duration: 60
+    success_criteria:
+      - "room_assigned"
+      - "preferences_matched"
+      - "guest_notified"
+    chain_next: []
+
+  - task_id: "get_block_analytics"
+    name:
+      en: "Block Analytics"
+    description:
+      en: "Generate comprehensive analytics and insights for business blocks"
+    agent_group: "management"
+    tools_required: ["advanced_reservation_management_tool"]
+    workflow_nodes: ["get_block_analytics_node"]
+    parameters:
+      - name: "filters"
+        type: "object"
+        required: false
+        description:
+          en: "Filters for block analytics"
+      - name: "date_range"
+        type: "object"
+        required: false
+        description:
+          en: "Date range for analytics (start and end dates)"
+      - name: "include_insights"
+        type: "boolean"
+        required: false
+        description:
+          en: "Include predictive insights and recommendations"
+        default: true
+      - name: "group_by"
+        type: "string"
+        required: false
+        description:
+          en: "Grouping dimension for analytics"
+        enum: ["block_type", "group_name", "date_range", "status"]
+        default: "block_type"
+    requires_human: false
+    estimated_duration: 45
+    success_criteria:
+      - "analytics_generated"
+      - "insights_created"
+      - "report_available"
+    chain_next: []
+
+  # Advanced Reservation Management - Phase 3: Integration & Optimization
+  - task_id: "get_reservation_insights"
+    name:
+      en: "Reservation Insights"
+    description:
+      en: "Generate advanced insights and predictions from reservation data"
+    agent_group: "management"
+    tools_required: ["advanced_reservation_management_tool"]
+    workflow_nodes: ["get_reservation_insights_node"]
+    parameters:
+      - name: "insight_type"
+        type: "string"
+        required: true
+        description:
+          en: "Type of insights to generate"
+        enum: ["performance", "cancellation_prediction", "revenue_optimization", "guest_behavior", "operational_efficiency"]
+      - name: "date_range"
+        type: "object"
+        required: false
+        description:
+          en: "Date range for insight analysis (start and end dates)"
+      - name: "include_predictions"
+        type: "boolean"
+        required: false
+        description:
+          en: "Include predictive models and forecasts"
+        default: true
+      - name: "detail_level"
+        type: "string"
+        required: false
+        description:
+          en: "Level of detail for insights"
+        enum: ["summary", "detailed", "comprehensive"]
+        default: "detailed"
+    requires_human: false
+    estimated_duration: 60
+    success_criteria:
+      - "insights_generated"
+      - "predictions_created"
+      - "recommendations_provided"
+    chain_next: []
+
+  - task_id: "sync_all_channels"
+    name:
+      en: "Sync All Channels"
+    description:
+      en: "Synchronize inventory across all distribution channels in real-time"
+    agent_group: "reservation_agents"
+    tools_required: ["advanced_reservation_management_tool"]
+    workflow_nodes: ["sync_all_channels_node"]
+    parameters:
+      - name: "room_type"
+        type: "string"
+        required: false
+        description:
+          en: "Specific room type to sync (leave empty for all)"
+      - name: "force_sync"
+        type: "boolean"
+        required: false
+        description:
+          en: "Force synchronization even if recently synced"
+        default: false
+      - name: "channels"
+        type: "array"
+        required: false
+        description:
+          en: "Specific channels to sync (leave empty for all)"
+      - name: "sync_mode"
+        type: "string"
+        required: false
+        description:
+          en: "Synchronization mode"
+        enum: ["incremental", "full", "selective"]
+        default: "incremental"
+    requires_human: false
+    estimated_duration: 180
+    success_criteria:
+      - "channels_synced"
+      - "inventory_reconciled"
+      - "errors_resolved"
+    chain_next: []
+
+  - task_id: "optimize_inventory"
+    name:
+      en: "Optimize Inventory"
+    description:
+      en: "Optimize inventory settings based on demand forecasts and performance data"
+    agent_group: "management"
+    tools_required: ["advanced_reservation_management_tool"]
+    workflow_nodes: ["optimize_inventory_node"]
+    parameters:
+      - name: "optimization_type"
+        type: "string"
+        required: true
+        description:
+          en: "Type of inventory optimization to perform"
+        enum: ["overbooking", "pricing_strategy", "channel_allocation", "yield_management", "seasonal_adjustment"]
+      - name: "room_types"
+        type: "array"
+        required: true
+        description:
+          en: "Room types to optimize"
+      - name: "date_range"
+        type: "object"
+        required: false
+        description:
+          en: "Historical date range for optimization analysis"
+      - name: "optimization_goals"
+        type: "array"
+        required: false
+        description:
+          en: "Specific optimization goals"
+        enum: ["maximize_revenue", "maximize_occupancy", "balance_demand", "reduce_cancellations"]
+      - name: "apply_changes"
+        type: "boolean"
+        required: false
+        description:
+          en: "Apply optimization changes automatically"
+        default: false
+    requires_human: true
+    estimated_duration: 120
+    success_criteria:
+      - "optimization_analyzed"
+      - "recommendations_generated"
+      - "changes_applied"
+    chain_next: []
 
   - task_id: "move_in_coordination"
     name:

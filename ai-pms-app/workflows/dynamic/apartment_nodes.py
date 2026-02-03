@@ -7,7 +7,7 @@ Handles leasing, maintenance, tenant services, and property operations.
 from datetime import datetime
 import re
 from typing import Dict, Any, List, Optional
-from langchain_core.messages import SystemMessage, HumanMessage, AIMessage
+from core.langchain_compat import LANGCHAIN_AVAILABLE, SystemMessage, HumanMessage, AIMessage, warn_if_unavailable
 
 from workflows.dynamic.state import DynamicWorkflowState
 from business_tools.apartment_tool import ApartmentTool

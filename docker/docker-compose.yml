@@ -99,17 +99,7 @@ services:
     networks:
       - hotel_network
 
-  hop:
-    image: apache/hop:latest  # Official Hop image
-    container_name: hop-gui
-    ports:
-      - "8080:8080"  # Hop Web (nếu cần)
-    volumes:
-      - ./hop-projects:/hop/projects  # Mount folder projects của bạn
-    depends_on:
-      - neo4j
-    networks:
-      - hotel_network
+
 
 networks:
   hotel_network:

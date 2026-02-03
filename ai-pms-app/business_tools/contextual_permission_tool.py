@@ -18,7 +18,7 @@ from business_tools.role_management_tool import (
     RoleManagementTool,
     Role, Permission, ResourceType, PermissionType, RoleType
 )
-from langchain_core.tools import tool
+from core.langchain_compat import tool, warn_if_unavailable
 
 logger = logging.getLogger(__name__)
 

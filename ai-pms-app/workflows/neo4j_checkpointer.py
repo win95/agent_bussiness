@@ -9,8 +9,45 @@ from datetime import datetime, timezone
 import json
 import uuid
 import asyncio
-from langchain_core.runnables import RunnableConfig
-from langgraph.checkpoint.base import BaseCheckpointSaver, Checkpoint, CheckpointTuple
+# Import langchain compatibility
+from core.langchain_compat import (
+    LANGCHAIN_AVAILABLE, RunnableConfig, warn_if_unavailable
+)
+
+# Try to import langgraph checkpoint components
+try:
+    from langgraph.checkpoint.base import BaseCheckpointSaver, Checkpoint, CheckpointTuple
+    LANGGRAPH_CHECKPOINT_AVAILABLE = True
+except ImportError:
+    LANGGRAPH_CHECKPOINT_AVAILABLE = False
+    warn_if_unavailable("LangGraph checkpoint functionality")
+    
+    # Fallback checkpoint classes
+    class BaseCheckpointSaver:
+        def __init__(self):
+            pass
+        
+        async def setup(self):
+            pass
+        
+        async def put(self, config, checkpoint):
+            pass
+        
+        async def get(self, config):
+            return None
+        
+        async def list(self, config, limit=None):
+            return []
+    
+    class Checkpoint:
+        def __init__(self, **kwargs):
+            for k, v in kwargs.items():
+                setattr(self, k, v)
+    
+    class CheckpointTuple:
+        def __init__(self, **kwargs):
+            for k, v in kwargs.items():
+                setattr(self, k, v)
 
 from core.neo4j_db import neo4j_manager
 import logging

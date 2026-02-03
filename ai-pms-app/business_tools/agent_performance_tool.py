@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from app.agents.database import AIAgent
 from app.core.neo4j_db import neo4j_manager
-from langchain_core.tools import tool
+from core.langchain_compat import tool, warn_if_unavailable
 
 logger = logging.getLogger(__name__)
 

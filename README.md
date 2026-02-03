@@ -1,6 +1,6 @@
-# 🏨 Hotel AI System - Intelligent Hotel Operations
+# 🏢 Hotel AI System - Multi-Property Intelligence Platform
 
-> **Transform hotel operations with AI-powered conversational booking, dynamic pricing, and automated workflows**
+> **Transform hospitality operations with AI-powered conversational booking, dynamic pricing, and seamless hotel + apartment management**
 
 ---
 
@@ -24,6 +24,13 @@ cd hotel-ai
 
 ## 🎯 **WHAT YOU CAN DO**
 
+### **🏢 Multi-Property Management (NEW!)**
+- **Hotel Operations**: Short-term stays (<14 days), nightly rates, traditional hotel services
+- **Apartment Operations**: Long-term stays (≥14 days), monthly leases, residential services  
+- **Extended Stay**: Hybrid accommodations (14+ nights) with special pricing
+- **Cross-Property**: Seamless conversion between hotel and apartment options
+- **Intelligent Routing**: Automatic property type detection and appropriate workflow
+
 ### **🤖 Natural Language Booking (OpenAI v1 Compatible)**
 Talk to the system using standard OpenAI client libraries:
 
@@ -36,24 +43,46 @@ const client = new OpenAI({
   apiKey: 'your-key'
 });
 
-const response = await client.chat.completions.create({
-  model: "hotel-ai",
-  messages: [{role: "user", content: "Book a deluxe room for next weekend, 2 guests"}],
-  tools: [{"type": "function", "function": {"name": "create_reservation"}}],
-  stream: true
+ const response = await client.chat.completions.create({
+   model: "hotel-ai", 
+   messages: [{role: "user", content: "I need extended stay accommodation for 3 weeks"}],
+   tools: [{"type": "function", "function": {"name": "search_hybrid_accommodations"}}],
+   stream: true
+ });
+
+// Apartment lease example
+const apartmentResponse = await client.chat.completions.create({
+   model: "hotel-ai",
+   messages: [{role: "user", content: "I want to apply for a one-bedroom apartment lease"}], 
+   tools: [{"type": "function", "function": {"name": "apply_for_lease"}}],
+   stream: false
 });
 ```
 
-### **📡 Standard OpenAI v1 Endpoints**
-- **`POST /v1/chat/completions`** - Main chat completion with function calling
+### **📡 Enhanced OpenAI v1 Endpoints**
+- **`POST /v1/chat/completions`** - Multi-property chat completion with function calling
 - **`GET /v1/models`** - List available AI models
-- **`GET /v1/tools`** - Discover hotel business tools
+- **`GET /v1/tools`** - Discover hotel + apartment business tools
 - **`GET /v1/tools/{tool_name}`** - Get tool schema for integration
 - **Server-Sent Events** streaming for real-time responses
 
+#### **🔧 New Apartment Tools Available**
+- **`search_apartments`** - Search available apartment units
+- **`apply_for_lease`** - Submit lease application with screening
+- **`request_maintenance`** - Create apartment maintenance requests
+- **`get_lease_details`** - Get comprehensive lease information
+- **`process_lease_renewal`** - Handle lease renewals automatically
+- **`search_hybrid_accommodations`** - Compare extended stay hotels vs apartments (NEW!)
+
+#### **🏩 Extended Stay Tools Available**  
+- **`calculate_extended_stay_price`** - Get tiered pricing for 14+ nights
+- **`extended_stay_availability`** - Check extended stay room availability
+- **`corporate_housing_search`** - Business accommodation search
+
 ### **🔧 Advanced Function Calling**
-- **Sophisticated parameter extraction**: Rule-based extraction for hotel operations
-- **Hotel business tools**: Reservations, rooms, apartments, maintenance, notifications
+- **Sophisticated parameter extraction**: Multi-property operation understanding
+- **Comprehensive business tools**: Hotel reservations, apartment leases, extended stays, maintenance
+- **Hybrid accommodation search**: Compare extended stay hotels vs apartments
 - **Parallel execution**: Multiple tool calls in single request
 - **Error handling**: Comprehensive validation and fallback mechanisms
 
@@ -63,12 +92,31 @@ const response = await client.chat.completions.create({
 - **Occupancy analytics** and forecasting
 - **Function calling statistics** and usage tracking
 
-### **🏨 Hotel-Specific Features**
+### **🏢 Multi-Property Features**
+
+#### **🏨 Hotel Operations**
 - **Multi-step workflows**: Availability → Pricing → Booking → Confirmation
 - **Dynamic pricing** based on demand, seasonality, and events
-- **Automated notifications** via email and SMS
-- **Agent management** with Neo4j integration
-- **Language detection**: Automatic Vietnamese/English support
+- **Room management** with housekeeping and maintenance tracking
+- **Guest services** with real-time notifications
+
+#### **🏢 Apartment Operations (NEW!)**
+- **Lease management**: Applications, screening, renewals, terminations
+- **Tenant management**: Profiles, background checks, communication
+- **Property portfolio**: Multi-property analytics and performance tracking
+- **Maintenance requests**: Priority-based handling and resolution tracking
+
+#### **🏩 Extended Stay Integration**
+- **Hybrid accommodations**: Extended stay rooms vs apartment comparison
+- **Tiered pricing**: 15% weekly discounts, 25% monthly discounts
+- **Flexible terms**: Monthly stays, corporate housing, temporary relocation
+- **Conversion options**: Hotel-to-apartment upgrade opportunities
+
+#### **🤖 AI Intelligence**
+- **Property type detection**: Automatic hotel vs apartment routing
+- **Duration extraction**: Parse nights, weeks, months from natural language
+- **Cost optimization**: Show savings opportunities across property types
+- **Personalized recommendations**: Based on stay duration and purpose
 
 ---
 
@@ -86,15 +134,27 @@ After running `./setup-local.sh`, you can access:
 **OpenAI v1 API Test:**
 ```bash
 # Standard OpenAI v1 chat completion
-curl -X POST 'http://localhost:8000/v1/chat/completions' \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "model": "hotel-ai",
-    "messages": [{"role": "user", "content": "Book a room for 2 guests tomorrow"}],
-    "tools": [{"type": "function", "function": {"name": "create_reservation"}}],
-    "temperature": 0.7,
-    "max_tokens": 150
-  }'
+# Extended stay accommodation search
+ curl -X POST 'http://localhost:8000/v1/chat/completions' \
+   -H 'Content-Type: application/json' \
+   -d '{
+     "model": "hotel-ai",
+     "messages": [{"role": "user", content": "I need accommodation for 3 weeks"}],
+     "tools": [{"type": "function", "function": {"name": "search_hybrid_accommodations"}}],
+     "temperature": 0.7,
+     "max_tokens": 150
+   }'
+
+# Apartment lease application
+ curl -X POST 'http://localhost:8000/v1/chat/completions' \
+   -H 'Content-Type: application/json' \
+   -d '{
+     "model": "hotel-ai", 
+     "messages": [{"role": "user", content": "Apply for a one-bedroom apartment lease"}],
+     "tools": [{"type": "function", "function": {"name": "apply_for_lease"}}],
+     "temperature": 0.7,
+     "max_tokens": 150
+   }'
 
 # Get available models
 curl -X GET 'http://localhost:8000/v1/models'
@@ -160,29 +220,93 @@ curl -X POST 'http://localhost:8000/v1/chat/completions' \
 
 ## 🏢 **KEY FEATURES**
 
-### **💬 Conversational AI**
-- **Natural language understanding** for hotel operations
-- **Context-aware conversations** with booking continuity
+### **🤖 Multi-Property AI Intelligence**
+- **Natural language understanding** for hotel + apartment operations
+- **Property type detection**: Automatic hotel vs apartment routing
+- **Duration-based recommendations**: Extended stay vs standard pricing
+- **Context-aware conversations** with cross-property continuity
 - **Multi-language support** (English, Vietnamese, and more)
 - **OpenAI-compatible API** for easy integration
 
-### **🎯 Smart Booking**
-- **Real-time availability** with instant confirmation
-- **Dynamic pricing** based on demand and events
-- **Multi-room booking** and group reservations
-- **Automatic upselling** and cross-selling suggestions
+### **🎯 Smart Booking & Management**
+- **Real-time availability** for rooms and apartment units
+- **Dynamic pricing** with extended stay discounts
+- **Multi-property booking**: Hotel rooms vs apartment leases
+- **Cost comparison**: Extended stay vs apartment savings analysis
+- **Automatic upselling**: Extended stay upgrades, corporate suites
+- **Cross-property suggestions**: Hotel-to-apartment conversion options
 
-### **📊 Business Intelligence**
-- **Revenue management** with predictive analytics
-- **Occupancy forecasting** using AI models
-- **Guest preference tracking** and personalization
-- **Performance dashboards** for management
+### **📊 Multi-Property Analytics**
+- **Revenue management** across hotel and apartment portfolios
+- **Occupancy forecasting** for mixed property types
+- **Cross-property performance**: Hotel vs apartment profitability analysis
+- **Conversion tracking**: Hotel-to-apartment upgrade metrics
+- **Extended stay analytics**: Long-term stay patterns and optimization
+- **Tenant vs guest insights**: Comprehensive guest lifecycle management
+- **Performance dashboards**: Unified multi-property KPI tracking
 
 ### **🔗 Enterprise Integration**
 - **ERP system connectivity** (Tryton, ERPNext)
 - **Channel manager integration** for OTAs
 - **Payment gateway support** for secure transactions
 - **Third-party API webhooks** for custom workflows
+
+---
+
+## 🏩 **EXTENDED STAY FEATURES (NEW!)**
+
+### **🔍 Intelligent Property Type Detection**
+```bash
+# Automatically detects and routes:
+# - Hotel requests: "hotel room", "reservation", "check-in"
+# - Apartment requests: "apartment", "rent", "lease", "unit"
+# - Extended stay: "extended stay", "monthly", "weeks", "corporate housing"
+
+# Example requests that work:
+"I need a hotel room for 2 nights" → Hotel workflow
+"I want to rent an apartment" → Apartment workflow  
+"I need extended stay for 3 weeks" → Extended stay pricing
+"Corporate housing for 1 month" → Apartment search with business rates
+```
+
+### **💰 Extended Stay Pricing Structure**
+| Stay Duration | Pricing Strategy | Discount | Best For |
+|--------------|------------------|-----------|------------|
+| 1-13 nights | Standard Daily | 0% | Short stays, weekends |
+| 14-29 nights | Weekly Rates | 15% | Business trips, relocations |
+| 30+ nights | Monthly Rates | 25% | Long-term projects, corporate housing |
+
+**Example Savings:**
+- 21-day stay: **$472 savings** vs standard rates
+- 45-day stay: **$1,170 savings** vs standard rates  
+- 60-day stay: **$2,700 savings** vs standard rates
+
+### **🏢 Hybrid Accommodation Search**
+Compare options across property types with personalized recommendations:
+```javascript
+// Extended stay comparison response
+{
+  "extended_stay_rooms": [
+    {"room_type": "corporate_suite", "avg_daily": "$135"},
+    {"room_type": "serviced_apartment", "avg_daily": "$120"}
+  ],
+  "apartment_units": [
+    {"unit_type": "one_bedroom", "monthly_rate": "$1800"},
+    {"unit_type": "studio", "monthly_rate": "$1500"}
+  ],
+  "recommendations": [
+    {"type": "apartment", "reasoning": "Best value for 30+ days"},
+    {"type": "corporate_suite", "reasoning": "Business amenities"}
+  ]
+}
+```
+
+### **🔄 Cross-Property Conversion**
+Seamless transition between accommodation types:
+- **Hotel → Apartment**: Upgrade from hotel stay to apartment lease
+- **Extended Stay Options**: Hybrid hotel rooms with apartment-like amenities  
+- **Business Solutions**: Corporate housing with flexible billing
+- **Relocation Support**: Temporary housing transitioning to permanent residence
 
 ---
 
@@ -240,23 +364,39 @@ curl -X POST 'http://localhost:8000/v1/chat/completions' \
 
 ## 🎯 **BUSINESS BENEFITS**
 
-### **📈 Increased Revenue**
-- **Dynamic pricing optimization** increases ADR by 15-25%
-- **Automated upselling** adds ancillary revenue
-- **Reduced booking abandonment** with instant confirmation
-- **Better channel management** reduces overbooking
+### **📈 Multi-Property Revenue Growth**
+- **Extended stay premiums**: 15-25% discounts with higher occupancy rates
+- **Cross-property upselling**: Hotel-to-apartment conversion opportunities
+- **Monthly lease revenue**: Stable, predictable income streams
+- **Corporate housing contracts**: High-value business accounts
+- **Dynamic pricing optimization**: 15-25% ADR increase across property types
+- **Portfolio diversification**: Reduced dependency on single market segment
 
-### **⚡ Operational Efficiency**
+### **🏢 Expanded Market Coverage**
+- **Short-term market**: Traditional hotel guests (1-13 days)
+- **Extended stay market**: Business travelers, relocations (14-29 days)  
+- **Long-term market**: Corporate housing, projects (30+ days)
+- **Residential market**: Apartment tenants, lease renewals
+- **Hybrid accommodations**: Serviced apartments, extended stay hotels
+
+### **⚡ Enhanced Operational Efficiency**
 - **30-40% reduction** in manual booking processes
-- **Automated staff assignment** based on skills and availability
-- **Real-time notifications** reduce response times
-- **Predictive maintenance** prevents equipment failures
+- **Intelligent routing**: Automatic hotel vs apartment workflow assignment
+- **Cross-trained staff**: Single system for multiple property types
+- **Unified communications**: Centralized guest and tenant management
+- **Automated lease processing**: Application screening to approval workflows
+- **Predictive maintenance**: Extended stay and apartment equipment management
+- **Reduced turnover costs**: Longer stays mean less frequent cleaning/prep
 
-### **🎉 Guest Experience**
-- **24/7 booking availability** across all channels
-- **Personalized recommendations** based on preferences
-- **Instant confirmation** and real-time updates
-- **Multilingual support** for international guests
+### **🎉 Enhanced Guest & Tenant Experience**
+- **Multi-property booking**: Single platform for hotel and apartment needs
+- **Intelligent recommendations**: Duration-based accommodation suggestions
+- **Cost transparency**: Compare extended stay vs apartment options
+- **Seamless conversions**: Hotel stay to apartment lease transitions
+- **Long-term comfort**: Extended stay amenities, apartment-like space
+- **Corporate services**: Business housing with hotel-level service
+- **24/7 support**: For both hotel guests and apartment tenants
+- **Multilingual support**: International guests and residents
 
 ---
 

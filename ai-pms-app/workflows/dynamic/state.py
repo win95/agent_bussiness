@@ -5,9 +5,29 @@ All data for a running workflow thread is stored here with hotel domain context.
 """
 
 from typing import TypedDict, Annotated, Optional, List, Dict, Any
-from langchain_core.messages import AnyMessage
-from langgraph.graph.message import add_messages
 from datetime import datetime
+
+# Import langchain compatibility
+from core.langchain_compat import (
+    LANGCHAIN_AVAILABLE, AnyMessage, warn_if_unavailable
+)
+
+# Try to import langgraph message annotation
+try:
+    from langgraph.graph.message import add_messages
+    LANGGRAPH_AVAILABLE = True
+except ImportError:
+    LANGGRAPH_AVAILABLE = False
+    # Fallback message annotation
+    def add_messages(left: List[AnyMessage], right: List[AnyMessage]) -> List[AnyMessage]:
+        """Fallback message concatenation function"""
+        return (left or []) + (right or [])
+    
+    warn_if_unavailable("LangGraph message annotation")
+
+# Warn about availability
+if not LANGCHAIN_AVAILABLE:
+    warn_if_unavailable("LangChain message types")
 
 class DynamicWorkflowState(TypedDict):
     """Enhanced state for dynamic hotel workflow with domain-specific context"""
@@ -87,6 +107,22 @@ class DynamicWorkflowState(TypedDict):
     maintenance_response_time: Optional[float]    # Service metrics
     rent_collection_rate: Optional[float]          # Financial metrics
 
+    # Extended stay specific
+    stay_type: Optional[str]                     # "daily", "weekly", "monthly", "hybrid"
+    extended_stay_config: Optional[Dict[str, Any]]
+    pricing_strategy: Optional[str]              # Selected pricing strategy
+    extended_stay_savings: Optional[float]       # Savings vs standard rates
+    
+    # Property conversion tracking
+    hotel_to_apartment_conversion: bool           # Track hotel->apartment transitions
+    cross_property_eligibility: bool              # Eligible for cross-property offers
+    conversion_options: List[Dict[str, Any]]      # Available conversion options
+    
+    # Long-term analytics
+    projected_revenue: Optional[float]           # Projected total revenue
+    occupancy_forecast: Optional[Dict[str, Any]] # Occupancy predictions
+    conversion_potential: Optional[float]         # Cross-property conversion potential
+
     # Operations analytics integration
     operations_analytics: Optional[Dict[str, Any]]        # Overall analytics results
     maintenance_predictions: Optional[List[Dict]]         # Predictive maintenance
@@ -153,6 +189,16 @@ def create_default_state(request_text: str, request_source: str = "client", gues
         tenant_satisfaction_score=None,
         maintenance_response_time=None,
         rent_collection_rate=None,
+        stay_type=None,
+        extended_stay_config=None,
+        pricing_strategy=None,
+        extended_stay_savings=None,
+        hotel_to_apartment_conversion=False,
+        cross_property_eligibility=False,
+        conversion_options=[],
+        projected_revenue=None,
+        occupancy_forecast=None,
+        conversion_potential=None,
         operations_analytics=None,
         maintenance_predictions=None,
         quality_analysis=None,

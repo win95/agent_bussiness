@@ -4,7 +4,7 @@ ApartmentTool - Comprehensive tool for apartment and residential property manage
 Provides standalone functionality without ERP dependencies
 """
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Any
 from datetime import datetime, timedelta
 import uuid
 import json
@@ -695,3 +695,221 @@ class ApartmentTool:
                 "error": str(e),
                 "message": "Failed to get average rent data"
             }
+
+    # ==================== HYBRID ACCOMMODATION SEARCH ====================
+    
+    async def search_hybrid_accommodations(
+        self,
+        criteria: Dict[str, Any],
+        stay_duration: int
+    ) -> Dict[str, Any]:
+        """Search both extended stay hotel rooms and apartments"""
+        
+        results = {
+            "extended_stay_rooms": [],
+            "apartment_units": [],
+            "comparison_analysis": {},
+            "recommendations": []
+        }
+        
+        try:
+            # Search extended stay rooms if duration >= 14 nights
+            if stay_duration >= 14:
+                room_results = await self._search_extended_stay_rooms(criteria, stay_duration)
+                results["extended_stay_rooms"] = room_results
+            
+            # Search apartments
+            apartment_results = await self.search_available_units(criteria)
+            results["apartment_units"] = apartment_results.get("units", [])
+            
+            # Generate comparison analysis
+            results["comparison_analysis"] = await self._compare_accommodation_types(
+                results["extended_stay_rooms"],
+                results["apartment_units"],
+                stay_duration
+            )
+            
+            # Generate recommendations
+            results["recommendations"] = await self._generate_recommendations(
+                results["comparison_analysis"],
+                criteria,
+                stay_duration
+            )
+            
+            return {
+                "success": True,
+                "results": results,
+                "stay_duration_days": stay_duration,
+                "search_timestamp": datetime.utcnow().isoformat()
+            }
+            
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    async def _search_extended_stay_rooms(self, criteria: Dict, stay_duration: int) -> List[Dict]:
+        """Search extended stay hotel rooms"""
+        try:
+            async with self.neo4j_manager.get_session() as session:
+                # Query for extended stay compatible rooms
+                query = """
+                MATCH (r:Room)
+                WHERE r.supports_extended_stay = true OR r.room_type IN ['extended_stay', 'corporate_suite', 'serviced_apartment']
+                AND r.status = 'available'
+                OPTIONAL MATCH (r)-[:IN_PROPERTY]->(p:Property)
+                RETURN r.room_number as room_number,
+                       r.room_type as room_type,
+                       r.base_rate as nightly_rate,
+                       r.max_occupancy as max_occupancy,
+                       r.bed_configuration as bed_configuration,
+                       r.amenities as amenities,
+                       r.extended_stay_config as extended_stay_config,
+                       p.name as property_name,
+                       p.id as property_id
+                """
+                
+                if "bedrooms" in criteria:
+                    query += " AND r.max_occupancy >= $min_occupancy"
+                
+                if "max_rent" in criteria:
+                    query += " AND r.base_rate <= $max_nightly_rate"
+                
+                # Calculate monthly equivalent for comparison
+                query += """
+                ORDER BY r.base_rate ASC
+                LIMIT 10
+                """
+                
+                params = {
+                    "min_occupancy": criteria.get("bedrooms", 0) + 1,
+                    "max_nightly_rate": criteria.get("max_rent", 1000) / 30  # Convert monthly to nightly
+                }
+                
+                result = await session.run(query, params)
+                rooms = []
+                
+                for record in result:
+                    room_data = dict(record)
+                    # Calculate pricing for extended stay
+                    nightly_rate = room_data["nightly_rate"]
+                    weekly_rate = nightly_rate * 7 * 0.85  # 15% weekly discount
+                    monthly_rate = nightly_rate * 30 * 0.75  # 25% monthly discount
+                    
+                    # Calculate total for stay duration
+                    if stay_duration >= 30:
+                        months = stay_duration // 30
+                        remaining_days = stay_duration % 30
+                        total_cost = months * monthly_rate + remaining_days * nightly_rate * 0.85
+                    elif stay_duration >= 14:
+                        weeks = stay_duration // 7
+                        remaining_days = stay_duration % 7
+                        total_cost = weeks * weekly_rate + remaining_days * nightly_rate * 0.90
+                    else:
+                        total_cost = stay_duration * nightly_rate * 0.90  # 10% extended stay discount
+                    
+                    room_data.update({
+                        "weekly_rate": round(weekly_rate, 2),
+                        "monthly_rate": round(monthly_rate, 2),
+                        "total_cost": round(total_cost, 2),
+                        "avg_daily_cost": round(total_cost / stay_duration, 2),
+                        "accommodation_type": "extended_stay_hotel"
+                    })
+                    rooms.append(room_data)
+                
+                return rooms
+                
+        except Exception as e:
+            return []
+
+    async def _compare_accommodation_types(
+        self,
+        rooms: List[Dict],
+        apartments: List[Dict],
+        duration: int
+    ) -> Dict[str, Any]:
+        """Compare extended stay rooms vs apartments"""
+        
+        # Calculate average costs
+        avg_room_monthly = sum(r.get("monthly_rate", r.get("total_cost", 0) / duration * 30) for r in rooms) / len(rooms) if rooms else 0
+        avg_apartment_monthly = sum(a.get("base_rent", 0) for a in apartments) / len(apartments) if apartments else 0
+        
+        return {
+            "cost_comparison": {
+                "extended_stay_avg_monthly": round(avg_room_monthly, 2),
+                "apartment_avg_monthly": round(avg_apartment_monthly, 2),
+                "savings_potential": round(avg_apartment_monthly - avg_room_monthly, 2) if avg_room_monthly > 0 else 0
+            },
+            "amenities_comparison": {
+                "hotel_services": ["daily_housekeeping", "room_service", "concierge", "maintenance_included"],
+                "apartment_features": ["full_kitchen", "more_space", "privacy", "laundry_facilities"],
+                "shared_features": ["wifi", "utilities_included", "parking_available"]
+            },
+            "flexibility_comparison": {
+                "extended_stay": {
+                    "pros": ["shorter_commitment", "hotel_services", "no_lease_application"],
+                    "cons": ["higher_cost", "less_space", "limited_kitchen"]
+                },
+                "apartment": {
+                    "pros": ["more_space", "full_kitchen", "better_value", "home_environment"],
+                    "cons": ["lease_commitment", "application_process", "fewer_services"]
+                }
+            },
+            "recommendation_factors": {
+                "duration_optimal": duration >= 30,  # Apartments better for longer stays
+                "space_priority": True,  # Apartments generally offer more space
+                "service_priority": duration < 21,  # Hotel services better for shorter stays
+                "budget_sensitivity": avg_apartment_monthly < avg_room_monthly if both_available else None
+            }
+        }
+
+    async def _generate_recommendations(
+        self,
+        comparison: Dict[str, Any],
+        criteria: Dict[str, Any],
+        duration: int
+    ) -> List[Dict[str, Any]]:
+        """Generate personalized accommodation recommendations"""
+        recommendations = []
+        
+        duration_optimal = comparison["recommendation_factors"]["duration_optimal"]
+        cost_comparison = comparison["cost_comparison"]["savings_potential"]
+        
+        if duration >= 30 and cost_comparison > 100:
+            recommendations.append({
+                "type": "apartment",
+                "priority": "high",
+                "title": "Best Value: Apartment Rental",
+                "reasoning": f"For {duration}+ days, apartments offer significant savings (${cost_comparison}/month) with more space and full kitchen facilities.",
+                "pros": ["cost_effective", "more_space", "full_kitchen", "home_environment"],
+                "cons": ["lease_commitment", "application_required"]
+            })
+        elif duration >= 14 and duration < 30:
+            recommendations.append({
+                "type": "hybrid",
+                "priority": "medium",
+                "title": "Flexible Option: Extended Stay Hotel",
+                "reasoning": f"For {duration} days, extended stay hotels offer convenience with shorter commitment and hotel services.",
+                "pros": ["no_long_term_commitment", "hotel_services", "easy_booking"],
+                "cons": ["higher_cost", "limited_space"]
+            })
+        else:
+            recommendations.append({
+                "type": "hotel",
+                "priority": "high",
+                "title": "Recommended: Standard Hotel",
+                "reasoning": f"For {duration} days, standard hotel booking is most cost-effective and convenient.",
+                "pros": ["most_flexible", "no_commitment", "full_services"],
+                "cons": ["higher_daily_rate", "limited_kitchen"]
+            })
+        
+        # Add business traveler recommendation if relevant
+        if "business" in criteria.get("request_type", "").lower():
+            recommendations.append({
+                "type": "corporate_suite",
+                "priority": "high",
+                "title": "Business Traveler: Corporate Suite",
+                "reasoning": "Corporate suites offer business amenities, workspace, and flexible billing for extended business trips.",
+                "pros": ["business_amenities", "workspace", "flexible_billing", "hotel_services"],
+                "cons": ["premium_pricing"]
+            })
+        
+        return recommendations

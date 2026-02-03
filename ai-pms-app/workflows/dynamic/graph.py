@@ -15,6 +15,10 @@ from .operations_nodes import (
     route_to_specific_operations_node,
     route_after_execution_with_analytics
 )
+from .apartment_nodes import (
+    analyze_apartment_request, apartment_search_node,
+    lease_application_node, maintenance_request_node, lease_renewal_node
+)
 from workflows.neo4j_checkpointer import neo4j_checkpointer
 from core.config import settings
 import logging
@@ -86,6 +90,49 @@ async def handle_hotel_error(state: DynamicWorkflowState) -> DynamicWorkflowStat
     
     return state
 
+# Property type routing function
+def route_by_property_type(state: DynamicWorkflowState) -> str:
+    """Route to hotel vs apartment workflow based on property type detection"""
+    property_type = state.get("property_type", "hotel")
+    workflow_status = state.get("workflow_status", "")
+    
+    logger.info(f"Routing by property type: {property_type}, status: {workflow_status}")
+    
+    if property_type == "apartment":
+        # Route to appropriate apartment workflow node
+        if workflow_status == "apartment_search":
+            return "apartment_search"
+        elif workflow_status == "lease_application":
+            return "lease_application"
+        elif workflow_status == "maintenance_request":
+            return "maintenance_request"
+        elif workflow_status == "lease_renewal":
+            return "lease_renewal"
+        else:
+            # Default to apartment search for unknown apartment requests
+            return "apartment_search"
+    else:
+        # Continue with hotel workflow
+        return "validate"
+
+# Routing after apartment operations
+def route_after_apartment_operations(state: DynamicWorkflowState) -> str:
+    """Determine next step after apartment-specific operations"""
+    workflow_status = state.get("workflow_status")
+    
+    logger.info(f"Apartment operation routing: {workflow_status}")
+    
+    if workflow_status in ["search_complete", "application_approved", 
+                          "maintenance_created", "renewal_options_presented"]:
+        return "complete"
+    elif workflow_status in ["application_incomplete", "renewal_incomplete"]:
+        return "analyze_flow"  # Need human input
+    elif workflow_status in ["search_failed", "application_denied", "lease_not_found",
+                          "maintenance_failed", "renewal_error"]:
+        return "handle_error"
+    else:
+        return "complete"
+
 # Add nodes to workflow
 workflow.add_node("start", start_hotel_workflow)
 workflow.add_node("initial_analyze", analyze_initial_request)
@@ -103,10 +150,17 @@ workflow.add_node("optimize_operations_resources", optimize_operations_resources
 workflow.add_node("analyze_staff_performance_workflow", analyze_staff_performance_workflow)
 workflow.add_node("route_to_specific_operations_node", route_to_specific_operations_node)
 
+# Add apartment workflow nodes
+workflow.add_node("analyze_property_type", analyze_apartment_request)
+workflow.add_node("apartment_search", apartment_search_node)
+workflow.add_node("lease_application", lease_application_node)
+workflow.add_node("maintenance_request", maintenance_request_node)
+workflow.add_node("lease_renewal", lease_renewal_node)
+
 # Define workflow edges with hotel-specific logic
 workflow.add_edge(START, "start")
 workflow.add_edge("start", "initial_analyze")
-workflow.add_edge("initial_analyze", "validate")
+workflow.add_edge("initial_analyze", "analyze_property_type")
 
 # Conditional routing after validation
 def route_after_validation(state: DynamicWorkflowState) -> str:
@@ -146,11 +200,18 @@ def route_after_flow_analysis(state: DynamicWorkflowState) -> str:
         return "complete"
 
 # Add conditional edges
+workflow.add_conditional_edges("analyze_property_type", route_by_property_type)
 workflow.add_conditional_edges("validate", route_after_validation)
 workflow.add_conditional_edges("execute_task", route_after_execution)
 workflow.add_conditional_edges("analyze_flow", route_after_flow_analysis)
 workflow.add_conditional_edges("handle_error", route_after_execution)
 workflow.add_conditional_edges("parallel_execution", route_after_flow_analysis)
+
+# Add apartment workflow conditional edges
+workflow.add_conditional_edges("apartment_search", route_after_apartment_operations)
+workflow.add_conditional_edges("lease_application", route_after_apartment_operations)
+workflow.add_conditional_edges("maintenance_request", route_after_apartment_operations)
+workflow.add_conditional_edges("lease_renewal", route_after_apartment_operations)
 
 # Final edges
 workflow.add_edge("complete", END)

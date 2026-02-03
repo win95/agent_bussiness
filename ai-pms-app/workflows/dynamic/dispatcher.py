@@ -4,16 +4,34 @@ Hotel domain-aware request analysis using LLM.
 Analyzes natural language requests and selects appropriate hotel operations tasks.
 """
 
-from langchain_ollama import ChatOllama
-from langchain_openai import ChatOpenAI
-from langchain_core.prompts import ChatPromptTemplate
+# Import LLM compatibility layer
+from core.langchain_compat import (
+    LANGCHAIN_AVAILABLE, ChatPromptTemplate, RunnableParallel, 
+    warn_if_unavailable, BaseLLM
+)
+
+# Try to import actual LLM implementations
+try:
+    from langchain_ollama import ChatOllama
+    OLLAMA_AVAILABLE = True
+except ImportError:
+    OLLAMA_AVAILABLE = False
+    ChatOllama = None
+
+try:
+    from langchain_openai import ChatOpenAI
+    OPENAI_AVAILABLE = True
+except ImportError:
+    OPENAI_AVAILABLE = False
+    ChatOpenAI = None
+
 from pydantic import BaseModel, Field
 from templates.loader import TemplateLoader
 from typing import Literal, Dict, Optional, Any
-from langchain_core.runnables import RunnableParallel
 from core.config import settings
 import os
 import logging
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +63,84 @@ def get_llm():
 
 llm = get_llm()
 
+def detect_property_type_and_duration(request_text: str) -> Dict[str, Any]:
+    """Intelligent property type detection and duration extraction"""
+    
+    # Extended stay keywords
+    extended_keywords = [
+        "extended stay", "monthly", "long term", "corporate housing",
+        "relocation", "temporary housing", "project assignment", "few weeks",
+        "several weeks", "a month", "couple months"
+    ]
+    
+    # Property-specific keywords
+    apartment_keywords = [
+        "apartment", "unit", "rent", "lease", "tenant", "rental", 
+        "studio", "bedroom", "move-in", "application", "maintenance",
+        "apply for", "looking for apartment", "searching for unit"
+    ]
+    
+    hotel_keywords = [
+        "hotel", "room", "reservation", "booking", "guest", 
+        "check-in", "check-out", "stay", "night", "suite",
+        "book a room", "hotel room", "vacation"
+    ]
+    
+    # Duration extraction patterns
+    duration_patterns = [
+        (r'(\d+)\s*nights?', lambda m: int(m.group(1))),
+        (r'(\d+)\s*weeks?', lambda m: int(m.group(1)) * 7),
+        (r'(\d+)\s*months?', lambda m: int(m.group(1)) * 30),
+        (r'for\s+(\d+)\s*weeks?', lambda m: int(m.group(1)) * 7),
+        (r'for\s+(\d+)\s*months?', lambda m: int(m.group(1)) * 30),
+        (r'(\d+)\s+day', lambda m: int(m.group(1))),
+        (r'a\s+week', lambda m: 7),
+        (r'couple\s+weeks?', lambda m: 14),
+        (r'several\s+weeks?', lambda m: 21),
+        (r'(\d+)-(\d+)\s+weeks?', lambda m: (int(m.group(1)) + int(m.group(2))) * 7 // 2),
+    ]
+    
+    # Extract stay duration
+    stay_duration = None
+    for pattern, processor in duration_patterns:
+        match = re.search(pattern, request_text.lower())
+        if match:
+            try:
+                stay_duration = processor(match)
+            except:
+                continue
+            break
+    
+    # Score-based classification
+    request_lower = request_text.lower()
+    apartment_score = sum(1 for kw in apartment_keywords if kw in request_lower)
+    hotel_score = sum(1 for kw in hotel_keywords if kw in request_lower)
+    extended_score = sum(1 for kw in extended_keywords if kw in request_lower)
+    
+    # Determine property type with extended stay priority
+    property_type = "hotel"  # default
+    extended_stay = False
+    
+    if extended_score > 0:
+        property_type = "apartment"  # Extended stays default to apartment
+        extended_stay = True
+    elif apartment_score > hotel_score:
+        property_type = "apartment"
+    elif stay_duration and stay_duration >= 14:
+        property_type = "apartment"  # 14+ nights qualifies as extended stay
+        extended_stay = True
+    
+    return {
+        "property_type": property_type,
+        "extended_stay": extended_stay,
+        "stay_duration_days": stay_duration,
+        "scores": {
+            "apartment": apartment_score,
+            "hotel": hotel_score,
+            "extended": extended_score
+        }
+    }
+
 class InitialAnalysis(BaseModel):
     """Hotel domain request analysis result"""
     model_config = {"arbitrary_types_allowed": True}
@@ -57,134 +153,159 @@ class InitialAnalysis(BaseModel):
     requires_guests: bool = Field(description="Whether this involves guest operations")
     requires_pricing: bool = Field(description="Whether this involves pricing")
     requires_operations: bool = Field(description="Whether this involves operations analytics")
+    
+    # Property type detection
+    property_type: str = Field(description="Detected property type: hotel, apartment, mixed")
+    extended_stay: bool = Field(description="Whether this is a long-term stay request")
+    stay_duration_days: Optional[int] = Field(description="Estimated stay duration in days")
 
-# Hotel domain specific prompts
-HOTEL_SYSTEM_PROMPT = """
-You are an AI assistant for hotel operations. Analyze guest requests and convert them into structured tasks.
+# Enhanced multi-property system prompt
+ENHANCED_SYSTEM_PROMPT = """
+You are an AI assistant for multi-property operations (Hotel + Apartment). Analyze requests and determine the appropriate property type and task.
 
-Available hotel tasks:
-1. **check_availability** - Check room availability
-   - Parameters: checkin_date, checkout_date, number_of_guests, room_type
-   - Example: "I need a room for this weekend for 2 people"
+PROPERTY TYPE DETECTION:
+1. **HOTEL OPERATIONS** (short-term stays, typically <30 days):
+   - Keywords: "hotel", "room", "reservation", "booking", "guest", "check-in", "check-out", "night", "suite"
+   - Examples: "Book a room for tonight", "Check availability for this weekend"
+   
+2. **APARTMENT OPERATIONS** (long-term stays, typically ≥14 days):
+   - Keywords: "apartment", "unit", "rent", "lease", "tenant", "rental", "studio", "bedroom", "move-in", "application"
+   - Examples: "I need to rent an apartment", "Apply for a lease"
+   
+3. **EXTENDED STAY** (14+ nights, hybrid operations):
+   - Keywords: "extended stay", "monthly", "long term", "corporate housing", "relocation", "temporary housing"
+   - Duration: 14+ nights automatically qualifies as extended stay
+   - Examples: "I need accommodation for 3 weeks", "Monthly corporate housing"
 
-2. **calculate_pricing** - Get room pricing
-   - Parameters: room_id, checkin_date, checkout_date, number_of_guests
-   - Example: "How much is a deluxe room for next week?"
+HOTEL TASKS:
+- check_availability, calculate_pricing, create_reservation
+- modify_reservation, cancel_reservation, guest_services
+- check_in_guest, check_out_guest
 
-3. **create_reservation** - Create booking
-   - Parameters: guest_name, guest_email, guest_phone, room_id, checkin_date, checkout_date, number_of_guests
-   - Example: "Book a deluxe room for John Doe for this weekend"
+APARTMENT TASKS:
+- apartment_search, apply_for_lease, request_maintenance
+- get_lease_details, process_lease_renewal, get_property_occupancy
 
-4. **modify_reservation** - Change existing booking
-   - Parameters: booking_id, modifications
-   - Example: "Change my booking to different dates"
-
-5. **cancel_reservation** - Cancel booking
-   - Parameters: booking_id, reason
-   - Example: "Cancel my booking for next week"
-
-6. **guest_services** - Handle guest service requests
-   - Parameters: service_type, room_number, guest_name, details
-   - Example: "I need towels in room 204"
-
-7. **check_in_guest** - Process guest check-in
-   - Parameters: booking_id, guest_name, identification
-   - Example: "Check in John Doe with booking 12345"
-
-8. **check_out_guest** - Process guest check-out
-   - Parameters: booking_id, room_number, guest_name
-   - Example: "Check out from room 204"
-
-9. **predict_maintenance** - Predictive maintenance analysis
-   - Parameters: equipment_id, location, horizon_days
-   - Example: "Check HVAC maintenance needs for next week"
-
-10. **analyze_quality_metrics** - Quality trend analysis
-   - Parameters: time_period, location
-   - Example: "Analyze quality metrics for this month"
-
-11. **optimize_resources** - Resource optimization recommendations
-   - Parameters: category, timeframe
-   - Example: "Optimize inventory for room supplies"
-
-12. **analyze_staff_performance** - Staff performance analysis
-   - Parameters: employee_id, time_period
-   - Example: "Analyze performance of front desk staff"
-
-Classify the request and extract parameters. Be precise and handle natural language variations.
+FIRST DETERMINE PROPERTY TYPE, THEN SELECT APPROPRIATE TASK.
+Extended stays (14+ nights) should default to apartment operations for better value.
 """
 
 prompt = ChatPromptTemplate.from_messages([
-    ("system", HOTEL_SYSTEM_PROMPT),
+    ("system", ENHANCED_SYSTEM_PROMPT),
     ("human", """
 Request: {request_text}
 Request Source: {request_source}
 Guest Language: {guest_language}
 
-Analyze this hotel request and provide structured output.
+Analyze this multi-property request and provide structured output.
+First determine if it's hotel or apartment related, then select the appropriate task.
 """)
 ])
 
 chain = prompt | llm.with_structured_output(InitialAnalysis) if llm else None
 
 async def analyze_initial_request(state: dict) -> dict:
-    """Analyze initial natural language request and select first hotel task"""
+    """Analyze initial natural language request with property type detection"""
 
+    request_text = state.get("request_text", "")
+    
+    # First, detect property type and duration
+    property_detection = detect_property_type_and_duration(request_text)
+    
     if chain is None:
         logger.warning("LLM not available, using mock analysis")
-        # Enhanced mock response with hotel context
+        # Enhanced mock response with property type detection
         request_text = state.get("request_text", "").lower()
         
-        # Simple keyword-based hotel task selection
-        if "check" in request_text and ("available" in request_text or "room" in request_text):
-            selected_task = "check_availability"
-            hotel_intent = "availability_inquiry"
-        elif "book" in request_text or "reserve" in request_text or "reservation" in request_text:
-            selected_task = "create_reservation"
-            hotel_intent = "booking_request"
-        elif "price" in request_text or "cost" in request_text or "how much" in request_text:
-            selected_task = "calculate_pricing"
-            hotel_intent = "pricing_inquiry"
-        elif "cancel" in request_text:
-            selected_task = "cancel_reservation"
-            hotel_intent = "cancellation_request"
-        elif "change" in request_text or "modify" in request_text:
-            selected_task = "modify_reservation"
-            hotel_intent = "modification_request"
-        elif "maintenance" in request_text or "equipment" in request_text or "hvac" in request_text:
-            selected_task = "predict_maintenance"
-            hotel_intent = "maintenance_request"
-        elif "quality" in request_text or "satisfaction" in request_text or "metrics" in request_text:
-            selected_task = "analyze_quality_metrics"
-            hotel_intent = "quality_analysis_request"
-        elif "optimize" in request_text or "resource" in request_text or "inventory" in request_text:
-            selected_task = "optimize_resources"
-            hotel_intent = "resource_optimization_request"
-        elif "performance" in request_text or "staff" in request_text or "employee" in request_text:
-            selected_task = "analyze_staff_performance"
-            hotel_intent = "staff_performance_request"
-        elif "check" in request_text or "checking in" in request_text:
-            selected_task = "check_in_guest"
-            hotel_intent = "check_in_request"
-        elif "check out" in request_text or "checking out" in request_text:
-            selected_task = "check_out_guest"
-            hotel_intent = "check_out_request"
-        elif "service" in request_text or "need" in request_text or "towel" in request_text:
-            selected_task = "guest_services"
-            hotel_intent = "service_request"
+        # Use property detection results
+        property_type = property_detection["property_type"]
+        extended_stay = property_detection["extended_stay"]
+        stay_duration = property_detection["stay_duration_days"]
+        
+        # Determine task based on property type
+        if property_type == "apartment":
+            # Apartment-specific task selection
+            if "search" in request_text or "available" in request_text or "looking" in request_text:
+                selected_task = "apartment_search"
+                hotel_intent = "apartment_search_request"
+            elif "apply" in request_text or "application" in request_text or "lease" in request_text:
+                selected_task = "lease_application"
+                hotel_intent = "lease_application_request"
+            elif "maintenance" in request_text or "repair" in request_text or "fix" in request_text:
+                selected_task = "maintenance_request"
+                hotel_intent = "maintenance_request"
+            elif "renew" in request_text or "renewal" in request_text or "extend" in request_text:
+                selected_task = "lease_renewal"
+                hotel_intent = "lease_renewal_request"
+            else:
+                selected_task = "apartment_search"
+                hotel_intent = "apartment_general_inquiry"
         else:
-            selected_task = "check_availability"
-            hotel_intent = "general_inquiry"
+            # Hotel task selection (existing logic)
+            if "check" in request_text and ("available" in request_text or "room" in request_text):
+                selected_task = "check_availability"
+                hotel_intent = "availability_inquiry"
+            elif "book" in request_text or "reserve" in request_text or "reservation" in request_text:
+                selected_task = "create_reservation"
+                hotel_intent = "booking_request"
+            elif "price" in request_text or "cost" in request_text or "how much" in request_text:
+                selected_task = "calculate_pricing"
+                hotel_intent = "pricing_inquiry"
+            elif "cancel" in request_text:
+                selected_task = "cancel_reservation"
+                hotel_intent = "cancellation_request"
+            elif "change" in request_text or "modify" in request_text:
+                selected_task = "modify_reservation"
+                hotel_intent = "modification_request"
+            elif "maintenance" in request_text or "equipment" in request_text or "hvac" in request_text:
+                selected_task = "predict_maintenance"
+                hotel_intent = "maintenance_request"
+            elif "quality" in request_text or "satisfaction" in request_text or "metrics" in request_text:
+                selected_task = "analyze_quality_metrics"
+                hotel_intent = "quality_analysis_request"
+            elif "optimize" in request_text or "resource" in request_text or "inventory" in request_text:
+                selected_task = "optimize_resources"
+                hotel_intent = "resource_optimization_request"
+            elif "performance" in request_text or "staff" in request_text or "employee" in request_text:
+                selected_task = "analyze_staff_performance"
+                hotel_intent = "staff_performance_request"
+            elif "check" in request_text or "checking in" in request_text:
+                selected_task = "check_in_guest"
+                hotel_intent = "check_in_request"
+            elif "check out" in request_text or "checking out" in request_text:
+                selected_task = "check_out_guest"
+                hotel_intent = "check_out_request"
+            elif "service" in request_text or "need" in request_text or "towel" in request_text:
+                selected_task = "guest_services"
+                hotel_intent = "service_request"
+            else:
+                selected_task = "check_availability"
+                hotel_intent = "general_inquiry"
+
+        # Determine requirements based on property type
+        if property_type == "apartment":
+            requires_rooms = False  # Apartments use units, not rooms
+            requires_guests = selected_task in ["lease_application", "maintenance_request"]
+            requires_pricing = selected_task in ["apartment_search", "lease_application"]
+            requires_operations = False
+        else:
+            requires_rooms = selected_task in ["check_availability", "calculate_pricing", "create_reservation", "modify_reservation"]
+            requires_guests = selected_task in ["create_reservation", "modify_reservation", "check_in_guest", "check_out_guest", "guest_services"]
+            requires_pricing = selected_task in ["calculate_pricing", "create_reservation"]
+            requires_operations = selected_task in ["predict_maintenance", "analyze_quality_metrics", "optimize_resources", "analyze_staff_performance"]
 
         analysis_data = {
             "selected_task_id": selected_task,
             "action_params": {"raw_request": state.get("request_text")},
             "confidence": 0.85,
             "hotel_intent": hotel_intent,
-            "requires_rooms": selected_task in ["check_availability", "calculate_pricing", "create_reservation", "modify_reservation"],
-            "requires_guests": selected_task in ["create_reservation", "modify_reservation", "check_in_guest", "check_out_guest", "guest_services"],
-            "requires_pricing": selected_task in ["calculate_pricing", "create_reservation"],
-            "requires_operations": selected_task in ["predict_maintenance", "analyze_quality_metrics", "optimize_resources", "analyze_staff_performance"]
+            "requires_rooms": requires_rooms,
+            "requires_guests": requires_guests,
+            "requires_pricing": requires_pricing,
+            "requires_operations": requires_operations,
+            "property_type": property_type,
+            "extended_stay": extended_stay,
+            "stay_duration_days": stay_duration
         }
     else:
         # Real LLM analysis
@@ -204,11 +325,14 @@ async def analyze_initial_request(state: dict) -> dict:
                 "requires_rooms": analysis.requires_rooms,
                 "requires_guests": analysis.requires_guests,
                 "requires_pricing": analysis.requires_pricing,
-                "requires_operations": getattr(analysis, 'requires_operations', False)
+                "requires_operations": getattr(analysis, 'requires_operations', False),
+                "property_type": getattr(analysis, 'property_type', property_detection["property_type"]),
+                "extended_stay": getattr(analysis, 'extended_stay', property_detection["extended_stay"]),
+                "stay_duration_days": getattr(analysis, 'stay_duration_days', property_detection["stay_duration_days"])
             }
         except Exception as e:
             logger.error(f"LLM analysis failed: {e}")
-            # Fallback to mock
+            # Fallback to mock with property detection
             analysis_data = {
                 "selected_task_id": "check_availability",
                 "action_params": {"raw_request": state.get("request_text")},
@@ -217,17 +341,25 @@ async def analyze_initial_request(state: dict) -> dict:
                 "requires_rooms": True,
                 "requires_guests": False,
                 "requires_pricing": False,
-                "requires_operations": False
+                "requires_operations": False,
+                "property_type": property_detection["property_type"],
+                "extended_stay": property_detection["extended_stay"],
+                "stay_duration_days": property_detection["stay_duration_days"]
             }
 
-    # Update state with enhanced hotel context
+    # Update state with enhanced property context
     state["selected_task_id"] = analysis_data["selected_task_id"]
     state["action_params"] = analysis_data["action_params"]
     state["intent"] = analysis_data["hotel_intent"]
     state["confidence"] = analysis_data["confidence"]
     state["workflow_status"] = "analyzed"
     
-    # Add hotel domain metadata
+    # Add property type detection results
+    state["property_type"] = analysis_data["property_type"]
+    state["extended_stay"] = analysis_data["extended_stay"]
+    state["stay_duration_days"] = analysis_data["stay_duration_days"]
+    
+    # Add hotel domain metadata (for hotel workflows)
     state["hotel_context"] = {
         "requires_rooms": analysis_data["requires_rooms"],
         "requires_guests": analysis_data["requires_guests"],
@@ -236,9 +368,18 @@ async def analyze_initial_request(state: dict) -> dict:
         "intent_type": analysis_data["hotel_intent"]
     }
     
-    # Add audit message
+    # Add apartment-specific flags if detected
+    if analysis_data["property_type"] == "apartment":
+        state["requires_leasing"] = True
+        state["workflow_status"] = analysis_data["selected_task_id"].replace("_", "_")
+    
+    # Add audit message with property type context
+    property_icon = "🏨" if analysis_data["property_type"] == "hotel" else "🏢"
+    extended_stay_note = " (Extended Stay)" if analysis_data["extended_stay"] else ""
+    
     state["messages"].append(
-        f"🏨 Hotel Analysis: {analysis_data['hotel_intent']} -> {analysis_data['selected_task_id']} "
+        f"{property_icon} {analysis_data['property_type'].title()} Analysis{extended_stay}: "
+        f"{analysis_data['hotel_intent']} -> {analysis_data['selected_task_id']} "
         f"(confidence: {analysis_data['confidence']:.2f})"
     )
     

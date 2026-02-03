@@ -5,7 +5,7 @@ Handles hotel reservations, apartment leases, and booking management
 """
 
 from typing import TypedDict, Annotated, Optional, List, Dict, Any
-from langchain_core.messages import AnyMessage
+from core.langchain_compat import AnyMessage, warn_if_unavailable
 from langgraph.graph.message import add_messages
 from datetime import datetime
 
