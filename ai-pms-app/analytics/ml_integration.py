@@ -14,7 +14,7 @@ from enum import Enum
 import json
 
 from langchain_core.messages import SystemMessage, HumanMessage
-from langchain_core.language_models import BaseLLM
+from core.langchain_compat import BaseLLM
 
 logger = logging.getLogger(__name__)
 

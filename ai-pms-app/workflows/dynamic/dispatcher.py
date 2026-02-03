@@ -4,13 +4,30 @@ Hotel domain-aware request analysis using LLM.
 Analyzes natural language requests and selects appropriate hotel operations tasks.
 """
 
-from langchain_ollama import ChatOllama
-from langchain_openai import ChatOpenAI
-from langchain_core.prompts import ChatPromptTemplate
+# Import LLM compatibility layer
+from core.langchain_compat import (
+    LANGCHAIN_AVAILABLE, ChatPromptTemplate, RunnableParallel, 
+    warn_if_unavailable, BaseLLM
+)
+
+# Try to import actual LLM implementations
+try:
+    from langchain_ollama import ChatOllama
+    OLLAMA_AVAILABLE = True
+except ImportError:
+    OLLAMA_AVAILABLE = False
+    ChatOllama = None
+
+try:
+    from langchain_openai import ChatOpenAI
+    OPENAI_AVAILABLE = True
+except ImportError:
+    OPENAI_AVAILABLE = False
+    ChatOpenAI = None
+
 from pydantic import BaseModel, Field
 from templates.loader import TemplateLoader
 from typing import Literal, Dict, Optional, Any
-from langchain_core.runnables import RunnableParallel
 from core.config import settings
 import os
 import logging

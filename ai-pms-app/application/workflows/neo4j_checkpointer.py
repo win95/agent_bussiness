@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 import json
 import uuid
 import asyncio
-from langchain_core.runnables import RunnableConfig
+from core.langchain_compat import RunnableConfig, warn_if_unavailable
 from langgraph.checkpoint.base import BaseCheckpointSaver, Checkpoint, CheckpointTuple
 
 from core.neo4j_db import neo4j_manager

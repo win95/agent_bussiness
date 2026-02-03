@@ -3,7 +3,7 @@ from datetime import datetime
 from tools.proteus_wrapper import AsyncProteusWrapper
 from workflows.templates.loader import get_workflow_by_name
 from tools.agent_status_tool import AgentStatusTool
-from langchain_core.messages import SystemMessage
+from core.langchain_compat import SystemMessage, warn_if_unavailable
 from workflows.base.nodes import notification_service
 import uuid
 from typing import List, Dict, Any

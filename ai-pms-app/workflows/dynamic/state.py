@@ -5,9 +5,29 @@ All data for a running workflow thread is stored here with hotel domain context.
 """
 
 from typing import TypedDict, Annotated, Optional, List, Dict, Any
-from langchain_core.messages import AnyMessage
-from langgraph.graph.message import add_messages
 from datetime import datetime
+
+# Import langchain compatibility
+from core.langchain_compat import (
+    LANGCHAIN_AVAILABLE, AnyMessage, warn_if_unavailable
+)
+
+# Try to import langgraph message annotation
+try:
+    from langgraph.graph.message import add_messages
+    LANGGRAPH_AVAILABLE = True
+except ImportError:
+    LANGGRAPH_AVAILABLE = False
+    # Fallback message annotation
+    def add_messages(left: List[AnyMessage], right: List[AnyMessage]) -> List[AnyMessage]:
+        """Fallback message concatenation function"""
+        return (left or []) + (right or [])
+    
+    warn_if_unavailable("LangGraph message annotation")
+
+# Warn about availability
+if not LANGCHAIN_AVAILABLE:
+    warn_if_unavailable("LangChain message types")
 
 class DynamicWorkflowState(TypedDict):
     """Enhanced state for dynamic hotel workflow with domain-specific context"""

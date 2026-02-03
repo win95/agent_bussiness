@@ -9,14 +9,14 @@ from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 from templates.loader import TemplateLoader
 from typing import Literal, Dict
-from langchain_core.runnables import RunnableParallel
+from core.langchain_compat import RunnableParallel, warn_if_unavailable
 
 from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel, Field
 from templates.loader import TemplateLoader
 from typing import Literal, Dict
-from langchain_core.runnables import RunnableParallel
+from core.langchain_compat import RunnableParallel, warn_if_unavailable
 import os
 
 # Configure LLM with fallback to simple mock

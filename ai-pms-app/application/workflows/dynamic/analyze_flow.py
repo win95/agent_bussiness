@@ -5,7 +5,7 @@ Uses LLM to decide next step: continue, switch, parallel, stop, or pending_human
 """
 
 from langchain_ollama import ChatOllama
-from langchain_core.prompts import ChatPromptTemplate
+from core.langchain_compat import ChatPromptTemplate, warn_if_unavailable
 from pydantic import BaseModel, Field
 from typing import Literal, Dict, List
 from typing import Literal

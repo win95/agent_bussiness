@@ -4,7 +4,7 @@ ApartmentTool - Comprehensive tool for apartment and residential property manage
 Provides standalone functionality without ERP dependencies
 """
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Any
 from datetime import datetime, timedelta
 import uuid
 import json

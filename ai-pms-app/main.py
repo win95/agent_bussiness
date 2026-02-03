@@ -111,6 +111,12 @@ async def lifespan(app: FastAPI):
     """Application lifespan management"""
     logger.info("Starting Hotel AI System...")
     
+    # Run startup validation
+    from core.startup_validation import validate_at_startup
+    if not validate_at_startup():
+        logger.error("❌ Startup validation failed. Some features may be limited.")
+        # Continue startup with fallbacks - don't fail completely
+    
     # Setup LangSmith tracing
     if settings.LANGCHAIN_TRACING_V2:
         import os
@@ -724,10 +730,10 @@ async def serve_frontend(full_path: str):
 if __name__ == "__main__":
     import uvicorn
     
-    # Run the application
+    # Run the application (accessible from local network)
     uvicorn.run(
         "main:app",
-        host="0.0.0.0",
+        host="0.0.0.0",  # Bind to all interfaces
         port=8000,
         reload=True,
         log_level="info"

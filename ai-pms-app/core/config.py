@@ -7,6 +7,10 @@ Uses Pydantic BaseSettings for type-safe, environment-based configuration.
 from pydantic_settings import BaseSettings
 from pydantic import Field
 from typing import Literal, Optional
+import logging
+
+# Check langchain compatibility early
+logger = logging.getLogger(__name__)
 
 class Settings(BaseSettings):
     """
@@ -166,6 +170,19 @@ class Settings(BaseSettings):
     )
     LANGCHAIN_PROJECT: str = "pr-aching-adrenalin-19"
     LANGCHAIN_ENDPOINT: str = "https://api.smith.langchain.com"
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        # Check langchain compatibility
+        try:
+            from core.langchain_compat import get_langchain_info
+            langchain_info = get_langchain_info()
+            if not langchain_info["available"]:
+                logger.warning(f"langchain_core not available: {langchain_info}")
+            else:
+                logger.info(f"langchain_core version {langchain_info['version']} loaded")
+        except Exception as e:
+            logger.error(f"Failed to check langchain compatibility: {e}")
 
     class Config:
         env_file = ".env"
