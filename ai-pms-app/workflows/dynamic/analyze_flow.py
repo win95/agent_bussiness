@@ -29,7 +29,7 @@ prompt = ChatPromptTemplate.from_messages([
     ("human", prompt_config["human"])
 ])
 
-chain = prompt | llm.with_structured_output(FlowDecision)
+chain = prompt | llm.with_structured_output(FlowDecision) if llm else None
 
 async def analyze_flow(state: dict) -> dict:
     """Analyze completed tasks and decide next action"""

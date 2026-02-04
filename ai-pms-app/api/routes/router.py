@@ -1,7 +1,7 @@
 # app/api/routes/router.py
 from fastapi import APIRouter
 from . import (
-    dynamic,
+    # dynamic,  # Temporarily disabled - causes circular import
     integrations,
     # staff_management,  # Temporarily disabled due to initialization issues
     # admin,  # Temporarily disabled due to missing dependencies
@@ -18,7 +18,7 @@ dashboard_router = None
 router = APIRouter()
 
 # Include API routes
-router.include_router(dynamic.router, prefix="/dynamic", tags=["Dynamic AI Request"])
+# router.include_router(dynamic.router, prefix="/dynamic", tags=["Dynamic AI Request"])  # Temporarily disabled
 router.include_router(integrations.router, prefix="/integrations", tags=["Communication Integrations"])
 # router.include_router(staff_management.router, prefix="/api/staff", tags=["Staff Management"])  # Temporarily disabled
 # router.include_router(admin.router, prefix="/api/admin", tags=["System Administration"])  # Temporarily disabled

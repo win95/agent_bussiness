@@ -1,0 +1,11 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hotel-ai-app"
+version = "1.0.0"
+description = "Hotel AI System - Multi-Property Intelligent Operations Platform"
+
+[tool.setuptools]
+packages = ["app", "api", "core", "models", "workflows", "business_tools", "tools", "agents", "integrations", "templates"]

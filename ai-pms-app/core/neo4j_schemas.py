@@ -103,15 +103,12 @@ class NodeFactory:
     @staticmethod
     def create_agent_node(
         id: str,
-        erp_agent_id: str,
-        erp_type: str,
         name: str,
         group_names: List[str],
         permissions: List[str],
         status: AgentStatus = AgentStatus.OFFLINE,
         current_task_id: Optional[str] = None,
         last_active_at: Optional[datetime] = None,
-        last_sync_at: Optional[datetime] = None,
         created_at: Optional[datetime] = None,
         updated_at: Optional[datetime] = None
     ) -> Dict[str, Any]:
@@ -121,15 +118,12 @@ class NodeFactory:
             "labels": ["Agent"],
             "properties": {
                 "id": id,
-                "erp_agent_id": erp_agent_id,
-                "erp_type": erp_type,
                 "name": name,
                 "group_names": json.dumps(group_names),
                 "permissions": json.dumps(permissions),
                 "status": status.value,
                 "current_task_id": current_task_id,
                 "last_active_at": last_active_at.isoformat() if last_active_at else None,
-                "last_sync_at": last_sync_at.isoformat() if last_sync_at else now.isoformat(),
                 "created_at": created_at.isoformat() if created_at else now.isoformat(),
                 "updated_at": updated_at.isoformat() if updated_at else now.isoformat()
             }

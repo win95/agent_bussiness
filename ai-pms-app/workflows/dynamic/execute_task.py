@@ -8,10 +8,10 @@ import logging
 from typing import Dict, Any, Optional
 from datetime import datetime, timedelta
 
-from tools.tool_registry import tool_registry
-from templates.loader import TemplateLoader
-from core.confirmation.confirmation_manager import confirmation_manager
-from core.confirmation.risk_assessment import RiskAssessment
+# from tools.tool_registry import tool_registry  # Temporarily disabled
+# from templates.loader import TemplateLoader  # Temporarily disabled
+# from core.confirmation.confirmation_manager import confirmation_manager  # Temporarily disabled
+# from core.confirmation.risk_assessment import RiskAssessment  # Temporarily disabled
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ async def execute_task(state: dict) -> dict:
     
     # Auto assign agent if configured
     if task_config.get("auto_assign_agent", False):
-        from business_tools.agent_tool import AgentTool
+        # from business_tools.agent_tool import AgentTool  # Temporarily disabled
         agent_tool = AgentTool()
         await agent_tool.assign(task_config, state)
     

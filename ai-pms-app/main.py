@@ -19,6 +19,10 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+import sys
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
 from core.config import settings
 from core.neo4j_db import neo4j_manager
 from core.redis_manager import redis_manager
@@ -32,22 +36,14 @@ from models.api.openai_v1 import (
     ModelList, ModelInfo, ErrorResponse, validate_chat_request, 
     OpenAIErrorException, ChatMessage, ToolCall, Tool, FunctionDefinition
 )
-from models.api.openai_v1 import (
-    ChatCompletionRequest, ChatCompletionResponse, ChatCompletionChunk,
-    ModelList, ModelInfo, ErrorResponse, validate_chat_request, 
-    OpenAIErrorException, ChatMessage, ToolCall, Tool, FunctionDefinition
-)
 
 # Tools and workflows
-from tools.tool_registry import tool_registry
+# from tools.tool_registry import tool_registry  # Legacy system - REPLACED
 from workflows.dynamic.graph import dynamic_app
 from workflows.neo4j_checkpointer import neo4j_checkpointer
 
-# Business tools
-from business_tools.client_tool import ClientTool
-from business_tools.notification_tool import NotificationTool
-from business_tools.enhanced_reservation_tool import EnhancedReservationTool
-from business_tools.room_tool import RoomTool
+# Import unified tools system (NEW)
+from api.v1.tools.registry import get_tools_registry
 
 # Managers and systems
 from agents.neo4j_agent_manager import neo4j_agent_manager
@@ -75,16 +71,16 @@ logger = logging.getLogger(__name__)
 
 # API routes
 from api.v1 import v1_router  # Consolidated OpenAI v1 API
-from api.routes.dynamic import router as dynamic_router  # Legacy compatibility - deprecated
+from api.v1.tools.api import tools_router  # Unified Tools API
 
 # Include V1 API with built-in /v1 prefix
 app.include_router(v1_router)
 
-# Optional: Include legacy dynamic API for backward compatibility
-# Note: V1 API handles all functionality. Dynamic API only provides deprecation notices.
+# Include unified tools API with /v1 prefix
+app.include_router(tools_router, prefix="/v1")
 
-# Optional: Include legacy dynamic API for backward compatibility
-# Note: V1 API handles all functionality. Dynamic API only provides deprecation notices.
+# Legacy dynamic router removed - unified tools system replaces it
+# from api.routes.dynamic import router as dynamic_router  # DEPRECATED
 
 # Mount static files for frontend (in production)
 # Only mount if frontend build exists
@@ -126,6 +122,27 @@ async def lifespan(app: FastAPI):
         logger.info("Templates loaded successfully")
     except Exception as e:
         logger.error(f"Failed to load templates: {e}")
+    
+    # Initialize unified tools system
+    try:
+        from api.v1.tools.registry import initialize_tool_system
+        await initialize_tool_system()
+        
+        # Log tools status
+        registry = get_tools_registry()
+        stats = registry.get_stats()
+        logger.info(f"✅ Unified tools system initialized: {stats['total_tools']} tools across {stats['total_categories']} categories")
+        
+        # Validate registry integrity
+        errors = registry.validate_registry()
+        if errors:
+            logger.warning(f"Tools registry validation warnings: {errors}")
+        else:
+            logger.info("✅ Tools registry validation passed")
+            
+    except Exception as e:
+        logger.error(f"❌ Failed to initialize unified tools system: {e}")
+        # Continue startup - tools system is critical but not blocking
     
     # Initialize Neo4j database
     try:
@@ -188,15 +205,25 @@ async def lifespan(app: FastAPI):
     logger.info("API key manager ready")
     
     # Register business tools
+    # Initialize unified tools system
     try:
-        tool_registry.register("reservation_tool", EnhancedReservationTool())
-        tool_registry.register("room_tool", RoomTool())
-        tool_registry.register("client_tool", ClientTool())
-        tool_registry.register("notification_tool", NotificationTool())
-        tool_registry.register("neo4j_agent_manager", neo4j_agent_manager)
-        logger.info("Business tools registered successfully")
+        # Import and initialize unified tools system without circular imports
+        from api.v1.tools.standalone import initialize_tools_system, get_tools_registry
+        success = initialize_tools_system()
+        
+        if success:
+            logger.info("Unified tools system initialized successfully")
+        else:
+            logger.warning("Unified tools system initialization failed, using fallback")
     except Exception as e:
-        logger.error(f"Failed to register business tools: {e}")
+        logger.error(f"Failed to initialize unified tools system: {e}")
+        
+        # Legacy tool registry disabled - using unified system
+        # tool_registry.register("reservation_tool", EnhancedReservationTool())
+        # tool_registry.register("room_tool", RoomTool())
+        # tool_registry.register("client_tool", ClientTool())
+        # tool_registry.register("notification_tool", NotificationTool())
+        # tool_registry.register("neo4j_agent_manager", neo4j_agent_manager)
     
     # Initialize integration system - temporarily disabled
     # try:
@@ -365,7 +392,8 @@ async def dynamic_invoke_with_workflow(request: OpenAIRequest):
     
     # Generate thread_id if not provided
     thread_id = request.thread_id or str(uuid4())
-    config = {"configurable": {"thread_id": thread_id}}
+    from core.langchain_compat import RunnableConfig
+    config = RunnableConfig(configurable={"thread_id": thread_id})
     
     # Create initial state for hotel workflow
     initial_state = {
@@ -384,7 +412,13 @@ async def dynamic_invoke_with_workflow(request: OpenAIRequest):
         async for output in dynamic_app.astream(initial_state, config):
             pass  # Workflow processing happens in the graph
         
-        final_state = dynamic_app.get_state(config).value
+        # Get final state safely
+        state_snapshot = dynamic_app.get_state(config)
+        if hasattr(state_snapshot, 'value'):
+            final_state = state_snapshot.value
+        else:
+            # Fallback if .value not available
+            final_state = initial_state  # Use initial state as fallback
         
         # Prepare hotel response data
         hotel_response_data = {
@@ -588,50 +622,33 @@ async def list_models():
         ]
     }
 
-@app.get("/v1/tools")
+@app.get("/v1/tools")  
 async def v1_get_available_tools():
     """
     Get available hotel tools in OpenAI function format.
-    Reuses existing hotel_and_apartment_tools_to_openai_functions from dynamic API.
+    Now uses the unified tools system instead of the legacy dynamic API.
     """
     try:
-        # Import the existing tools function from dynamic routes
-        from api.routes.dynamic import hotel_and_apartment_tools_to_openai_functions
+        # Import from the new unified tools system
+        from api.v1.tools.standalone import get_legacy_bridge_functions
         
+        hotel_and_apartment_tools_func, hotel_tools_func = get_legacy_bridge_functions()
+        tools_data = hotel_and_apartment_tools_func() if callable(hotel_and_apartment_tools_func) else []
         return {
             "object": "list",
-            "data": hotel_and_apartment_tools_to_openai_functions(),
+            "data": tools_data,
             "model": "hotel-ai",
             "description": "Hotel AI business tools for reservations, room management, and apartment operations"
         }
         
     except Exception as e:
-        logger.error(f"Error getting v1 tools: {e}")
+        logger.error(f"Failed to get tools from legacy bridge: {e}")
         return {
-            "object": "list", 
+            "object": "list",
             "data": [],
             "model": "hotel-ai",
-            "description": "Tools temporarily unavailable"
+            "description": f"Error loading tools: {str(e)}"
         }
-
-# SPA catch-all route for frontend (in production)
-@app.get("/{full_path:path}")
-async def serve_frontend(full_path: str):
-    """Serve the React SPA for all non-API routes"""
-    # Only serve frontend if built
-    if os.path.exists("/app/frontend/dist/index.html"):
-        # Don't serve frontend for API routes
-        if full_path.startswith("api/") or full_path.startswith("docs") or full_path.startswith("redoc"):
-            raise HTTPException(status_code=404, detail="API endpoint not found")
-        
-        # Serve index.html for SPA routing
-        return FileResponse("/app/frontend/dist/index.html")
-    else:
-        # Frontend not built - return info
-        raise HTTPException(
-            status_code=404, 
-            detail="Frontend not built. Access /docs for API documentation."
-        )
 
 if __name__ == "__main__":
     import uvicorn

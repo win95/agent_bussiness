@@ -1,0 +1,50 @@
+# app/business_tools/agent_tool.py
+"""
+AgentTool - Manages agent assignment and status
+Uses Neo4j graph database for agent operations (PostgreSQL removed)
+"""
+
+from agents.neo4j_agent_manager import neo4j_agent_manager
+from typing import List, Dict, Optional
+import logging
+
+logger = logging.getLogger(__name__)
+
+class AgentTool:
+    """Manages agent assignment and status tracking using Neo4j"""
+
+    async def find_ready(self, group: str) -> List[Dict]:
+        """Find ready agents in group"""
+        try:
+            agents = await neo4j_agent_manager.find_ready_agents(group, limit=5)
+            return [{"id": agent["id"], "name": agent["name"]} for agent in agents]
+        except Exception as e:
+            logger.error(f"Failed to find ready agents for group {group}: {e}")
+            return []
+
+    async def assign(self, task_config: Dict, state: Dict) -> bool:
+        """Assign ready agent to task"""
+        if not task_config.get("auto_assign_agent"):
+            return False
+
+        agents = await self.find_ready(task_config["required_group"])
+        if not agents:
+            state["pending_human"] = True
+            state["pending_reason"] = f"No available agent in {task_config['required_group']}"
+            return False
+
+        agent = agents[0]
+        state["assigned_agent_id"] = agent["id"]
+        state["assigned_agent_name"] = agent["name"]
+        await self.set_status(agent["id"], "busy", state.get("thread_id"))
+        return True
+
+    async def set_status(self, agent_id: str, status: str, task_id: Optional[str] = None):
+        """Update agent status"""
+        try:
+            from core.neo4j_schemas import AgentStatus
+            agent_status = AgentStatus(status.lower())
+            await neo4j_agent_manager.update_agent_status(agent_id, agent_status, task_id)
+            logger.info(f"Set agent {agent_id} status to {status}")
+        except Exception as e:
+            logger.error(f"Failed to set agent status {agent_id} to {status}: {e}")

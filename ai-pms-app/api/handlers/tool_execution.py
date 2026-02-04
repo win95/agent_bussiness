@@ -12,9 +12,9 @@ from uuid import uuid4
 from models.api.openai_v1 import (
     ToolCall, FunctionCall, ChatMessage, OpenAIException, OpenAIError
 )
-from tools.tool_registry import tool_registry
+from api.v1.tools.standalone import get_tools_registry
 from workflows.dynamic.state import DynamicWorkflowState
-from agents.neo4j_agent_manager import neo4j_agent_manager
+from application.agents.neo4j_agent_manager import neo4j_agent_manager
 from core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -28,7 +28,7 @@ class ToolExecutionEngine:
     """
     
     def __init__(self):
-        self.tool_registry = tool_registry
+        self.tool_registry = get_tools_registry()
         self.agent_manager = neo4j_agent_manager
         self.logger = logger
     
@@ -266,11 +266,11 @@ class ToolExecutionEngine:
                 
                 if ready_agents:
                     agent_info = ready_agents[0]
-                    agent_id = agent_info.get('erp_agent_id')
+                    agent_id = agent_info.get('id')
                     
                     # Assign agent to task
                     await self.agent_manager.assign_agent_to_task(
-                        agent_id, f"tool_execution_{thread_id}", context
+                        agent_id, f"tool_execution_{thread_id}", "medium", context
                     )
                     
                     return agent_id

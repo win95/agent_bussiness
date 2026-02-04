@@ -21,13 +21,6 @@ class Settings(BaseSettings):
     DEBUG: bool = Field(default=False, description="Debug mode flag")
     ENVIRONMENT: Literal["development", "staging", "production"] = Field(default="development", description="Environment type")
     
-    # ERP Configuration
-    ERP_TYPE: Literal["tryton", "erpnext"] = Field(default="tryton", description="Type of ERP backend")
-    
-    # ERPNext settings
-    ERPNEXT_URL: str = Field(default="", description="ERPNext site URL (e.g., https://your-site.erpnext.com)")
-    ERPNEXT_API_KEY: str = Field(default="", description="ERPNext API key")
-    ERPNEXT_API_SECRET: str = Field(default="", description="ERPNext API secret")
     
     # Neo4j Graph Database Configuration
     NEO4J_URI: str = Field(default="bolt://localhost:7687", description="Neo4j connection URI for graph database")
@@ -115,6 +108,7 @@ class Settings(BaseSettings):
     class Config:
         env_file = ".env"
         case_sensitive = True
+        extra = "ignore"  # Allow extra fields to be ignored during migration
 
 # Create global settings instance
 settings = Settings()
