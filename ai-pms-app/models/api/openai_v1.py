@@ -269,12 +269,17 @@ def validate_chat_request(request: ChatCompletionRequest) -> None:
                     )
 
 
-# OpenAI Error Exception
+# OpenAI Exception
+class OpenAIException(Exception):
+    """OpenAI base exception"""
+    pass
+
+# OpenAI Error Exception  
 class OpenAIErrorException(Exception):
-    """Custom exception for OpenAI API errors"""
-    def __init__(self, message: str, error_type: str = "invalid_request_error", param: Optional[str] = None, code: Optional[str] = None):
+    """OpenAI API error exception"""
+    def __init__(self, message: str, type: str = "api_error", param: str = None, code: str = None):
         self.message = message
-        self.type = error_type
+        self.type = type
         self.param = param
         self.code = code
         super().__init__(message)

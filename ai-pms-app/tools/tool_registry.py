@@ -189,6 +189,11 @@ class ToolRegistry:
     def list_metadata(cls) -> Dict[str, ToolMetadata]:
         """Return all tool metadata"""
         return cls._tools.copy()
+    
+    @classmethod
+    def get_all_tools(cls) -> Dict[str, Any]:
+        """Alias for list_all for compatibility with v1 API"""
+        return cls.list_all()
 
     @classmethod
     def reload(cls, force: bool = False) -> bool:

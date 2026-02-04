@@ -74,15 +74,16 @@ app = FastAPI(
 logger = logging.getLogger(__name__)
 
 # API routes
-from api.v1_router import v1_router  # Primary API - OpenAI v1 compatible
+from api.v1 import v1_router  # Consolidated OpenAI v1 API
 from api.routes.dynamic import router as dynamic_router  # Legacy compatibility - deprecated
 
-# Include V1 API as primary
-app.include_router(v1_router)  # Clean OpenAI v1 API with built-in /v1 prefix
+# Include V1 API with built-in /v1 prefix
+app.include_router(v1_router)
 
-# Include deprecated dynamic API for backward compatibility
-app.include_router(dynamic_router, prefix="/api")  # Legacy endpoints with deprecation warnings
+# Optional: Include legacy dynamic API for backward compatibility
+# Note: V1 API handles all functionality. Dynamic API only provides deprecation notices.
 
+# Optional: Include legacy dynamic API for backward compatibility
 # Note: V1 API handles all functionality. Dynamic API only provides deprecation notices.
 
 # Mount static files for frontend (in production)

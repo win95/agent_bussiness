@@ -157,7 +157,7 @@ def check_api_endpoints() -> Dict[str, Any]:
     """Check API endpoint readiness"""
     try:
         from api.routes.dynamic import hotel_and_apartment_tools_to_openai_functions
-        from api.v1_router import v1_router
+        from api.v1.router import v1_router
         
         # Count available tools
         tools = hotel_and_apartment_tools_to_openai_functions()
