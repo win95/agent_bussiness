@@ -184,6 +184,7 @@ class ChatCompletionResponse(BaseModel):
     usage: Optional[ChatCompletionUsage] = None
     system_fingerprint: Optional[str] = Field(default_factory=lambda: f"fp_{random.getrandbits(128):032x}")
     service_tier: Optional[str] = "default"
+    thread_id: Optional[str] = None  # Thread ID for conversation tracking
     
     # Hotel-specific extensions (maintained for compatibility)
     hotel_metadata: Optional[Dict[str, Any]] = None
