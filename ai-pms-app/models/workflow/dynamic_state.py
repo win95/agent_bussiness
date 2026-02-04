@@ -110,13 +110,13 @@ class DynamicWorkflowState(TypedDict):
     data_retention_days: Annotated[int, "Days to retain workflow data"]
     
     # Notifications
-    notification_preferences: Annotated[Dict[str, Any]]
+    notification_preferences: Annotated[Dict[str, Any], "User notification preferences"]
     alert_channels: Annotated[List[str], "Active alert channels"]
     last_notification: Optional[Dict[str, Any]]
     
     # Session management
     thread_id: Annotated[str, "Associated conversation thread"]
-    session_context: Annotated[Dict[str, Any]]
+    session_context: Annotated[Dict[str, Any], "Session context data"]
     user_id: Optional[str]
     user_preferences: Optional[Dict[str, Any]]
     
@@ -137,8 +137,8 @@ class DynamicWorkflowState(TypedDict):
 def create_default_state(
     request_text: str, 
     request_source: str = "client", 
-    guest_language: str = "en"
-    property_type: str = "hotel"
+    guest_language: str = "en",
+    property_type: str = "hotel",
     is_extended_stay: bool = False,
     stay_duration: Optional[int] = None
 ) -> DynamicWorkflowState:

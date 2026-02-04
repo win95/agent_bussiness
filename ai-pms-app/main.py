@@ -5,22 +5,20 @@ Consolidated version that includes all functionality from multiple entry points.
 """
 
 import asyncio
-import logging
-from contextlib import asynccontextmanager
-from typing import Optional, Dict, Any, List, Union, Literal
-from uuid import uuid4
-import time
 import json
+import logging
 import re
+import time
+from contextlib import asynccontextmanager
+from typing import Any, Dict, List, Literal, Optional, Union
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
-from pydantic import ValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse, FileResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-# Core imports
 from core.config import settings
 from core.neo4j_db import neo4j_manager
 from core.redis_manager import redis_manager
@@ -76,22 +74,16 @@ app = FastAPI(
 logger = logging.getLogger(__name__)
 
 # API routes
-from api.routes import router as api_router
-# from api.routes.v1 import v1_router  # OpenAI v1 compatible routes - temporarily disabled
-# from api.middleware.openai_errors import openai_exception_handler  # OpenAI error handling - temporarily disabled
+from api.v1_router import v1_router  # Primary API - OpenAI v1 compatible
+from api.routes.dynamic import router as dynamic_router  # Legacy compatibility - deprecated
 
-# Replace old dynamic API with new OpenAI v1 compatible API
-from api.v1_router import v1_router
+# Include V1 API as primary
 app.include_router(v1_router)  # Clean OpenAI v1 API with built-in /v1 prefix
-# app.include_router(api_router, prefix="/api")  # REMOVE - old dynamic API deprecated
-# app.include_router(integration_routes)  # Temporarily disabled
 
-# Add OpenAI exception handler - temporarily disabled
-# app.add_exception_handler(Exception, openai_exception_handler)
+# Include deprecated dynamic API for backward compatibility
+app.include_router(dynamic_router, prefix="/api")  # Legacy endpoints with deprecation warnings
 
-# Import confirmation processing routes - temporarily disabled
-# from api.routes.confirmation import router as confirmation_router
-# app.include_router(confirmation_router)
+# Note: V1 API handles all functionality. Dynamic API only provides deprecation notices.
 
 # Mount static files for frontend (in production)
 # Only mount if frontend build exists
@@ -503,28 +495,10 @@ async def health_check():
             "timestamp": time.time()
         }
 
-@app.post("/api/dynamic/invoke")
-async def openai_compatible_invoke(request: OpenAIRequest):
-    """OpenAI-compatible chat completion endpoint using hotel workflow engine"""
-    
-    # Convert OpenAI format to internal format
-    hotel_request = convert_openai_to_hotel_request(request)
-    
-    # Generate thread_id if not provided
-    thread_id = request.thread_id or str(uuid4())
-    config = {"configurable": {"thread_id": thread_id}}
-    
-    # Create initial state for hotel workflow
-    initial_state = {
-        "request_text": hotel_request.request_text,
-        "request_source": hotel_request.request_source,
-        "guest_language": hotel_request.guest_language,
-        "action_params": hotel_request.additional_params or {},
-        "messages": [f"OpenAI request received: {hotel_request.request_text}"],
-        "workflow_status": "received",
-        "thread_id": thread_id,
-        "openai_messages": [msg.dict() for msg in request.messages]
-    }
+# Note: All API endpoints are now handled by routers:
+# - V1 API: /v1/* endpoints (primary implementation)
+# - Dynamic API: /api/dynamic/* endpoints (deprecated compatibility layer)
+# See the imports and router includes above.
     
     try:
         # Execute hotel workflow
@@ -563,109 +537,40 @@ async def openai_compatible_invoke(request: OpenAIRequest):
             usage=None
         )
 
-@app.post("/api/dynamic/chat/completions")
-async def openai_chat_completions(request: OpenAIRequest):
-    """Alternative OpenAI-compatible endpoint following standard /v1/chat/completions format"""
-    return await openai_compatible_invoke(request)
+# Note: All API endpoints are now handled by routers:
+# - V1 API: /v1/* endpoints (primary implementation) 
+# - Dynamic API: /api/dynamic/* endpoints (deprecated compatibility layer)
+# See the imports and router includes above.
+# SPA catch-all route for frontend (in production)
+@app.get("/{full_path:path}")
+async def serve_frontend(full_path: str):
+    """Serve React SPA for all non-API routes"""
+    # Only serve frontend if built
+    if os.path.exists("/app/frontend/dist/index.html"):
+        # Don't serve frontend for API routes
+        if full_path.startswith("api/") or full_path.startswith("docs") or full_path.startswith("redoc"):
+            raise HTTPException(status_code=404, detail="API endpoint not found")
+        
+        # Serve index.html for SPA routing
+        return FileResponse("/app/frontend/dist/index.html")
+    else:
+        # Frontend not built - return info
+        raise HTTPException(
+            status_code=404, 
+            detail="Frontend not built. Access /docs for API documentation."
+        )
 
-# V1 Chat Completions Endpoint (based on dynamic workflow)
-@app.post("/v1/chat/completions", 
-          response_model=Union[ChatCompletionResponse, ErrorResponse],
-          responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}})
-async def v1_chat_completions(request: ChatCompletionRequest):
-    """
-    OpenAI v1 chat completions using existing dynamic workflow engine.
-    Converts v1 format to existing OpenAI format and reuses proven dynamic workflow logic.
-    """
+if __name__ == "__main__":
+    import uvicorn
     
-    try:
-        # Validate v1 request
-        validate_chat_request(request)
-        
-        # Convert v1 format to existing OpenAI format
-        existing_request = convert_v1_to_existing_openai_request(request)
-        
-        # Reuse existing dynamic workflow logic
-        dynamic_response, hotel_metadata = await dynamic_invoke_with_workflow(existing_request)
-        
-        # Convert dynamic response to v1 format
-        from models.api.openai_v1 import ChatCompletionChoice, ChatCompletionUsage, ChatMessage
-        
-        # Convert choices
-        v1_choices = []
-        for choice in dynamic_response.choices:
-            # Handle role type conversion with proper typing
-            role: Literal["system", "user", "assistant", "developer", "function", "tool"] = "assistant"
-            if choice.message.role in ["system", "user", "assistant", "developer", "function", "tool"]:
-                role = choice.message.role  # type: ignore
-            
-            # Handle finish reason type conversion with proper typing
-            finish_reason: Optional[Literal["stop", "length", "tool_calls", "content_filter", "function_call", "max_tokens"]] = "stop"
-            if choice.finish_reason in ["stop", "length", "tool_calls", "content_filter", "function_call", "max_tokens"]:
-                finish_reason = choice.finish_reason  # type: ignore
-            
-            v1_choices.append(ChatCompletionChoice(
-                index=choice.index,
-                message=ChatMessage(
-                    role=role,
-                    content=choice.message.content
-                ),
-                finish_reason=finish_reason
-            ))
-        
-        # Convert usage if available
-        v1_usage = None
-        if dynamic_response.usage:
-            v1_usage = ChatCompletionUsage(
-                prompt_tokens=dynamic_response.usage.prompt_tokens,
-                completion_tokens=dynamic_response.usage.completion_tokens,
-                total_tokens=dynamic_response.usage.total_tokens
-            )
-        
-        return ChatCompletionResponse(
-            id=dynamic_response.id,
-            created=dynamic_response.created,
-            model=dynamic_response.model,
-            choices=v1_choices,
-            usage=v1_usage,
-            hotel_metadata=hotel_metadata
-        )
-        
-    except ValidationError as e:
-        logger.error(f"V1 validation error: {e}")
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "error": {
-                    "message": f"Invalid request: {str(e)}",
-                    "type": "invalid_request_error"
-                }
-            }
-        )
-    except OpenAIErrorException as e:
-        logger.error(f"V1 OpenAI API error: {e.message}")
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "error": {
-                    "message": e.message,
-                    "type": e.type,
-                    "param": e.param,
-                    "code": e.code
-                }
-            }
-        )
-    except Exception as e:
-        logger.error(f"V1 unexpected error: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "error": {
-                    "message": "Internal server error",
-                    "type": "internal_server_error"
-                }
-            }
-        )
+    # Run application (accessible from local network)
+    uvicorn.run(
+        "main:app",
+        host="0.0.0.0",  # Bind to all interfaces
+        port=8000,
+        reload=True,
+        log_level="info"
+    )
 
 @app.get("/v1/models")
 async def list_models():

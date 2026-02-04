@@ -17,8 +17,8 @@ services:
     image: neo4j:5.15-community
     container_name: ai-pms-neo4j
     environment:
-      - NEO4J_AUTH: neo4j/hotel_ai_password_2024
-      - NEO4J_PLUGINS="[\"apoc\", \"graph-data-science\"]"
+      - NEO4J_AUTH=neo4j/hotel_ai_password_2024
+      - NEO4J_PLUGINS=["apoc","graph-data-science"]
     ports:
       - "7474:7474"
       - "7687:7687"
