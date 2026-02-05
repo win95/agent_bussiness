@@ -192,11 +192,16 @@ class UnifiedToolRegistry:
     
     def get_openai_tools(self, property_type: Optional[str] = None, category: Optional[str] = None) -> List[Dict[str, Any]]:
         """Generate OpenAI-compatible tool schemas"""
-        tools = self.get_tools(property_type=property_type, category=category)
+        # Get filtered tools based on property type or category
+        if property_type:
+            tools_dict = self.get_tools_by_property_type(PropertyType(property_type))
+        elif category:
+            tools_dict = self.get_tools_by_category(category)
+        else:
+            tools_dict = self.get_all_tools()
         
         openai_schemas = []
-        for tool_name in tools:
-            tool = self.get_tool(tool_name)
+        for tool_name, tool in tools_dict.items():
             if tool:
                 openai_schemas.append(tool.to_openai_schema())
         

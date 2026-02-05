@@ -34,16 +34,38 @@ class Neo4jManager:
             )
     
     async def connect(self):
-        """Initialize the Neo4j connection"""
-        if self._driver is None:
-            self._driver = AsyncGraphDatabase.driver(
-                settings.NEO4J_URI,
-                auth=(settings.NEO4J_USERNAME, settings.NEO4J_PASSWORD),
-                max_connection_lifetime=3600,
-                max_connection_pool_size=50,
-                connection_acquisition_timeout=60
-            )
-        return await self.verify_connectivity()
+        """Initialize the Neo4j connection with validation"""
+        try:
+            # Check if existing driver is available and healthy
+            if self._driver is not None:
+                try:
+                    # Verify existing connection is still valid
+                    await self.verify_connectivity()
+                    return True
+                except Exception:
+                    # Connection is broken, close it and create a new one
+                    try:
+                        await self._driver.close()
+                    except Exception:
+                        pass  # Ignore errors during cleanup
+                    self._driver = None
+            
+            # Create new driver if needed
+            if self._driver is None:
+                self._driver = AsyncGraphDatabase.driver(
+                    settings.NEO4J_URI,
+                    auth=(settings.NEO4J_USERNAME, settings.NEO4J_PASSWORD),
+                    max_connection_lifetime=3600,
+                    max_connection_pool_size=50,
+                    connection_acquisition_timeout=60
+                )
+            
+            return await self.verify_connectivity()
+            
+        except Exception as e:
+            logger.error(f"Failed to connect to Neo4j: {e}")
+            self._driver = None
+            raise
     
     def get_session(self, database: Optional[str] = None):
         """

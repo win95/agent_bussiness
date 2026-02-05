@@ -498,8 +498,9 @@ async def health_check():
         neo4j_status = "connected"
         try:
             await neo4j_manager.get_session().run("RETURN 1")
-        except:
+        except Exception as e:
             neo4j_status = "disconnected"
+            logger.error(f"Neo4j connection failed: {e}")
         
         # Check Graphiti
         graphiti_status = "available" if graphiti_manager.available else "unavailable"
@@ -509,8 +510,9 @@ async def health_check():
         try:
             # Try to get stats to check connection
             await redis_manager.get_stats()
-        except:
+        except Exception as e:
             redis_status = "disconnected"
+            logger.error(f"Redis connection failed: {e}")
         
         return {
             "status": "healthy",

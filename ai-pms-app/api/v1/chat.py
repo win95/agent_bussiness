@@ -401,6 +401,9 @@ async def chat_completions(request: ChatCompletionRequest) -> ChatCompletionResp
         # Validate request
         validated_request = validate_chat_request(request)
         
+        # Generate or get thread_id
+        thread_id = request.thread_id or str(uuid4())
+        
         # Determine if this should be treated as a staff agent request
         is_staff_agent_request = (
             hasattr(validated_request, 'staff_agents') and 

@@ -60,6 +60,11 @@ class RedisManager:
             True if connection successful
         """
         try:
+            if aioredis is None:
+                logger.error("aioredis library not available - Redis functionality disabled")
+                self.is_connected = False
+                return False
+                
             # Create connection pool
             self.redis_pool = aioredis.ConnectionPool.from_url(
                 self.config.url,
@@ -121,6 +126,9 @@ class RedisManager:
                     continue
                 
                 # Test connection
+                if self.redis is None:
+                    self.is_connected = False
+                    continue
                 await self.redis.ping()
                 
             except Exception as e:
@@ -140,6 +148,10 @@ class RedisManager:
             True if published successfully
         """
         try:
+            if self.redis is None:
+                logger.error("Redis not available for publishing")
+                return False
+                
             message = {
                 "data": data,
                 "timestamp": datetime.utcnow().isoformat(),
@@ -223,6 +235,10 @@ class RedisManager:
             True if set successfully
         """
         try:
+            if self.redis is None:
+                logger.error("Redis not available for cache operations")
+                return False
+                
             serialized_value = json.dumps(value)
             
             if ttl:
@@ -247,6 +263,10 @@ class RedisManager:
             Cached value or None if not found
         """
         try:
+            if self.redis is None:
+                logger.error("Redis not available for cache operations")
+                return None
+                
             value = await self.redis.get(key)
             if value:
                 return json.loads(value.decode('utf-8'))
