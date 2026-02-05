@@ -25,7 +25,7 @@ from workflows.dynamic.graph import dynamic_app
 from api.handlers.function_calling import FunctionCallingHandler
 from api.handlers.tool_execution import ToolExecutionEngine
 from api.handlers.result_processing import ConversationManager
-# from tools.tool_registry import tool_registry  # Temporarily disabled
+
 from core.config import settings
 
 logger = logging.getLogger(__name__)

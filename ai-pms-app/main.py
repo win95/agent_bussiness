@@ -38,7 +38,6 @@ from models.api.openai_v1 import (
 )
 
 # Tools and workflows
-# from tools.tool_registry import tool_registry  # Legacy system - REPLACED
 from workflows.dynamic.graph import dynamic_app
 from workflows.neo4j_checkpointer import neo4j_checkpointer
 
@@ -55,7 +54,6 @@ from core.graphiti_monitoring import graphiti_monitor
 # Templates and integrations
 from templates.loader import TemplateLoader
 from integrations.models import IntegrationPlatform, IntegrationStatus, WebhookStatus
-# from integration import initialize_integration, shutdown_integration, integration_routes  # Temporarily disabled
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -79,8 +77,7 @@ app.include_router(v1_router)
 # Include unified tools API with /v1 prefix
 app.include_router(tools_router, prefix="/v1")
 
-# Legacy dynamic router removed - unified tools system replaces it
-# from api.routes.dynamic import router as dynamic_router  # DEPRECATED
+# Unified tools system replaces legacy dynamic router
 
 # Mount static files for frontend (in production)
 # Only mount if frontend build exists
@@ -204,10 +201,8 @@ async def lifespan(app: FastAPI):
     # API key manager initializes automatically in __init__
     logger.info("API key manager ready")
     
-    # Register business tools
     # Initialize unified tools system
     try:
-        # Import and initialize unified tools system without circular imports
         from api.v1.tools.standalone import initialize_tools_system, get_tools_registry
         success = initialize_tools_system()
         
@@ -217,20 +212,6 @@ async def lifespan(app: FastAPI):
             logger.warning("Unified tools system initialization failed, using fallback")
     except Exception as e:
         logger.error(f"Failed to initialize unified tools system: {e}")
-        
-        # Legacy tool registry disabled - using unified system
-        # tool_registry.register("reservation_tool", EnhancedReservationTool())
-        # tool_registry.register("room_tool", RoomTool())
-        # tool_registry.register("client_tool", ClientTool())
-        # tool_registry.register("notification_tool", NotificationTool())
-        # tool_registry.register("neo4j_agent_manager", neo4j_agent_manager)
-    
-    # Initialize integration system - temporarily disabled
-    # try:
-    #     await initialize_integration()
-    #     logger.info("Integration system initialized")
-    # except Exception as e:
-    #     logger.error(f"Failed to initialize integration system: {e}")
     
     logger.info("Hotel AI System started successfully")
     
@@ -238,12 +219,6 @@ async def lifespan(app: FastAPI):
     
     # Cleanup
     logger.info("Shutting down Hotel AI System...")
-    
-    # try:
-    #     await shutdown_integration()
-    #     logger.info("Integration system shutdown")
-    # except Exception as e:
-    #     logger.error(f"Error shutting down integration: {e}")
     
     try:
         await event_bus.stop()
@@ -530,52 +505,9 @@ async def health_check():
             "timestamp": time.time()
         }
 
-# Note: All API endpoints are now handled by routers:
-# - V1 API: /v1/* endpoints (primary implementation)
-# - Dynamic API: /api/dynamic/* endpoints (deprecated compatibility layer)
-# See the imports and router includes above.
-    
-    try:
-        # Execute hotel workflow
-        async for output in dynamic_app.astream(initial_state, config):
-            pass  # Workflow processing happens in the graph
-        
-        final_state = dynamic_app.get_state(config).value
-        
-        # Convert to OpenAI format
-        response = convert_hotel_to_openai_response({
-            "thread_id": thread_id,
-            "status": final_state.get("workflow_status", "unknown"),
-            "result_message": final_state.get("result_message"),
-            "assigned_agent": final_state.get("assigned_agent_name"),
-            "messages": final_state.get("messages", []),
-            "request_text": hotel_request.request_text
-        }, request)
-        
-        return response
-        
-    except Exception as e:
-        # Return OpenAI-compatible error response
-        from models.api.dynamic import OpenAIChoice, OpenAIMessage
-        return OpenAIResponse(
-            id=f"error-{uuid4().hex[:8]}",
-            created=int(time.time()),
-            model=request.model or "hotel-ai",
-            choices=[OpenAIChoice(
-                index=0,
-                message=OpenAIMessage(
-                    role="assistant", 
-                    content=f"I apologize, but I encountered an error while processing your request: {str(e)}. Please try again or contact support if the issue persists."
-                ),
-                finish_reason="error"
-            )],
-            usage=None
-        )
 
-# Note: All API endpoints are now handled by routers:
-# - V1 API: /v1/* endpoints (primary implementation) 
-# - Dynamic API: /api/dynamic/* endpoints (deprecated compatibility layer)
-# See the imports and router includes above.
+    
+
 # SPA catch-all route for frontend (in production)
 @app.get("/{full_path:path}")
 async def serve_frontend(full_path: str):
@@ -594,18 +526,6 @@ async def serve_frontend(full_path: str):
             status_code=404, 
             detail="Frontend not built. Access /docs for API documentation."
         )
-
-if __name__ == "__main__":
-    import uvicorn
-    
-    # Run application (accessible from local network)
-    uvicorn.run(
-        "main:app",
-        host="0.0.0.0",  # Bind to all interfaces
-        port=8000,
-        reload=True,
-        log_level="info"
-    )
 
 @app.get("/v1/models")
 async def list_models():

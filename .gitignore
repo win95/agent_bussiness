@@ -88,3 +88,10 @@ poetry.lock
 
 # Runtime data
 ./neo4j/
+
+# Development artifacts
+*.pid
+hotel-ai-env/
+*-env/
+venv.*/
+pyproject.toml

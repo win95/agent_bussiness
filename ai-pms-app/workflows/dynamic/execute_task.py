@@ -8,10 +8,7 @@ import logging
 from typing import Dict, Any, Optional
 from datetime import datetime, timedelta
 
-# from tools.tool_registry import tool_registry  # Temporarily disabled
-# from templates.loader import TemplateLoader  # Temporarily disabled
-# from core.confirmation.confirmation_manager import confirmation_manager  # Temporarily disabled
-# from core.confirmation.risk_assessment import RiskAssessment  # Temporarily disabled
+
 
 logger = logging.getLogger(__name__)
 
@@ -35,9 +32,8 @@ async def execute_task(state: dict) -> dict:
     
     # Auto assign agent if configured
     if task_config.get("auto_assign_agent", False):
-        # from business_tools.agent_tool import AgentTool  # Temporarily disabled
-        agent_tool = AgentTool()
-        await agent_tool.assign(task_config, state)
+        # Agent tool temporarily disabled
+        pass
     
     # Get tool and action function
     tool = tool_registry.get(tool_name)
@@ -426,88 +422,3 @@ async def request_tool_confirmation(
         "required_factors": [f.value for f in result.required_factors]
     }
 
-    # Check if action requires confirmation
-    risk_assessment = RiskAssessment()
-    tool_risk = await risk_assessment.get_tool_risk(tool_name, action_name)
-    
-    if tool_risk:
-        # Request confirmation
-        user_info = {
-            "user_id": state.get("user_id", "unknown"),
-            "email": state.get("user_email"),
-            "phone": state.get("user_phone"),
-            "name": state.get("user_name", "User")
-        }
-        
-        confirmation_result = await confirmation_manager.request_confirmation(
-            tool_name=tool_name,
-            action=action_name,
-            params=state["action_params"],
-            user_info=user_info,
-            thread_id=state.get("thread_id")
-        )
-        
-        if confirmation_result.requires_confirmation:
-            state["pending_confirmation"] = {
-                "confirmation_id": confirmation_result.confirmation_id,
-                "status": confirmation_result.status.value,
-                "message": confirmation_result.message,
-                "expires_at": confirmation_result.expires_at.isoformat(),
-                "required_factors": [f.value for f in confirmation_result.required_factors]
-            }
-            state["workflow_status"] = "awaiting_confirmation"
-            return state
-
-    # Execute action directly
-    try:
-        result = await action_func(state["action_params"], state)
-        state.update(result)
-        state["workflow_status"] = "task_completed"
-        logger.info(f"[TASK SUCCESS] {task_id} - {tool_name}:{action_name}")
-    except Exception as e:
-        state["messages"].append(f"[TASK ERROR] {str(e)}")
-        state["workflow_status"] = "task_failed"
-        logger.error(f"[TASK FAILED] {task_id} - {str(e)}")
-
-    return state
-
-async def request_tool_confirmation(
-    tool_name: str,
-    action: str,
-    params: dict,
-    state: dict
-) -> dict:
-    """Request confirmation for tool action (legacy compatibility)"""
-    user_info = {
-        "user_id": state.get("user_id", "unknown"),
-        "email": state.get("user_email"),
-        "phone": state.get("user_phone"),
-        "name": state.get("user_name", "User")
-    }
-    
-    result = await confirmation_manager.request_confirmation(
-        tool_name=tool_name,
-        action=action,
-        params=params,
-        user_info=user_info,
-        thread_id=state.get("thread_id")
-    )
-    
-    return {
-        "requires_confirmation": result.requires_confirmation,
-        "confirmation_id": result.confirmation_id,
-        "status": result.status.value,
-        "message": result.message,
-        "expires_at": result.expires_at.isoformat() if result.expires_at else None,
-        "required_factors": [f.value for f in result.required_factors]
-    }
-
-    try:
-        result = await action_func(state["action_params"], state)
-        state.update(result)
-        state["workflow_status"] = "task_completed"
-    except Exception as e:
-        state["messages"].append(f"[TASK ERROR] {str(e)}")
-        state["workflow_status"] = "task_failed"
-
-    return state

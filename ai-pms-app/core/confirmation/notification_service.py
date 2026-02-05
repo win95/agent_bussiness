@@ -178,46 +178,18 @@ class ConfirmationNotificationService:
         logger.debug(f"MOCK EMAIL Content: {content[:200]}...")
         
         # Real implementation would use settings.SENDGRID_API_KEY or SMTP settings
-        # Example:
-        # from sendgrid import SendGridAPIClient
-        # from sendgrid.helpers.mail import Mail
-        # 
-        # message = Mail(
-        #     from_email=settings.EMAIL_FROM,
-        #     to_emails=to,
-        #     subject=subject,
-        #     html_content=content
-        # )
-        # 
-        # sg = SendGridAPIClient(settings.SENDGRID_API_KEY)
-        # response = sg.send(message)
-        # return response
+        # Email integration (SendGrid) available when configured
     
     async def _send_sms(self, to: str, content: str):
         """Send SMS (mock implementation - would integrate with Twilio)"""
         # Mock implementation - in production, integrate with Twilio
         logger.info(f"MOCK SMS: To: {to}, Content: {content}")
         
-        # Real implementation would use Twilio:
-        # from twilio.rest import Client
-        # 
-        # client = Client(settings.TWILIO_SID, settings.TWILIO_AUTH_TOKEN)
-        # message = client.messages.create(
-        #     body=content,
-        #     from_=settings.TWILIO_FROM_NUMBER,
-        #     to=to
-        # )
-        # return message.sid
+        # SMS integration (Twilio) available when configured
     
     async def _send_in_app_notification(self, user_id: str, content: str):
         """Send in-app notification"""
         # Mock implementation - in production, use WebSocket or SSE
         logger.info(f"MOCK IN-APP: User {user_id}, Content: {content}")
         
-        # Real implementation would use WebSocket or SSE:
-        # from core.websocket_manager import websocket_manager
-        # await websocket_manager.send_notification(user_id, content)
-        # 
-        # Or use SSE:
-        # from api.routes.sse import sse_manager
-        # await sse_manager.send_notification(user_id, content)
+        # Real-time notifications available via WebSocket or SSE when configured

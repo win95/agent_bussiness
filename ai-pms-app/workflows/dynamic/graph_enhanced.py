@@ -14,11 +14,7 @@ logger = logging.getLogger(__name__)
 async def create_enhanced_dynamic_app():
     """Create enhanced dynamic workflow with Graphiti integration"""
     
-    # Import Graphiti-enhanced components
-    # from business_tools.agent_tool import AgentTool  # Temporarily disabled
-    # from tools.tool_registry import tool_registry  # Temporarily disabled
-    # from workflows.knowledge_graph_workflow import enhance_request_with_knowledge  # Temporarily disabled
-    # from templates.loader import TemplateLoader  # Temporarily disabled
+    # Graphiti-enhanced components temporarily disabled
     
     # Create base workflow with enhanced features
     workflow = DynamicApp()
