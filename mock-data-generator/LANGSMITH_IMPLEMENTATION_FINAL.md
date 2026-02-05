@@ -89,7 +89,7 @@ cd langsmith-local && docker-compose up -d
 # LangSmith Configuration
 export LANGSMITH_ENDPOINT=http://localhost:1980/api/v1
 export LANGSMITH_API_KEY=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
-export LANGSMITH_PROJECT=hotel-ai-virtualization
+export LANGSMITH_PROJECT=pms-agent-virtualization
 export LANGSMITH_TRACING_ENABLED=true
 export LANGSMITH_EVALUATION_ENABLED=true
 ```
@@ -279,7 +279,7 @@ cd langsmith-local && docker-compose up -d
 ```bash
 export LANGSMITH_ENDPOINT=http://localhost:1980/api/v1
 export LANGSMITH_API_KEY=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
-export LANGSMITH_PROJECT=hotel-ai-virtualization
+export LANGSMITH_PROJECT=pms-agent-virtualization
 ```
 
 ### **3. Use Enhanced Virtualization**

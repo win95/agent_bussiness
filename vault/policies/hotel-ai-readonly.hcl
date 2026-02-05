@@ -2,12 +2,12 @@
 # Read-only access for monitoring and audit tools
 
 # Allow reading application secrets (without exposing sensitive data)
-path "hotel-ai/data/*" {
+path "pms-agent/data/*" {
   capabilities = ["read", "list"]
 }
 
 # Allow reading database configuration (but not passwords)
-path "hotel-ai/database/*" {
+path "pms-agent/database/*" {
   capabilities = ["read"]
   # Restrict sensitive fields
   allowed_parameters = {
@@ -16,7 +16,7 @@ path "hotel-ai/database/*" {
 }
 
 # Allow reading API configuration (but not keys)
-path "hotel-ai/api/*" {
+path "pms-agent/api/*" {
   capabilities = ["read"]
   # Restrict to non-sensitive fields
   allowed_parameters = {
@@ -25,7 +25,7 @@ path "hotel-ai/api/*" {
 }
 
 # Allow reading encryption configuration (but not keys)
-path "hotel-ai/encryption/*" {
+path "pms-agent/encryption/*" {
   capabilities = ["read"]
   # Restrict to algorithm information only
   allowed_parameters = {
@@ -34,12 +34,12 @@ path "hotel-ai/encryption/*" {
 }
 
 # Allow reading configuration
-path "hotel-ai/config/*" {
+path "pms-agent/config/*" {
   capabilities = ["read"]
 }
 
 # Allow reading agent configuration
-path "hotel-ai/agents/*" {
+path "pms-agent/agents/*" {
   capabilities = ["read"]
 }
 
@@ -84,7 +84,7 @@ path "sys/metrics" {
 }
 
 # Deny write access
-path "hotel-ai/*" {
+path "pms-agent/*" {
   capabilities = ["deny"]
   denied_parameters = "*"
 }

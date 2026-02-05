@@ -162,7 +162,7 @@ class APIGateway:
         self.routes: Dict[str, APIRoute] = {}
         self.rate_limiter = RateLimiter()
         self.service_registry = ServiceRegistry()
-        self.jwt_secret = "hotel-ai-secret-key"  # Should come from config
+        self.jwt_secret = "pms-agent-secret-key"  # Should come from config
         self.jwt_algorithm = "HS256"
         
         # Security settings

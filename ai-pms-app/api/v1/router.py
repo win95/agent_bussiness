@@ -88,15 +88,15 @@ async def api_root():
         },
         "models": [
             {
-                "id": "hotel-ai",
+                "id": "pms-agent",
                 "description": "Standard hotel AI model"
             },
             {
-                "id": "hotel-ai-turbo", 
+                "id": "pms-agent-turbo", 
                 "description": "Fast hotel AI model"
             },
             {
-                "id": "hotel-ai-pro",
+                "id": "pms-agent-pro",
                 "description": "Advanced hotel AI model with staff coordination"
             }
         ],

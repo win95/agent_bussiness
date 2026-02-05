@@ -89,7 +89,7 @@ class ChatCompletionRequest(BaseModel):
     """OpenAI API v1 chat completion request model"""
     
     # Core parameters
-    model: Optional[str] = "hotel-ai"
+    model: Optional[str] = "pms-agent"
     messages: List[ChatMessage]
     
     # Generation parameters
@@ -240,7 +240,7 @@ def validate_chat_request(request: ChatCompletionRequest) -> None:
     """Comprehensive validation for chat completion request"""
     
     # Check model availability (would integrate with model registry)
-    available_models = ["hotel-ai"]  # This would come from config/model registry
+    available_models = ["pms-agent"]  # This would come from config/model registry
     if request.model not in available_models:
         raise OpenAIError(
             f"Model '{request.model}' not found. Available models: {', '.join(available_models)}",

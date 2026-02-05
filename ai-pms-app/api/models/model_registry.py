@@ -105,7 +105,7 @@ class ModelConfiguration:
     capabilities: Set[ModelCapability]
     limits: ModelLimits
     pricing: ModelPricing
-    provider: str = "hotel-ai-system"
+    provider: str = "pms-agent-system"
     deployment: str = "internal"
     created_at: datetime = field(default_factory=datetime.utcnow)
     updated_at: datetime = field(default_factory=datetime.utcnow)
@@ -131,8 +131,8 @@ class EnhancedModelRegistry:
         """Initialize default hotel AI models with full configuration"""
         
         # Hotel AI Primary Model
-        self.models["hotel-ai"] = ModelConfiguration(
-            name="hotel-ai",
+        self.models["pms-agent"] = ModelConfiguration(
+            name="pms-agent",
             display_name="Hotel AI Assistant",
             description="Advanced AI assistant for hotel operations with function calling capabilities",
             version=ModelVersion(
@@ -168,11 +168,11 @@ class EnhancedModelRegistry:
                 billing_unit="per_1k_tokens",
                 currency="USD"
             ),
-            provider="hotel-ai-system",
+            provider="pms-agent-system",
             deployment="internal",
             tags=["hotel", "assistant", "function-calling", "v2"],
             metadata={
-                "model_family": "hotel-ai",
+                "model_family": "pms-agent",
                 "architecture": "hotel_workflow_integration",
                 "training_data": "hotel_operations",
                 "optimization": "function_calling"
@@ -191,7 +191,7 @@ class EnhancedModelRegistry:
         )
         
         # Initialize metrics for primary model
-        self.metrics["hotel-ai"] = ModelMetrics(
+        self.metrics["pms-agent"] = ModelMetrics(
             requests_total=0,
             requests_successful=0,
             requests_failed=0,
@@ -206,7 +206,7 @@ class EnhancedModelRegistry:
             uptime_percentage=100.0
         )
         
-        self.logger.info("Enhanced model registry initialized with hotel-ai model v2.1.0")
+        self.logger.info("Enhanced model registry initialized with pms-agent model v2.1.0")
     
     def get_model_info(self, model_id: str) -> Optional[ModelInfo]:
         """Get model information in OpenAI format"""

@@ -55,7 +55,7 @@ async def get_available_tools(
                 "search": search
             },
             "total_count": len(schemas),
-            "model": "hotel-ai-unified",
+            "model": "pms-agent-unified",
             "timestamp": datetime.utcnow().isoformat()
         }
         
@@ -291,7 +291,7 @@ async def get_openai_functions():
         
         return {
             "tools": openai_functions,
-            "model": "hotel-ai-unified",
+            "model": "pms-agent-unified",
             "description": "Hotel AI business tools - unified registry",
             "total_count": len(openai_functions),
             "timestamp": datetime.utcnow().isoformat()

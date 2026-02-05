@@ -2,7 +2,7 @@
 # Full administrative access for system administrators
 
 # Full access to all Hotel AI secrets
-path "hotel-ai/*" {
+path "pms-agent/*" {
   capabilities = ["create", "read", "update", "delete", "list", "sudo"]
 }
 

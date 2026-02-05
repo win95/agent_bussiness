@@ -107,8 +107,8 @@ jobs:
           file: ./docker/Dockerfile
           push: true
           tags: |
-            hotel-ai:latest
-            hotel-ai:${{ steps.meta.outputs.version }}
+            pms-agent:latest
+            pms-agent:${{ steps.meta.outputs.version }}
           labels: |
             org.opencontainers.image.created=${{ steps.meta.outputs.created }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -120,7 +120,7 @@ jobs:
           context: .
           file: ./docker/Dockerfile
           push: false
-          tags: hotel-ai:dev
+          tags: pms-agent:dev
 
   # Deploy to Staging
   deploy-staging:

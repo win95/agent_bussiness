@@ -91,7 +91,7 @@ poetry.lock
 
 # Development artifacts
 *.pid
-hotel-ai-env/
+pms-agent-env/
 *-env/
 venv.*/
 pyproject.toml

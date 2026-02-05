@@ -110,23 +110,23 @@ jobs:
 
       - name: Build Docker image for testing
         run: |
-          docker build -f docker/Dockerfile -t hotel-ai:security-test .
+          docker build -f docker/Dockerfile -t pms-agent:security-test .
 
       - name: Run Docker security scan
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             -v $PWD:/root/.cache/ aquasec/trivy:latest image \
-            --format json --output docker-scan.json hotel-ai:security-test
+            --format json --output docker-scan.json pms-agent:security-test
 
       - name: Verify image compliance
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
             -v $PWD:/root/.cache/ aquasec/trivy:latest config \
-            --compliance docker-cis-1.3.1 hotel-ai:security-test
+            --compliance docker-cis-1.3.1 pms-agent:security-test
 
       - name: Container runtime security check
         run: |
-          python scripts/security/container-runtime-check.py hotel-ai:security-test > runtime-security.json
+          python scripts/security/container-runtime-check.py pms-agent:security-test > runtime-security.json
 
   # Application Security Testing
   application-security:

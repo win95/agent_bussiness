@@ -25,7 +25,7 @@ class HotelAIVaultClient:
         token: Optional[str] = None,
         role_id: Optional[str] = None,
         secret_id: Optional[str] = None,
-        mount_point: str = "hotel-ai",
+        mount_point: str = "pms-agent",
         cache_ttl: int = 300  # 5 minutes cache
     ):
         self.vault_url = vault_url
@@ -388,7 +388,7 @@ class HotelAIVaultClient:
             "action": action,
             "user_id": user_id,
             "metadata": metadata or {},
-            "source": "hotel-ai-vault-client"
+            "source": "pms-agent-vault-client"
         }
         
         # Log to audit file

@@ -21,29 +21,29 @@ model_router = APIRouter(tags=["OpenAI v1 Models"])
 async def list_models():
     """
     List available models in OpenAI v1 format.
-    Returns hotel-ai model with appropriate metadata.
+    Returns pms-agent model with appropriate metadata.
     """
     try:
         # In the future, this could be dynamic based on available LLM backends
         models = [
             ModelInfo(
-                id="hotel-ai",
+                id="pms-agent",
                 object="model",
                 created=int(time.time()),
-                owned_by="hotel-ai-system"
+                owned_by="pms-agent-system"
             ),
             # Add additional model variants as needed
             ModelInfo(
-                id="hotel-ai-turbo",
+                id="pms-agent-turbo",
                 object="model", 
                 created=int(time.time()),
-                owned_by="hotel-ai-system"
+                owned_by="pms-agent-system"
             ),
             ModelInfo(
-                id="hotel-ai-pro",
+                id="pms-agent-pro",
                 object="model",
                 created=int(time.time()),
-                owned_by="hotel-ai-system"
+                owned_by="pms-agent-system"
             )
         ]
         
@@ -68,20 +68,20 @@ async def list_models():
 async def get_model(model_id: str):
     """
     Get details of a specific model.
-    Returns model information for hotel-ai system.
+    Returns model information for pms-agent system.
     """
     try:
         # Available models
         available_models = {
-            "hotel-ai": {
+            "pms-agent": {
                 "description": "Hotel AI standard model for general hotel operations",
                 "capabilities": ["chat", "function_calling", "hotel_booking", "room_management"]
             },
-            "hotel-ai-turbo": {
+            "pms-agent-turbo": {
                 "description": "Hotel AI turbo model for fast responses",
                 "capabilities": ["chat", "function_calling", "hotel_booking"]
             },
-            "hotel-ai-pro": {
+            "pms-agent-pro": {
                 "description": "Hotel AI pro model with advanced capabilities",
                 "capabilities": ["chat", "function_calling", "hotel_booking", "room_management", "analytics", "multilingual"]
             }
@@ -105,7 +105,7 @@ async def get_model(model_id: str):
             id=model_id,
             object="model",
             created=int(time.time()),
-            owned_by="hotel-ai-system"
+            owned_by="pms-agent-system"
         )
         
     except HTTPException:

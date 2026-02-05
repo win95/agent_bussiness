@@ -22,7 +22,7 @@ class LangSmithConfig:
     """Configuration for LangSmith integration"""
     api_url: str
     api_key: str
-    project_name: str = "hotel-ai-virtualization"
+    project_name: str = "pms-agent-virtualization"
     enable_tracing: bool = True
     enable_evaluation: bool = True
     batch_size: int = 100
@@ -34,7 +34,7 @@ class LangSmithConfig:
         return cls(
             api_url=os.getenv("LANGCHAIN_ENDPOINT", "https://api.smith.langchain.com"),
             api_key=os.getenv("LANGCHAIN_API_KEY", ""),
-            project_name=os.getenv("LANGCHAIN_PROJECT", "hotel-ai-local"),
+            project_name=os.getenv("LANGCHAIN_PROJECT", "pms-agent-local"),
             enable_tracing=os.getenv("LANGCHAIN_TRACING_V2", "true").lower() == "true",
             enable_evaluation=os.getenv("LANGSMITH_EVALUATION_ENABLED", "true").lower() == "true"
         )
@@ -42,7 +42,7 @@ class LangSmithConfig:
 class HotelAICallbackHandler(BaseCallbackHandler):
     """Custom callback handler for Hotel AI workflows"""
     
-    def __init__(self, project_name: str = "hotel-ai-local"):
+    def __init__(self, project_name: str = "pms-agent-local"):
         super().__init__()
         self.project_name = project_name
         self.node_execution_times = {}
@@ -160,7 +160,7 @@ class LangSmithIntegration:
                 "outputs": outputs or {},
                 "metadata": metadata or {},
                 "timestamp": datetime.now().isoformat(),
-                "project": self.config.project_name or "hotel-ai-local"
+                "project": self.config.project_name or "pms-agent-local"
             }
             
             # Add to metrics buffer for batch processing
@@ -190,7 +190,7 @@ class LangSmithIntegration:
                 "outputs": outputs or {},
                 "metadata": metadata or {},
                 "timestamp": datetime.now().isoformat(),
-                "project": self.config.project_name or "hotel-ai-local"
+                "project": self.config.project_name or "pms-agent-local"
             }
             
             self.metrics_buffer.append(node_data)
@@ -219,7 +219,7 @@ class LangSmithIntegration:
                 "tags": tags or {},
                 "context": context or {},
                 "timestamp": datetime.now().isoformat(),
-                "project": self.config.project_name or "hotel-ai-local"
+                "project": self.config.project_name or "pms-agent-local"
             }
             
             self.metrics_buffer.append(metric_data)

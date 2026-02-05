@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 class GraphitiManager:
     """
-    Singleton manager for all knowledge graph operations in the hotel-ai system.
+    Singleton manager for all knowledge graph operations in the pms-agent system.
     Provides comprehensive knowledge extraction, storage, and retrieval capabilities.
     """
 

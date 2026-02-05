@@ -30,7 +30,7 @@ class OpenAIMessage(BaseModel):
 
 class OpenAIRequest(BaseModel):
     """OpenAI-compatible request format"""
-    model: Optional[str] = "hotel-ai"
+    model: Optional[str] = "pms-agent"
     messages: List[OpenAIMessage]
     temperature: Optional[float] = 0.1
     max_tokens: Optional[int] = 4000

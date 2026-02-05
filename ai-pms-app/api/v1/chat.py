@@ -167,7 +167,7 @@ def convert_staff_to_openai_response(
         id=f"chatcmpl-{uuid4().hex}",
         object="chat.completion",
         created=int(time.time()),
-        model=original_request.model or "hotel-ai",
+        model=original_request.model or "pms-agent",
         choices=[choice],
         usage={
             "prompt_tokens": prompt_tokens,

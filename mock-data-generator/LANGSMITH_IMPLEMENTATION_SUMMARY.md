@@ -113,7 +113,7 @@ Hotel AI Virtualization Engine
 # LangSmith Configuration
 export LANGSMITH_ENDPOINT=http://localhost:1980/api/v1
 export LANGSMITH_API_KEY=your_langsmith_api_key
-export LANGSMITH_PROJECT=hotel-ai-virtualization
+export LANGSMITH_PROJECT=pms-agent-virtualization
 export LANGSMITH_TRACING_ENABLED=true
 export LANGSMITH_EVALUATION_ENABLED=true
 ```

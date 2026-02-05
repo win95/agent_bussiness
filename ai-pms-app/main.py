@@ -117,9 +117,9 @@ async def lifespan(app: FastAPI):
     # Setup LangSmith tracing
     if settings.LANGCHAIN_TRACING_V2:
         import os
-        os.environ["LANGCHAIN_PROJECT"] = "hotel-ai-prod"
+        os.environ["LANGCHAIN_PROJECT"] = "pms-agent-prod"
         os.environ["LANGCHAIN_METADATA"] = str({
-            "system": "hotel-ai",
+            "system": "pms-agent",
             "erp_type": settings.ERP_TYPE,
             "environment": settings.ENVIRONMENT
         })
@@ -332,7 +332,7 @@ def convert_hotel_to_openai_response(
     return OpenAIResponse(
         id=f"chatcmpl-{uuid4().hex[:8]}",
         created=int(time.time()),
-        model=openai_request.model or "hotel-ai",
+        model=openai_request.model or "pms-agent",
         choices=[OpenAIChoice(
             index=0,
             message=OpenAIMessage(
@@ -446,7 +446,7 @@ async def dynamic_invoke_with_workflow(request: OpenAIRequest):
         error_response = OpenAIResponse(
             id=f"error-{uuid4().hex[:8]}",
             created=int(time.time()),
-            model=request.model or "hotel-ai",
+            model=request.model or "pms-agent",
             choices=[OpenAIChoice(
                 index=0,
                 message=OpenAIMessage(
@@ -556,10 +556,10 @@ async def list_models():
         "object": "list",
         "data": [
             {
-                "id": "hotel-ai",
+                "id": "pms-agent",
                 "object": "model",
                 "created": int(time.time()),
-                "owned_by": "hotel-ai-system"
+                "owned_by": "pms-agent-system"
             }
         ]
     }
@@ -579,7 +579,7 @@ async def v1_get_available_tools():
         return {
             "object": "list",
             "data": tools_data,
-            "model": "hotel-ai",
+            "model": "pms-agent",
             "description": "Hotel AI business tools for reservations, room management, and apartment operations"
         }
         
@@ -588,7 +588,7 @@ async def v1_get_available_tools():
         return {
             "object": "list",
             "data": [],
-            "model": "hotel-ai",
+            "model": "pms-agent",
             "description": f"Error loading tools: {str(e)}"
         }
 

@@ -204,7 +204,7 @@ class UsageTracker:
     def track_usage(
         self,
         user_id: Optional[str] = None,
-        model_id: str = "hotel-ai",
+        model_id: str = "pms-agent",
         request_id: Optional[str] = None,
         tokens_used: int = 0,
         function_calls_count: int = 0,
@@ -376,7 +376,7 @@ class UsageTracker:
         """Generate comprehensive usage statistics"""
         
         user_id = user_id or "default_user"
-        model_id = model_id or "hotel-ai"
+        model_id = model_id or "pms-agent"
         
         # Calculate time range
         if not start_time:

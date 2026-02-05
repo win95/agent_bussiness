@@ -91,7 +91,7 @@ class SpanAttributes:
 @dataclass
 class HotelAISpanConfig:
     """Configuration for Hotel AI tracing."""
-    service_name: str = "hotel-ai-system"
+    service_name: str = "pms-agent-system"
     service_version: str = "1.0.0"
     jaeger_endpoint: str = "http://localhost:14268/api/traces"
     sample_rate: float = 0.1  # 10% sampling

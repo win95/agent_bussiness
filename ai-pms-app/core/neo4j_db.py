@@ -1,6 +1,6 @@
 # app/core/neo4j_db.py
 """
-Neo4j database configuration and connection management for the hotel-ai application.
+Neo4j database configuration and connection management for the pms-agent application.
 Replaces the PostgreSQL-based ai_db.py with Neo4j graph database support.
 """
 

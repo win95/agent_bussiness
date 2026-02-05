@@ -22,7 +22,7 @@ storage "consul" {
 # Alternative: Raft storage for production
 # storage "raft" {
 #   path    = "/vault/data"
-#   node_id = "hotel-ai-vault"
+#   node_id = "pms-agent-vault"
 # }
 
 # API address configuration
@@ -33,7 +33,7 @@ cluster_addr = "http://0.0.0.0:8201"
 max_request_duration = "30s"
 
 # Cluster configuration
-cluster_name = "hotel-ai-cluster"
+cluster_name = "pms-agent-cluster"
 
 # Default lease duration
 default_lease_ttl = "24h"

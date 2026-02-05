@@ -286,7 +286,7 @@ def validate_token_limits(max_tokens: Optional[int], model_limits: Dict[str, int
     
     # Get model limit (would be configured based on actual model limits)
     default_limit = 4096
-    limit = model_limits.get("hotel-ai", default_limit)
+    limit = model_limits.get("pms-agent", default_limit)
     
     if max_tokens < 1:
         raise OpenAIException(
@@ -409,8 +409,8 @@ def validate_openai_request(request_data: Dict[str, Any]) -> None:
     """Comprehensive validation for OpenAI v1 request"""
     
     # Model validation
-    model = request_data.get("model", "hotel-ai")
-    available_models = ["hotel-ai"]  # This would come from config
+    model = request_data.get("model", "pms-agent")
+    available_models = ["pms-agent"]  # This would come from config
     validate_model_parameters(model, available_models)
     
     # Messages validation
@@ -419,7 +419,7 @@ def validate_openai_request(request_data: Dict[str, Any]) -> None:
     
     # Token limit validation
     max_tokens = request_data.get("max_tokens")
-    model_limits = {"hotel-ai": 4096}  # This would come from model config
+    model_limits = {"pms-agent": 4096}  # This would come from model config
     validate_token_limits(max_tokens, model_limits)
     
     # Generation parameter validation

@@ -46,7 +46,7 @@ async def get_available_tools():
         return {
             "object": "list",
             "data": openai_tools,
-            "model": "hotel-ai",
+            "model": "pms-agent",
             "description": "Hotel AI business tools for reservations, room management, and guest services",
             "total_count": len(openai_tools)
         }
@@ -56,7 +56,7 @@ async def get_available_tools():
         return {
             "object": "list", 
             "data": [],
-            "model": "hotel-ai",
+            "model": "pms-agent",
             "description": "Tools temporarily unavailable",
             "error": str(e),
             "total_count": 0

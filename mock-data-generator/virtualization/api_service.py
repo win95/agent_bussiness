@@ -485,7 +485,7 @@ class VirtualizationAPIService:
             VirtualGuest(
                 guest_id=f"guest_{i:03d}",
                 name=f"Guest Name {i}",
-                email=f"guest{i}@hotel-ai.com",
+                email=f"guest{i}@pms-agent.com",
                 profile_type=GuestProfileType.LEISURE,
                 loyalty_tier="standard",
                 preferences={f"preference_{i}": "room_type"},

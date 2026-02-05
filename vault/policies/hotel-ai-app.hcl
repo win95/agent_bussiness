@@ -2,27 +2,27 @@
 # Provides access to application-specific secrets with audit logging
 
 # Allow reading application secrets
-path "hotel-ai/data/*" {
+path "pms-agent/data/*" {
   capabilities = ["read", "list"]
 }
 
 # Allow access to database credentials
-path "hotel-ai/database/*" {
+path "pms-agent/database/*" {
   capabilities = ["read"]
 }
 
 # Allow access to API keys
-path "hotel-ai/api/*" {
+path "pms-agent/api/*" {
   capabilities = ["read"]
 }
 
 # Allow access to encryption keys
-path "hotel-ai/encryption/*" {
+path "pms-agent/encryption/*" {
   capabilities = ["read", "update"]
 }
 
 # Allow updating certain configuration secrets
-path "hotel-ai/config/*" {
+path "pms-agent/config/*" {
   capabilities = ["read", "update", "create"]
   # Require TTL for dynamic secrets
   allowed_parameters = {
@@ -31,7 +31,7 @@ path "hotel-ai/config/*" {
 }
 
 # Allow access to agent configuration
-path "hotel-ai/agents/*" {
+path "pms-agent/agents/*" {
   capabilities = ["read", "update"]
 }
 

@@ -72,7 +72,7 @@ class Settings(BaseSettings):
     GRAPHITI_SEMAPHORE_LIMIT: int = Field(default=10, description="Graphiti semaphore limit")
     
     # Security settings
-    JWT_SECRET_KEY: str = Field(default="hotel-ai-super-secret-jwt-key-change-in-production", description="JWT secret key")
+    JWT_SECRET_KEY: str = Field(default="pms-agent-super-secret-jwt-key-change-in-production", description="JWT secret key")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=30, description="Access token expiry in minutes")
     ENABLE_RATE_LIMITING: bool = Field(default=True, description="Enable rate limiting")
     MAX_REQUESTS_PER_MINUTE: int = Field(default=100, description="Max requests per minute")
@@ -102,7 +102,7 @@ class Settings(BaseSettings):
     # LangSmith Tracing
     LANGCHAIN_TRACING_V2: bool = Field(default=False, description="LangSmith tracing enabled")
     LANGCHAIN_API_KEY: str = Field(default="", description="LangSmith API key")
-    LANGCHAIN_PROJECT: str = Field(default="hotel-ai", description="LangSmith project name")
+    LANGCHAIN_PROJECT: str = Field(default="pms-agent", description="LangSmith project name")
     LANGCHAIN_ENDPOINT: str = Field(default="https://api.smith.langchain.com", description="LangSmith endpoint")
     
     class Config:

@@ -85,7 +85,7 @@ async def create_staff_agent(request: StaffAgentRequest) -> StaffAgentResponse:
         return StaffAgentResponse(
             id=f"staff_response_{uuid4().hex}",
             created=datetime.utcnow().timestamp(),
-            model=request.model or "hotel-ai",
+            model=request.model or "pms-agent",
             choices=[{
                 "index": 0,
                 "message": {
@@ -153,7 +153,7 @@ async def list_staff_agents(
         return StaffAgentResponse(
             id=f"staff_response_{uuid4().hex}",
             created=datetime.utcnow().timestamp(),
-            model="hotel-ai",
+            model="pms-agent",
             choices=[{
                 "index": 0,
                 "message": {
@@ -196,7 +196,7 @@ async def get_staff_agent(ontology_id: str) -> StaffAgentResponse:
         return StaffAgentResponse(
             id=f"staff_response_{uuid4().hex}",
             created=datetime.utcnow().timestamp(),
-            model="hotel-ai",
+            model="pms-agent",
             choices=[{
                 "index": 0,
                 "message": {
@@ -245,7 +245,7 @@ async def update_agent_status(
         return StaffAgentResponse(
             id=f"staff_response_{uuid4().hex}",
             created=datetime.utcnow().timestamp(),
-            model="hotel-ai",
+            model="pms-agent",
             choices=[{
                 "index": 0,
                 "message": {
@@ -293,7 +293,7 @@ async def coordinate_department_staff(
         return StaffAgentResponse(
             id=f"staff_response_{uuid4().hex}",
             created=datetime.utcnow().timestamp(),
-            model="hotel-ai",
+            model="pms-agent",
             choices=[{
                 "index": 0,
                 "message": {
@@ -365,7 +365,7 @@ async def staff_chat_completions(request: StaffAgentRequest) -> StaffAgentRespon
         return StaffAgentResponse(
             id=f"chatcmpl-{uuid4().hex}",
             created=datetime.utcnow().timestamp(),
-            model=request.model or "hotel-ai",
+            model=request.model or "pms-agent",
             choices=[{
                 "index": 0,
                 "message": {
@@ -409,7 +409,7 @@ async def get_staff_workload() -> StaffAgentResponse:
         return StaffAgentResponse(
             id=f"staff_response_{uuid4().hex}",
             created=datetime.utcnow().timestamp(),
-            model="hotel-ai",
+            model="pms-agent",
             choices=[{
                 "index": 0,
                 "message": {

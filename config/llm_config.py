@@ -22,7 +22,7 @@ def get_langsmith_config() -> Optional[Dict[str, Any]]:
         return None
     return {
         "api_key": os.getenv("LANGSMITH_API_KEY"),
-        "project": os.getenv("LANGSMITH_PROJECT", "hotel-ai-testing")
+        "project": os.getenv("LANGSMITH_PROJECT", "pms-agent-testing")
     }
 
 def validate_llm_config() -> bool:

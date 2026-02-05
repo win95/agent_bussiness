@@ -1,4 +1,4 @@
-# Dockerfile - hotel-ai-app (FastAPI + LangGraph AI Workflow System + React Frontend)
+# Dockerfile - pms-agent-app (FastAPI + LangGraph AI Workflow System + React Frontend)
 # Multi-stage build: Node.js frontend build + Python backend
 
 # Stage 1: Node.js - Build Frontend

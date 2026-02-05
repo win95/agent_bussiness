@@ -31,7 +31,7 @@ class StreamingManager:
         self,
         tool_calls: List[ToolCall],
         request_id: Optional[str] = None,
-        model: str = "hotel-ai",
+        model: str = "pms-agent",
         system_fingerprint: Optional[str] = None,
         service_tier: str = "default"
     ) -> AsyncGenerator[str, None]:
@@ -174,7 +174,7 @@ class StreamingManager:
         self,
         tool_results: List[ChatMessage],
         request_id: Optional[str] = None,
-        model: str = "hotel-ai",
+        model: str = "pms-agent",
         system_fingerprint: Optional[str] = None,
         service_tier: str = "default"
     ) -> AsyncGenerator[str, None]:
@@ -225,7 +225,7 @@ class StreamingManager:
         content: str,
         tool_calls: Optional[List[ToolCall]] = None,
         request_id: Optional[str] = None,
-        model: str = "hotel-ai",
+        model: str = "pms-agent",
         usage: Optional[ChatCompletionUsage] = None,
         system_fingerprint: Optional[str] = None,
         service_tier: str = "default"
@@ -396,7 +396,7 @@ class StreamingManager:
     
     def create_system_fingerprint(
         self,
-        model: str = "hotel-ai",
+        model: str = "pms-agent",
         environment: str = "development"
     ) -> str:
         """
@@ -416,7 +416,7 @@ class StreamingManager:
         content: str,
         tool_calls: Optional[List[ToolCall]],
         request_id: Optional[str] = None,
-        model: str = "hotel-ai"
+        model: str = "pms-agent"
     ) -> AsyncGenerator[str, None]:
         """
         Prepare and stream appropriate response type based on content

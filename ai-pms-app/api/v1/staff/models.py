@@ -52,7 +52,7 @@ class StaffAgentRequest(BaseModel):
     """Enhanced chat completion request with staff agent support"""
     
     # Preserve all existing OpenAI v1 fields
-    model: Optional[str] = "hotel-ai"
+    model: Optional[str] = "pms-agent"
     messages: List[StaffAgentMessage]
     temperature: Optional[float] = Field(default=1.0, ge=0.0, le=2.0)
     max_tokens: Optional[int] = None
@@ -110,7 +110,7 @@ class StaffAgentResponse(BaseModel):
     id: str = Field(default_factory=lambda: f"chatcmpl-{uuid4().hex}")
     object: str = "chat.completion"
     created: int = Field(default_factory=lambda: int(datetime.utcnow().timestamp()))
-    model: str = "hotel-ai"
+    model: str = "pms-agent"
     choices: List[Dict[str, Any]]
     usage: Optional[Dict[str, int]] = None
     system_fingerprint: Optional[str] = None
