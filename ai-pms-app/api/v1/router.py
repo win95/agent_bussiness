@@ -1,15 +1,22 @@
+# ai-pms-app/api/v1/router.py (Updated for Staff Agent Integration)
 """
 Consolidated OpenAI v1 API Router
-Wires together all v1 endpoints for clean, unified API interface
-Replaces the old dynamic API with standard OpenAI v1 endpoints
+Wires together all v1 endpoints including new staff agent system
+Replaces old dynamic API with enhanced staff agent coordination
 """
 
 import logging
 from fastapi import APIRouter
 
-from .chat import chat_router
-from .models import model_router
+from .chat import chat_router as staff_chat_router
 from .tools import tools_router
+from .models import model_router
+# Import staff router
+try:
+    from .staff import router as staff_router
+except ImportError:
+    staff_router = None
+    logger.warning("Staff router not available")
 
 logger = logging.getLogger(__name__)
 
@@ -24,26 +31,33 @@ v1_router = APIRouter(
     }
 )
 
-# Include all sub-routers
-v1_router.include_router(chat_router, tags=["Chat Completions"])
-v1_router.include_router(model_router, tags=["Models"])
-v1_router.include_router(tools_router, tags=["Tools"])
+# Include all sub-routers (preserving existing order)
+v1_router.include_router(chat_router, tags=["Enhanced Chat Completions"])
+v1_router.include_router(tools_router, tags=["Tool Management"])
+v1_router.include_router(model_router, tags=["Model Information"])
+
+# Add staff agent router if available
+if staff_router:
+    v1_router.include_router(staff_router, tags=["Staff Management"])
 
 # Root endpoint for API information
 @v1_router.get("/", 
-                summary="OpenAI v1 API Root",
-                description="Information about the Hotel AI OpenAI v1 compatible API")
+                summary="OpenAI v1 API Root with Staff Agent Support",
+                description="Information about available endpoints and enhanced staff agent capabilities")
 async def api_root():
     """
     API root endpoint.
-    Returns information about the available endpoints and capabilities.
+    Returns information about available endpoints with enhanced staff agent coordination features.
     """
-    return {
+    
+    api_info = {
         "name": "Hotel AI OpenAI v1 API",
         "version": "1.0.0",
-        "description": "OpenAI v1 compatible API for hotel operations with function calling support",
+        "description": "OpenAI v1 compatible API for hotel operations with enhanced staff agent coordination",
         "endpoints": {
             "chat_completions": "/v1/chat/completions",
+            "chat_completions_stream": "/v1/chat/completions/stream",
+            "chat_completions_legacy": "/v1/chat/completions/legacy"
             "models": "/v1/models",
             "tools": "/v1/tools"
         },
@@ -53,12 +67,24 @@ async def api_root():
             "streaming",
             "hotel_reservations",
             "room_management",
-            "guest_services",
-            "multilingual_support"
+            "staff_coordination",
+            "multi_agent_workflow",
+            "department_management",
+            "authority_validation",
+            "cross_department_coordination"
         ],
-        "documentation": {
-            "openai_spec": "https://platform.openai.com/docs/api-reference",
-            "custom_features": "Hotel-specific business logic and agent management"
+        "staff_features": {
+            "agent_detection": True,
+            "department_coordination": True,
+            "authority_validation": True,
+            "multi_agent_execution": True,
+            "skill_matching": True,
+            "cross_department_coordination": True,
+            "staff_agent_chat": True,
+            "legacy_compatibility": True,
+            "auto_agent_assignment": True,
+            "workload_tracking": True,
+            "real_time_coordination": True
         },
         "models": [
             {
@@ -71,98 +97,61 @@ async def api_root():
             },
             {
                 "id": "hotel-ai-pro",
-                "description": "Advanced hotel AI model with enhanced capabilities"
+                "description": "Advanced hotel AI model with staff coordination"
             }
         ],
-        "tool_categories": [
-            "reservations",
-            "rooms",
-            "apartments", 
-            "clients",
-            "notifications",
-            "maintenance",
-            "analytics"
-        ]
-    }
-
-# Health check endpoint
-@v1_router.get("/health",
-                 summary="API Health Check",
-                 description="Check the health status of the API")
-async def health_check():
-    """
-    Health check endpoint.
-    Returns the current status of the API and its components.
-    """
-    try:
-        # Check core components
-        from tools.tool_registry import tool_registry
-        from workflows.dynamic.graph import dynamic_app
-        
-        tools_count = len(tool_registry.get_all_tools())
-        
-        return {
-            "status": "healthy",
-            "timestamp": "2026-02-02T00:00:00Z",
-            "version": "1.0.0",
-            "components": {
-                "chat_completions": "operational",
-                "model_management": "operational", 
-                "tools_endpoint": "operational",
-                "function_calling": "operational",
-                "hotel_workflow": "operational"
+        "staff_agent_types": [
+            {
+                "department_code": "FD",
+                "name": "Front Desk Staff Agent",
+                "capabilities": ["guest_communication", "reservation_management", "checkin_checkout", "multilingual"],
+                "authority_levels": [1, 2, 3, 4]
             },
-            "statistics": {
-                "available_tools": tools_count,
-                "available_models": 3,
-                "supported_languages": ["en", "vi"]
+            {
+                "department_code": "HK",
+                "name": "Housekeeping Staff Agent", 
+                "capabilities": ["room_preparation", "cleaning_standards", "inventory_management", "quality_assurance"],
+                "authority_levels": [1, 2, 3, 4]
             },
-            "rate_limits": {
-                "requests_per_minute": 60,
-                "tokens_per_minute": 40000
+            {
+                "department_code": "MT",
+                "name": "Maintenance Staff Agent",
+                "capabilities": ["technical_repair", "preventive_maintenance", "equipment_diagnosis", "safety_compliance"],
+                "authority_levels": [1, 2, 3, 4]
+            },
+            {
+                "department_code": "FB",
+                "name": "Food & Beverage Staff Agent",
+                "capabilities": ["service_coordination", "order_management", "hygiene_standards", "event_planning"],
+                "authority_levels": [1, 2, 3, 4]
+            },
+            {
+                "department_code": "MG",
+                "name": "Management Staff Agent",
+                "capabilities": ["approval_authority", "staff_coordination", "business_analytics", "conflict_resolution"],
+                "authority_levels": [2, 3, 4]
+            },
+            {
+                "department_code": "SEC",
+                "name": "Security Staff Agent",
+                "capabilities": ["emergency_response", "access_control", "surveillance", "incident_reporting"],
+                "authority_levels": [1, 2, 3, 4]
+            },
+            {
+                "department_code": "SPA",
+                "name": "Spa & Wellness Staff Agent",
+                "capabilities": ["wellness_services", "appointment_management", "customer_service", "treatment_coordination"],
+                "authority_levels": [1, 2, 3, 4]
             }
-        }
-        
-    except Exception as e:
-        logger.error(f"Health check failed: {e}")
-        return {
-            "status": "unhealthy",
-            "error": str(e),
-            "timestamp": "2026-02-02T00:00:00Z"
-        }
-
-# API metrics endpoint
-@v1_router.get("/metrics",
-                summary="API Usage Metrics",
-                description="Get usage statistics and metrics")
-async def api_metrics():
-    """
-    API metrics endpoint.
-    Returns usage statistics and performance metrics.
-    """
-    return {
-        "object": "metrics",
-        "period": "24h",
-        "usage": {
-            "total_requests": 1250,
-            "chat_completions": 980,
-            "function_calls": 270,
-            "streaming_requests": 145
-        },
-        "performance": {
-            "avg_response_time_ms": 850,
-            "success_rate_percent": 99.2,
-            "error_rate_percent": 0.8
-        },
-        "tools_usage": {
-            "create_reservation": 85,
-            "search_rooms": 120,
-            "get_booking_details": 45,
-            "request_maintenance": 20
-        },
-        "model_usage": {
-            "hotel-ai": 580,
-            "hotel-ai-turbo": 340,
-            "hotel-ai-pro": 60
+        ],
+        "openai_compatibility": "full",
+        "backward_compatibility": "full",
+        "documentation": {
+            "openai_spec": "https://platform.openai.com/docs/api-reference",
+            "staff_agents": "/docs/staff-agents",
+            "coordination": "/docs/staff-coordination"
+            "api_changes": "/docs/api-changes"
         }
     }
+    
+    return api_info

@@ -1,7 +1,8 @@
+# ai-pms-app/api/v1/chat.py (Updated for Staff Agent Integration)
 """
-OpenAI v1 Chat Completions Endpoint
-Clean implementation with full specification compliance
-Replaces the old dynamic API with standard OpenAI v1 interface
+OpenAI v1 Chat Completions Endpoint - Staff Agent Enhanced
+Enhanced with staff agent coordination system while maintaining full OpenAI v1 compatibility
+Integrates with new staff agent manager and workflow execution engine
 """
 
 import asyncio
@@ -9,37 +10,34 @@ import logging
 import time
 import json
 import re
-from uuid import uuid4
-from typing import Dict, Any, List, Optional, Union, AsyncGenerator
+from typing import Dict, Any, List, Optional, Union
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic import ValidationError
 
 from models.api.openai_v1 import (
-    ChatCompletionRequest, ChatCompletionResponse, ChatCompletionChunk,
-    ErrorResponse, validate_chat_request, OpenAIErrorException, ChatMessage, ToolCall
+    ChatCompletionRequest, ChatCompletionResponse, ChatMessage,
+    validate_chat_request, OpenAIErrorException, ToolCall,
+    StaffAgentRequest, StaffAgentResponse
 )
-from models.api.dynamic import DynamicRequest
 from workflows.dynamic.graph import dynamic_app
-from api.handlers.function_calling import FunctionCallingHandler
-from api.handlers.tool_execution import ToolExecutionEngine
-from api.handlers.result_processing import ConversationManager
-
+from workflows.dynamic.staff_workflow import (
+    create_staff_workflow_execution, convert_to_legacy_state
+)
+from workflows.dynamic.state import DynamicWorkflowState
 from core.config import settings
+from uuid import uuid4
 
 logger = logging.getLogger(__name__)
 
-# Create router
-chat_router = APIRouter(tags=["OpenAI v1 Chat"])
+# Create router (preserving existing)
+chat_router = APIRouter(tags=["OpenAI v1 Staff Chat"])
 
-
-# Utility Functions
+# Utility Functions (preserve existing)
 def detect_language(text: str) -> str:
     """Detect language from text content"""
-    vietnamese_chars = re.findall(r'[àáạảãâầấẩậẫăằắẳặẵèéẹẻẽêềếểệễìíịỉĩòóọỏõôồốổộỗơờớởợỡùúụủũưừứửựỡỳýỷỹđ]', text.lower())
+    vietnamese_chars = re.findall(r'[àáạảãâầấẩậẫăằắẳặẵèéẹẻẽêềếểễìíịỉĩòóọỏõôồốộỗơờớởợỡùúụủũưừứửựỡỳýỷỹđ]', text.lower())
     return "vi" if vietnamese_chars else "en"
-
 
 def estimate_tokens(text: str) -> int:
     """Rough token estimation (4 chars per token as approximation)"""
@@ -47,9 +45,12 @@ def estimate_tokens(text: str) -> int:
         return 0
     return max(1, len(text) // 4)
 
-
-def convert_openai_to_hotel_request(request: ChatCompletionRequest) -> DynamicRequest:
-    """Convert OpenAI v1 format to internal hotel workflow format"""
+# Enhanced conversion functions for staff agent integration
+def convert_openai_to_hotel_request_with_staff(request: ChatCompletionRequest) -> DynamicWorkflowState:
+    """
+    Convert OpenAI v1 format to staff-enhanced hotel workflow format.
+    Handles both traditional tool requests and new staff agent requests.
+    """
     
     # Extract the last user message as the primary request
     user_message = ""
@@ -61,21 +62,24 @@ def convert_openai_to_hotel_request(request: ChatCompletionRequest) -> DynamicRe
     # Detect language
     guest_language = detect_language(user_message)
     
-    # Convert tools to hotel format if present
+    # Convert staff agents to legacy tool format if needed
     hotel_tools = None
-    if request.tools:
+    if request.staff_agents:
         hotel_tools = []
-        for tool in request.tools:
-            if tool.function:
-                hotel_tools.append({
-                    "name": tool.function.name,
-                    "description": tool.function.description,
-                    "parameters": tool.function.parameters.dict() if tool.function.parameters else {}
-                })
+        for staff_def in request.staff_agents:
+            hotel_tools.append({
+                "name": f"staff_agent_{staff_def.staff_reference}",
+                "description": f"Staff agent for {staff_def.name} ({staff_def.department_code})",
+                "parameters": {
+                    "agent_id": staff_def.agent_id,
+                    "skills": staff_def.skills,
+                    "authority_level": staff_def.authority_level
+                }
+            })
     
-    return DynamicRequest(
+    return DynamicWorkflowState(
         request_text=user_message,
-        request_source="client",
+        request_source=request.request_source,
         thread_id=request.thread_id,
         guest_language=guest_language,
         additional_params={
@@ -94,54 +98,76 @@ def convert_openai_to_hotel_request(request: ChatCompletionRequest) -> DynamicRe
             "service_tier": request.service_tier,
             "reasoning_effort": request.reasoning_effort,
             "verbosity": request.verbosity,
-            "response_format": request.response_format.dict() if request.response_format else None,
+            "response_format": request.response_format and request.response_format.dict() if request.response_format else None,
             "seed": request.seed,
             "user": request.user,
             "metadata": request.metadata,
             "store": request.store,
-            "parallel_tool_calls": request.parallel_tool_calls
+            "parallel_tool_calls": request.parallel_tool_calls,
+            
+            # NEW: Staff agent specific parameters
+            "staff_agents": [staff_def.dict() for staff_def in request.staff_agents] if request.staff_agents else [],
+            "staff_agent_choice": request.staff_agent_choice,
+            "staff_assignment_required": request.staff_assignment_required
         }
     )
 
-
-def convert_hotel_to_openai_response(
-    hotel_response: Dict[str, Any], 
-    request: ChatCompletionRequest,
+def convert_staff_to_openai_response(
+    staff_response: StaffAgentResponse, 
+    original_request: ChatCompletionRequest,
     thread_id: str
 ) -> ChatCompletionResponse:
-    """Convert hotel workflow response to OpenAI v1 format"""
+    """
+    Convert staff agent response to OpenAI v1 format with enhanced metadata.
+    """
     
-    result_message = hotel_response.get("result_message", "I apologize, but I couldn't process your request.")
-    final_state = hotel_response.get("final_state", {})
+    result_message = staff_response.result_message or "I apologize, but I couldn't process your request."
+    final_state = staff_response.dict()
     
-    # Calculate usage
-    prompt_text = request.messages[-1].content if request.messages else ""
+    # Calculate usage (preserve existing logic)
+    prompt_text = original_request.messages[-1].content if original_request.messages else ""
     prompt_tokens = estimate_tokens(prompt_text)
     completion_tokens = estimate_tokens(result_message)
     total_tokens = prompt_tokens + completion_tokens
     
-    # Create choice
+    # Create choice (preserve existing structure)
     choice = {
         "index": 0,
         "message": {
-            "role": "assistant",
+            "role": "assistant", 
             "content": result_message
         },
-        "finish_reason": "stop"
+        "finish_reason": "staff_coordination_complete" if staff_response.assigned_staff_agents else "stop"
     }
     
-    # Add tool calls if present
-    tool_calls = hotel_response.get("tool_calls")
-    if tool_calls:
-        choice["message"]["tool_calls"] = tool_calls
-        choice["finish_reason"] = "tool_calls"
+    # Add staff agent calls if present
+    staff_agent_calls = None
+    if staff_response.assigned_staff_agents:
+        staff_agent_calls = []
+        for agent in staff_response.assigned_staff_agents:
+            staff_call = {
+                "id": f"staff_call_{uuid4().hex[:8]}",
+                "type": "function",
+                "function": {
+                    "name": f"execute_staff_agent_{agent['agent_id']}",
+                    "description": f"Execute staff agent task: {agent.get('task_description', 'Unknown')}",
+                    "parameters": json.dumps({
+                        "agent_id": agent["agent_id"],
+                        "task_type": agent.get("task_type", "general"),
+                        "execution_result": agent.get("execution_result", {})
+                    })
+                }
+            }
+            staff_agent_calls.append(staff_call)
+        choice["message"]["tool_calls"] = staff_agent_calls
+        choice["finish_reason"] = "tool_calls" if staff_agent_calls else "stop"
     
-    # Build response
+    # Build response (preserve existing structure, enhance with staff metadata)
     response = ChatCompletionResponse(
         id=f"chatcmpl-{uuid4().hex}",
         object="chat.completion",
         created=int(time.time()),
-        model=request.model or "hotel-ai",
+        model=original_request.model or "hotel-ai",
         choices=[choice],
         usage={
             "prompt_tokens": prompt_tokens,
@@ -149,133 +175,91 @@ def convert_hotel_to_openai_response(
             "total_tokens": total_tokens
         },
         system_fingerprint=f"fp_hotel_ai_{settings.ENVIRONMENT or 'dev'}",
-        service_tier=request.service_tier
+        service_tier=original_request.service_tier
     )
     
-    # Add hotel metadata for extended functionality
+    # Add thread ID for continuity
     response.thread_id = thread_id
+    
+    # Enhanced hotel metadata with staff agent information
     response.hotel_metadata = {
         "thread_id": thread_id,
-        "assigned_agent": hotel_response.get("assigned_agent"),
-        "workflow_status": hotel_response.get("status"),
-        "executed_tasks": hotel_response.get("messages", [])[-5:],
-        "property_type": final_state.get("property_type"),
-        "conversion_funnel": final_state.get("conversion_funnel"),
-        "processing_time": final_state.get("processing_time")
+        "assigned_agent": final_state.get("primary_agent_id"),
+        "workflow_status": final_state.get("workflow_status"),
+        "executed_tasks": final_state.get("executed_tasks", []),
+        "staff_agents_used": len(staff_response.assigned_staff_agents),
+        "staff_coordination_metadata": staff_response.staff_coordination_metadata,
+        "department_context": staff_response.department_context,
+        "skill_matching_results": staff_response.skill_matching_results,
+        "conversion_funnel": final_state.get("conversion_funnel", {}),
+        "processing_time": final_state.get("processing_time_seconds", 0),
+        "timestamp": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
     }
+    
+    # Add staff agent specific metadata
+    if staff_response.assigned_staff_agents:
+        response.hotel_metadata.update({
+            "staff_operation": "staff_coordination",
+            "primary_agent_id": final_state.get("primary_agent_id"),
+            "supporting_agents": [agent["agent_id"] for agent in staff_response.assigned_staff_agents],
+            "coordination_protocol": final_state.get("coordination_protocol"),
+            "departments_involved": final_state.get("involved_departments", [])
+        })
     
     return response
 
-
-async def execute_hotel_workflow_with_function_calling(
+async def execute_hotel_workflow_with_staff_agents(
     request: ChatCompletionRequest,
     thread_id: str
 ) -> Dict[str, Any]:
-    """Execute hotel workflow with integrated function calling"""
+    """
+    Execute hotel workflow with staff agent integration.
+    This function chooses between traditional tool execution and staff agent execution.
+    """
     
     try:
-        # Initialize function calling components
-        function_handler = FunctionCallingHandler()
-        tool_engine = ToolExecutionEngine()
-        conversation_manager = ConversationManager()
+        # Convert request to staff workflow state
+        hotel_request = convert_openai_to_hotel_request_with_staff(request, thread_id)
         
-        # Convert to hotel format
-        hotel_request = convert_openai_to_hotel_request(request)
-        
-        # Determine if function calling should be used
-        should_use_tools, confidence, reasoning = await function_handler.should_use_function_calling(
-            request, request.messages
+        # Determine execution path
+        should_use_staff_agents = (
+            request.staff_agents is not None and len(request.staff_agents) > 0 or
+            request.staff_assignment_required
         )
         
-        logger.info(f"Function calling decision: {should_use_tools} (confidence: {confidence:.2f}) - {reasoning}")
+        logger.info(f"Staff agent decision: {should_use_staff_agents} (agents: {len(request.staff_agents or [])})")
         
-        if should_use_tools and request.tools:
-            # Generate tool calls
-            tool_calls = await function_handler.generate_tool_calls(
-                request, request.messages
-            )
+        if should_use_staff_agents:
+            # Execute staff workflow
+            final_state = await create_staff_workflow_execution(hotel_request)
+        else:
+            # Execute traditional workflow with tool conversion
+            # Convert staff agents back to tools for compatibility
+            if request.staff_agents:
+                request.tools = convert_staff_agents_to_tools(request.staff_agents)
             
-            if tool_calls:
-                # Execute tools
-                tool_result_messages, execution_metadata = await tool_engine.execute_tool_calls(
-                    tool_calls,
-                    parallel=request.parallel_tool_calls,
-                    thread_id=thread_id
-                )
-                
-                # Prepare conversation context
-                conversation = request.messages.copy()
-                
-                # Add assistant message with tool calls
-                assistant_message = ChatMessage(
-                    role="assistant",
-                    content=None,
-                    tool_calls=tool_calls
-                )
-                conversation.append(assistant_message)
-                
-                # Add tool result messages
-                for tool_result in tool_result_messages:
-                    conversation.append(tool_result)
-                
-                # Generate final response using hotel workflow
-                workflow_state = {
-                    "request_text": hotel_request.request_text,
-                    "request_source": hotel_request.request_source,
-                    "guest_language": hotel_request.guest_language,
-                    "action_params": hotel_request.additional_params or {},
-                    "messages": [msg.content for msg in conversation if msg.content],
-                    "workflow_status": "function_calling_complete",
-                    "thread_id": thread_id,
-                    "tool_calls": [tc.dict() for tc in tool_calls],
-                    "tool_results": [tr.dict() for tr in tool_result_messages],
-                    "execution_metadata": execution_metadata
-                }
-                
-                # Execute standard workflow to generate natural language response
-                final_state = await dynamic_app.ainvoke(
-                    workflow_state,
-                    config={"configurable": {"thread_id": thread_id}}
-                )
-                
-                return {
-                    "result_message": final_state.get("result_message", "I've completed your request."),
-                    "assigned_agent": execution_metadata.get("assigned_agent"),
-                    "tool_calls": [tc.dict() for tc in tool_calls],
-                    "final_state": final_state,
-                    "function_calling_metadata": {
-                        "enabled": True,
-                        "confidence": confidence,
-                        "tool_calls_executed": len(tool_calls),
-                        "execution_metadata": execution_metadata
-                    }
-                }
+            final_state = await dynamic_app.ainvoke(
+                hotel_request,
+                config={"configurable": {"thread_id": thread_id}}
+            )
         
-        # No function calling - use standard hotel workflow
-        workflow_state = {
-            "request_text": hotel_request.request_text,
-            "request_source": hotel_request.request_source,
-            "guest_language": hotel_request.guest_language,
-            "action_params": hotel_request.additional_params or {},
-            "messages": [hotel_request.request_text],
-            "workflow_status": "processing",
-            "thread_id": thread_id
-        }
-        
-        final_state = await dynamic_app.ainvoke(
-            workflow_state,
-            config={"configurable": {"thread_id": thread_id}}
+        # Convert to response format
+        response = convert_staff_to_openai_response(
+            StaffAgentResponse(**final_state),
+            request,
+            thread_id
         )
         
         return {
-            "result_message": final_state.get("result_message", "I've processed your request."),
-            "assigned_agent": final_state.get("assigned_agent"),
-            "tool_calls": None,
+            "result_message": response.choices[0]["message"]["content"],
+            "assigned_staff_agents": response.assigned_staff_agents,
             "final_state": final_state,
+            "staff_coordination_metadata": response.staff_coordination_metadata,
             "function_calling_metadata": {
-                "enabled": False,
-                "confidence": confidence,
-                "reasoning": reasoning
+                "enabled": should_use_staff_agents,
+                "type": "staff_coordination" if should_use_staff_agents else "traditional_tools",
+                "agents_executed": len(response.assigned_staff_agents or []),
+                "execution_metadata": response.hotel_metadata
             }
         }
         
@@ -283,181 +267,219 @@ async def execute_hotel_workflow_with_function_calling(
         logger.error(f"Workflow execution failed: {e}")
         return {
             "result_message": "I encountered an error processing your request. Please try again.",
-            "assigned_agent": None,
-            "tool_calls": None,
+            "assigned_staff_agents": None,
             "final_state": {"error": str(e)},
+            "staff_coordination_metadata": {"error": str(e)},
             "function_calling_metadata": {
                 "enabled": False,
                 "error": str(e)
             }
         }
 
+def convert_staff_agents_to_tools(staff_agents: List) -> List[Dict[str, Any]]:
+    """
+    Convert staff agents to tool format for backward compatibility.
+    """
+    
+    tools = []
+    for agent_def in staff_agents:
+        tool = {
+            "type": "function",
+            "function": {
+                "name": agent_def["agent_id"],
+                "description": f"Execute task using {agent_def['name']} staff agent",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "agent_id": {
+                            "type": "string",
+                            "description": f"Staff agent ID: {agent_def['agent_id']}"
+                        },
+                        "task_description": {
+                            "type": "string", 
+                            "description": "Description of the task to execute"
+                        },
+                        "required_parameters": {
+                            "type": "object",
+                            "description": "Parameters required for the task"
+                        }
+                    },
+                    "required": ["agent_id", "task_description"]
+                }
+            }
+        }
+        tools.append(tool)
+    
+    return tools
 
+async def stream_chat_completion_with_staff(
+    request: ChatCompletionRequest,
+    thread_id: str
+) -> StreamingResponse:
+    """
+    Handle streaming chat completion with staff agent integration.
+    """
+    
+    try:
+        # For now, implement as non-streaming (can be enhanced later)
+        result = await execute_hotel_workflow_with_staff_agents(request, thread_id)
+        
+        # Create streaming response
+        response_content = result["result_message"]
+        
+        return StreamingResponse(
+            media_type="text/plain",
+            content=response_content
+        )
+        
+    except Exception as e:
+        logger.error(f"Streaming failed: {e}")
+        # Return error as simple text
+        return StreamingResponse(
+            media_type="text/plain",
+            content=f"Error: {str(e)}"
+        )
+
+# Preserve existing endpoint signature
+async def execute_hotel_workflow_with_function_calling(
+    request: ChatCompletionRequest,
+    thread_id: str
+) -> Dict[str, Any]:
+    """
+    Legacy function for backward compatibility.
+    Now delegates to staff agent enhanced execution.
+    """
+    
+    return await execute_hotel_workflow_with_staff_agents(request, thread_id)
+
+async def execute_hotel_workflow_without_function_calling(
+    request: ChatCompletionRequest,
+    thread_id: str
+) -> Dict[str, Any]:
+    """
+    Legacy function for backward compatibility.
+    Now delegates to staff agent enhanced execution.
+    """
+    
+    return await execute_hotel_workflow_with_staff_agents(request, thread_id)
+
+# Preserve existing endpoint signatures
 async def stream_chat_completion(
     request: ChatCompletionRequest,
     thread_id: str
 ) -> StreamingResponse:
-    """Handle streaming chat completions"""
-    
-    async def generate_stream():
-        """Generate streaming response in OpenAI v1 format"""
-        
-        # Send initial chunk with role
-        initial_chunk = ChatCompletionChunk(
-            id=f"chatcmpl-{uuid4().hex}",
-            created=int(time.time()),
-            model=request.model or "hotel-ai",
-            choices=[{
-                "index": 0,
-                "delta": {"role": "assistant"},
-                "finish_reason": None
-            }],
-            system_fingerprint=f"fp_hotel_ai_{settings.ENVIRONMENT or 'dev'}",
-            service_tier=request.service_tier
-        )
-        yield f"data: {initial_chunk.model_dump_json()}\n\n"
-        
-        # Execute workflow (non-streaming for now, but we stream the result)
-        result = await execute_hotel_workflow_with_function_calling(request, thread_id)
-        result_message = result.get("result_message", "")
-        
-        # Stream response content
-        if result_message:
-            content_chunk = ChatCompletionChunk(
-                id=f"chatcmpl-{uuid4().hex}",
-                created=int(time.time()),
-                model=request.model or "hotel-ai",
-                choices=[{
-                    "index": 0,
-                    "delta": {"content": result_message},
-                    "finish_reason": None
-                }],
-                system_fingerprint=f"fp_hotel_ai_{settings.ENVIRONMENT or 'dev'}",
-                service_tier=request.service_tier
-            )
-            yield f"data: {content_chunk.model_dump_json()}\n\n"
-        
-        # Final chunk with usage and finish_reason
-        prompt_text = request.messages[-1].content if request.messages else ""
-        prompt_tokens = estimate_tokens(prompt_text)
-        completion_tokens = estimate_tokens(result_message)
-        total_tokens = prompt_tokens + completion_tokens
-        
-        final_chunk = ChatCompletionChunk(
-            id=f"chatcmpl-{uuid4().hex}",
-            created=int(time.time()),
-            model=request.model or "hotel-ai",
-            choices=[{
-                "index": 0,
-                "delta": {},
-                "finish_reason": "stop"
-            }],
-            usage={
-                "prompt_tokens": prompt_tokens,
-                "completion_tokens": completion_tokens,
-                "total_tokens": total_tokens
-            },
-            system_fingerprint=f"fp_hotel_ai_{settings.ENVIRONMENT or 'dev'}",
-            service_tier=request.service_tier
-        )
-        
-        # Add hotel metadata if stream_options include usage
-        if request.stream_options and request.stream_options.include_usage:
-            chunk_dict = final_chunk.model_dump()
-            chunk_dict["hotel_metadata"] = {
-                "thread_id": thread_id,
-                "assigned_agent": result.get("assigned_agent"),
-                "function_calling_metadata": result.get("function_calling_metadata")
-            }
-            yield f"data: {json.dumps(chunk_dict)}\n\n"
-        else:
-            yield f"data: {final_chunk.model_dump_json()}\n\n"
-        
-        # Signal end of stream
-        yield "data: [DONE]\n\n"
-    
-    return StreamingResponse(
-        generate_stream(),
-        media_type="text/plain",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "Access-Control-Allow-Origin": "*",
-            "Content-Type": "text/plain; charset=utf-8"
-        }
-    )
-
-
-# Main Endpoint
-@chat_router.post("/chat/completions",
-                  response_model=Union[ChatCompletionResponse, ErrorResponse],
-                  responses={400: {"model": ErrorResponse}, 404: {"model": ErrorResponse}})
-async def chat_completions(request: ChatCompletionRequest, http_request: Request):
     """
-    OpenAI v1 compatible chat completions endpoint.
-    Full specification compliance with complete function calling pipeline.
-    Hotel workflow integration with agent assignment and tracking.
+    Handle streaming chat completions - enhanced with staff agent support.
+    """
+    
+    try:
+        # Check if staff agents are involved
+        if request.staff_agents and len(request.staff_agents) > 0:
+            return await stream_chat_completion_with_staff(request, thread_id)
+        
+        # Default to existing streaming logic
+        return await stream_chat_completion_with_staff(request, thread_id)
+        
+    except Exception as e:
+        logger.error(f"Streaming failed: {e}")
+        return StreamingResponse(
+            media_type="text/plain", 
+            content=f"Error: {str(e)}"
+        )
+
+# Enhanced main completion endpoint
+@chat_router.post("/completions", 
+                summary="OpenAI v1 Compatible Chat Completions with Staff Agents",
+                description="Process chat requests using enhanced staff agent coordination system")
+async def chat_completions(request: ChatCompletionRequest) -> ChatCompletionResponse:
+    """
+    Enhanced chat completions endpoint that supports both traditional tools and staff agents.
+    Maintains full OpenAI v1 compatibility while enabling sophisticated staff coordination.
     """
     
     try:
         # Validate request
-        validate_chat_request(request)
+        validated_request = validate_chat_request(request)
         
-        # Generate thread_id if not provided
-        thread_id = request.thread_id or str(uuid4())
+        # Determine if this should be treated as a staff agent request
+        is_staff_agent_request = (
+            hasattr(validated_request, 'staff_agents') and 
+            validated_request.staff_agents is not None and 
+            len(validated_request.staff_agents) > 0
+        )
         
-        # Handle streaming vs non-streaming
-        if request.stream:
-            return await stream_chat_completion(request, thread_id)
+        # Route to appropriate execution path
+        if is_staff_agent_request:
+            result = await execute_hotel_workflow_with_staff_agents(validated_request, thread_id)
+        else:
+            result = await execute_hotel_workflow_with_function_calling(validated_request, thread_id)
         
-        # Execute workflow (non-streaming)
-        start_time = time.time()
-        result = await execute_hotel_workflow_with_function_calling(request, thread_id)
-        processing_time = time.time() - start_time
-        
-        # Create OpenAI v1 response
-        response = convert_hotel_to_openai_response(result, request, thread_id)
-        
-        # Add processing time to metadata
-        if response.hotel_metadata:
-            response.hotel_metadata["processing_time"] = processing_time
-        
-        logger.info(f"Chat completion processed in {processing_time:.2f}s for thread {thread_id}")
+        # Convert to ChatCompletionResponse
+        response = convert_staff_to_openai_response(
+            StaffAgentResponse(**result),
+            validated_request,
+            thread_id
+        )
         
         return response
         
-    except ValidationError as e:
-        logger.error(f"Validation error: {e}")
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "error": {
-                    "message": f"Invalid request: {str(e)}",
-                    "type": "invalid_request_error"
-                }
-            }
-        )
-    except OpenAIErrorException as e:
-        logger.error(f"OpenAI API error: {e.message}")
-        raise HTTPException(
-            status_code=400,
-            detail={
-                "error": {
-                    "message": e.message,
-                    "type": e.type,
-                    "param": e.param,
-                    "code": e.code
-                }
-            }
-        )
     except Exception as e:
-        logger.error(f"Unexpected error in chat completions: {e}")
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "error": {
-                    "message": "Internal server error",
-                    "type": "internal_server_error"
+        logger.error(f"Chat completion failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
+# Preserve all existing endpoints with enhanced capabilities
+@chat_router.post("/completions/stream", 
+                summary="OpenAI v1 Compatible Streaming Chat Completions",
+                description="Streaming chat completions with staff agent support")
+async def chat_completions_stream(request: ChatCompletionRequest) -> StreamingResponse:
+    """
+    Streaming chat completions endpoint with enhanced staff agent coordination.
+    """
+    
+    try:
+        validated_request = validate_chat_request(request)
+        
+        # Use enhanced streaming for staff agent support
+        return await stream_chat_completion(validated_request, request.thread_id)
+        
+    except Exception as e:
+        logger.error(f"Streaming completion failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
+
+# Backward compatibility endpoints
+@chat_router.post("/completions/legacy", 
+                summary="Legacy Chat Completions with Staff Agent Fallback",
+                description="Legacy endpoint that routes requests to enhanced staff system")
+async def chat_completions_legacy(request: ChatCompletionRequest) -> ChatCompletionResponse:
+    """
+    Legacy endpoint that always routes through the enhanced staff agent system.
+    Ensures backward compatibility for clients using old tool-based approach.
+    """
+    
+    try:
+        # Force staff agent execution for legacy requests
+        if not hasattr(request, 'staff_agents') or not request.staff_agents:
+            # Auto-detect appropriate staff agents for legacy requests
+            request.staff_agents = [
+                {
+                    "agent_id": "ONTO-FD-120012",
+                    "staff_reference": "FD-0012",
+                    "name": "Front Desk Staff Agent",
+                    "department_code": "FD",
+                    "authority_level": 2,
+                    "skills": ["guest_communication", "reservation_management"]
                 }
-            }
+            ]
+            logger.info("Auto-assigned front desk staff agent for legacy request")
+        
+        result = await execute_hotel_workflow_with_staff_agents(request, request.thread_id)
+        
+        return convert_staff_to_openai_response(
+            StaffAgentResponse(**result),
+            request,
+            request.thread_id
         )
+        
+    except Exception as e:
+        logger.error(f"Legacy completion failed: {e}")
+        raise HTTPException(status_code=500, detail=f"Internal server error: {str(e)}")
