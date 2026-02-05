@@ -45,11 +45,6 @@ from workflows.neo4j_checkpointer import neo4j_checkpointer
 from api.v1.tools.registry import get_tools_registry
 
 # Managers and systems
-from agents.agent_migration_bridge import agent_migration_bridge, neo4j_agent_manager
-
-async def initialize_agent_bridge():
-    """Initialize agent migration bridge"""
-    await agent_migration_bridge.initialize()
 from agents.ogm_agent_manager import ogm_agent_manager
 from core.graphiti_manager import graphiti_manager
 from core.graphiti_cache import graphiti_cache
@@ -77,16 +72,12 @@ logger = logging.getLogger(__name__)
 # API routes
 from api.v1 import v1_router  # Consolidated OpenAI v1 API
 from api.v1.tools.api import tools_router  # Unified Tools API
-from api.v1.ogm_agents import router as ogm_router  # OGM Agent Management API
 
 # Include V1 API with built-in /v1 prefix
 app.include_router(v1_router)
 
 # Include unified tools API with /v1 prefix
 app.include_router(tools_router, prefix="/v1")
-
-# Include OGM agent management API
-app.include_router(ogm_router)
 
 # Unified tools system replaces legacy dynamic router
 
@@ -163,10 +154,7 @@ async def lifespan(app: FastAPI):
         await ogm_agent_manager.initialize()
         logger.info("✅ Neo4j OGM system initialized successfully")
         
-        # Initialize Agent Migration Bridge
-        from agents.agent_migration_bridge import agent_migration_bridge
-        await agent_migration_bridge.initialize()
-        logger.info("✅ Agent Migration Bridge initialized successfully")
+        # Agent management initialized via ogm_agent_manager
     except Exception as e:
         logger.error(f"Failed to initialize Neo4j: {e}")
         raise
