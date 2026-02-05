@@ -8,7 +8,7 @@ Provides real-time extraction capabilities for:
 - Document processing (policies, manuals, guides)
 """
 
-from .erp_extractor import ERPExtractor
+
 from .conversation_extractor import ConversationExtractor
 from .document_processor import DocumentProcessor
 

@@ -79,8 +79,7 @@ class DynamicWorkflowState(TypedDict):
     currency: Annotated[str, "Currency for pricing"]
     payment_method: Optional[str]
     
-    # ERP integration
-    erp_reference: Optional[str]
+    # Booking integration
     booking_reference: Optional[str]
     booking_status: Optional[str]
     
@@ -189,7 +188,7 @@ def create_default_state(
         "final_price": None,
         "currency": "USD",
         "payment_method": None,
-        "erp_reference": None,
+
         "booking_reference": None,
         "booking_status": None,
         "confidence_score": 0.95,

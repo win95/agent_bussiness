@@ -18,12 +18,24 @@ from services.base.service_registry import get_pricing_service
 
 logger = logging.getLogger(__name__)
 
+class ERPStubAdapter:
+    """Stub ERP adapter for saga compatibility"""
+    async def search_available_rooms(self, *args, **kwargs):
+        return []
+    async def create_hotel_reservation(self, *args, **kwargs):
+        return {"success": False, "message": "ERP integration removed"}
+    async def update(self, *args, **kwargs):
+        return {"success": False, "message": "ERP integration removed"}
+    async def read(self, *args, **kwargs):
+        return None
+
+
 class CreateReservationSaga(SagaDefinition):
     """Saga for creating hotel reservations with full compensation support"""
     
     def __init__(self, erp_adapter=None, pricing_service=None, notification_service=None, payment_service=None):
         super().__init__("create_reservation")
-        self.erp_adapter = erp_adapter
+        self.erp_adapter = erp_adapter or ERPStubAdapter()
         self.pricing_service = pricing_service
         self.notification_service = notification_service
         self.payment_service = payment_service

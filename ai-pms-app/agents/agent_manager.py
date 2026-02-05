@@ -40,8 +40,6 @@ class OGMAgentManager:
 
     async def create_agent(
         self,
-        erp_agent_id: str,
-        erp_type: str,
         name: str,
         group_names: List[str],
         permissions: List[str],
@@ -56,8 +54,6 @@ class OGMAgentManager:
             # Create agent entity
             agent = Agent(
                 id=str(uuid.uuid4()),
-                erp_agent_id=erp_agent_id,
-                erp_type=erp_type,
                 name=name,
                 group_names=group_names,
                 permissions=permissions,
@@ -76,10 +72,10 @@ class OGMAgentManager:
             await self._emit_agent_event(
                 EventType.AGENT_CREATED,
                 created_agent.id,
-                {"erp_agent_id": erp_agent_id, "erp_type": erp_type, "name": name}
+                {"name": name}
             )
             
-            logger.info(f"Created agent {created_agent.id} for ERP {erp_agent_id}")
+            logger.info(f"Created agent {created_agent.id}")
             return created_agent.id
             
         except Exception as e:
@@ -268,22 +264,7 @@ class OGMAgentManager:
             logger.error(f"Failed to get groups for agent {agent_id}: {e}")
             return []
 
-    async def find_agents_by_erp_id(self, erp_agent_id: str, erp_type: Optional[str] = None) -> List[Dict[str, Any]]:
-        """
-        Find agents by ERP ID using OGM.
-        """
-        self._ensure_initialized()
-        
-        try:
-            agent = await self.hybrid_service.agent_repo.find_by_erp_id(erp_agent_id, erp_type)
-            
-            if agent:
-                return [agent.dict()]
-            return []
-            
-        except Exception as e:
-            logger.error(f"Failed to find agents by ERP ID {erp_agent_id}: {e}")
-            return []
+
 
     async def get_agent_status_distribution(self) -> Dict[str, int]:
         """
@@ -438,35 +419,33 @@ class OGMAgentManager:
 ogm_agent_manager = OGMAgentManager()
 
 
-# Convenience functions that match the original Neo4jAgentManager interface
+# Convenience functions that match the original interface
 async def create_agent(
-    erp_agent_id: str,
-    erp_type: str,
     name: str,
     group_names: List[str],
     permissions: List[str],
     status: str = "offline"
 ) -> str:
     """Create agent - convenience function"""
-    return await ogm_agent_manager.create_agent(
-        erp_agent_id, erp_type, name, group_names, permissions, status
+    return await agent_manager.create_agent(
+        name, group_names, permissions, status
     )
 
 async def get_agent(agent_id: str) -> Optional[Dict[str, Any]]:
     """Get agent - convenience function"""
-    return await ogm_agent_manager.get_agent(agent_id)
+    return await agent_manager.get_agent(agent_id)
 
 async def find_ready_agents(group: Optional[str] = None, limit: int = 5) -> List[Dict[str, Any]]:
     """Find ready agents - convenience function"""
-    return await ogm_agent_manager.find_ready_agents(group, limit)
+    return await agent_manager.find_ready_agents(group, limit)
 
 async def assign_agent_to_task(agent_id: str, task_id: str) -> bool:
     """Assign agent to task - convenience function"""
-    return await ogm_agent_manager.assign_agent_to_task(agent_id, task_id)
+    return await agent_manager.assign_agent_to_task(agent_id, task_id)
 
 async def complete_agent_task(agent_id: str, performance_data: Optional[Dict[str, Any]] = None) -> bool:
     """Complete agent task - convenience function"""
-    return await ogm_agent_manager.complete_agent_task(agent_id, performance_data)
+    return await agent_manager.complete_agent_task(agent_id, performance_data)
 
 async def update_agent_status(agent_id: str, status: str, metadata: Optional[Dict[str, Any]] = None) -> bool:
     """Update agent status - convenience function"""

@@ -15,8 +15,6 @@ class Agent(NodeModel):
     name: Optional[str] = Field(None, description="Agent display name")
     status: str = Field(index=True, description="Agent status: ready, busy, offline")
     group_names: List[str] = Field(default_factory=list, index=True, description="List of group memberships")
-    erp_agent_id: Optional[str] = Field(None, index=True, description="ERP system agent ID")
-    erp_type: Optional[str] = Field(None, index=True, description="ERP system type: tryton, erpnext")
     permissions: List[str] = Field(default_factory=list, description="Agent permissions list")
     current_task_id: Optional[str] = Field(None, index=True, description="Currently assigned task ID")
     last_active_at: Optional[datetime] = Field(None, index=True, description="Last activity timestamp")

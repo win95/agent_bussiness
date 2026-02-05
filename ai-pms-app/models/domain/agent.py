@@ -42,10 +42,6 @@ class Agent(BaseModel):
     id: str = Field(..., description="Unique agent identifier")
     name: str = Field(..., min_length=1, max_length=100, description="Agent display name")
     
-    # ERP integration
-    erp_agent_id: Optional[str] = Field(None, description="ERP system agent ID")
-    erp_type: Optional[str] = Field(None, description="ERP system type")
-    
     # Status and activity
     status: AgentStatus = Field(AgentStatus.OFFLINE, description="Current agent status")
     current_task_id: Optional[str] = Field(None, description="Currently assigned task ID")
@@ -121,8 +117,6 @@ class Agent(BaseModel):
 class AgentCreate(BaseModel):
     """Model for creating new agents"""
     name: str = Field(..., min_length=1, max_length=100)
-    erp_agent_id: Optional[str] = None
-    erp_type: Optional[str] = None
     group_names: List[str] = Field(default_factory=list)
     permissions: List[AgentPermission] = Field(default_factory=list)
     metadata: Dict[str, Any] = Field(default_factory=dict)
@@ -144,4 +138,3 @@ class AgentQuery(BaseModel):
     group_name: Optional[str] = None
     has_permission: Optional[AgentPermission] = None
     is_busy: Optional[bool] = None
-    erp_type: Optional[str] = None

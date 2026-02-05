@@ -47,8 +47,6 @@ class AgentRepository(BaseRepository[Agent, str]):
         agent = Agent(
             id=agent_id,
             name=agent_data.name,
-            erp_agent_id=agent_data.erp_agent_id,
-            erp_type=agent_data.erp_type,
             group_names=agent_data.group_names,
             permissions=agent_data.permissions,
             metadata=agent_data.metadata,
@@ -145,139 +143,7 @@ class AgentRepository(BaseRepository[Agent, str]):
     
     # Business-Specific Queries
     
-    @with_error_handling()
-    @with_cache(ttl=60)  # Cache for 1 minute
-    async def find_ready_agents(self, group: Optional[str] = None, limit: int = 5) -> List[Agent]:
-        """
-        Find agents that are ready for task assignment.
-        
-        Args:
-            group: Optional group filter
-            limit: Maximum number of agents to return
-            
-        Returns:
-            List of ready agents ordered by last activity
-        """
-        if group:
-            query = """
-                MATCH (a:Agent {status: $status})-[:MEMBER_OF]->(g:Group {name: $group})
-                RETURN a
-                ORDER BY a.last_active_at DESC
-                LIMIT $limit
-            """
-            params = {"status": AgentStatus.READY.value, "group": group, "limit": limit}
-        else:
-            query = """
-                MATCH (a:Agent {status: $status})
-                RETURN a
-                ORDER BY a.last_active_at DESC
-                LIMIT $limit
-            """
-            params = {"status": AgentStatus.READY.value, "limit": limit}
-        
-        async with self._get_session() as session:
-            result = await session.run(query, **params)
-            agents = []
-            
-            async for record in result:
-                agent_data = dict(record["a"])
-                agent = self._validate_entity(agent_data)
-                agents.append(agent)
-            
-            return agents
-    
-    @with_error_handling()
-    @with_cache(ttl=300)  # Cache for 5 minutes
-    async def find_by_skill(self, skill: str, limit: int = 10) -> List[Agent]:
-        """
-        Find agents with specific skill/permission.
-        
-        Args:
-            skill: Required skill/permission
-            limit: Maximum number of agents
-            
-        Returns:
-            List of agents with the specified skill
-        """
-        query = """
-            MATCH (a:Agent)
-            WHERE $skill IN a.permissions
-            RETURN a
-            ORDER BY a.last_active_at DESC
-            LIMIT $limit
-        """
-        
-        async with self._get_session() as session:
-            result = await session.run(query, skill=skill, limit=limit)
-            agents = []
-            
-            async for record in result:
-                agent_data = dict(record["a"])
-                agent = self._validate_entity(agent_data)
-                agents.append(agent)
-            
-            return agents
-    
-    @with_error_handling()
-    @with_cache(ttl=120)  # Cache for 2 minutes
-    async def find_busy_agents(self) -> List[Agent]:
-        """
-        Find all agents that are currently busy.
-        
-        Returns:
-            List of busy agents with their current tasks
-        """
-        query = """
-            MATCH (a:Agent {status: $status})
-            RETURN a
-            ORDER BY a.last_active_at DESC
-        """
-        
-        async with self._get_session() as session:
-            result = await session.run(query, status=AgentStatus.BUSY.value)
-            agents = []
-            
-            async for record in result:
-                agent_data = dict(record["a"])
-                agent = self._validate_entity(agent_data)
-                agents.append(agent)
-            
-            return agents
-    
-    @with_error_handling()
-    async def find_by_erp_id(self, erp_agent_id: str, erp_type: Optional[str] = None) -> Optional[Agent]:
-        """
-        Find agent by ERP system ID.
-        
-        Args:
-            erp_agent_id: ERP agent identifier
-            erp_type: Optional ERP type filter
-            
-        Returns:
-            Agent instance or None if not found
-        """
-        if erp_type:
-            query = """
-                MATCH (a:Agent {erp_agent_id: $erp_agent_id, erp_type: $erp_type})
-                RETURN a
-            """
-            params = {"erp_agent_id": erp_agent_id, "erp_type": erp_type}
-        else:
-            query = """
-                MATCH (a:Agent {erp_agent_id: $erp_agent_id})
-                RETURN a
-            """
-            params = {"erp_agent_id": erp_agent_id}
-        
-        async with self._get_session() as session:
-            result = await session.run(query, **params)
-            record = await result.single()
-            
-            if record:
-                agent_data = dict(record["a"])
-                return self._validate_entity(agent_data)
-            
-            return None
+
     
     @with_error_handling()
     @with_cache(ttl=180)  # Cache for 3 minutes

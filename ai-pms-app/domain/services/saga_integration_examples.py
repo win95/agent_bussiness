@@ -18,7 +18,7 @@ from services.base.service_registry import (
 from services.pricing.enhanced_pricing_service import EnhancedPricingService
 from saga.core.saga_orchestrator import SagaOrchestrator
 from saga.sagas.create_reservation_saga import CreateReservationSaga
-from erp_adapters import get_erp_adapter
+
 from core.neo4j_db import neo4j_manager
 
 # Setup logging

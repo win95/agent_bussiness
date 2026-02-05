@@ -330,14 +330,7 @@ class AgentRepository(BaseRepository[Agent, str]):
             
         return await self.ogm.find_all(Agent, filters=filters, limit=limit)
 
-    @with_error_handling()
-    async def find_by_erp_id(self, erp_agent_id: str, erp_type: Optional[str] = None) -> Optional[Agent]:
-        """Find agent by ERP ID"""
-        filters = {"erp_agent_id": erp_agent_id}
-        if erp_type:
-            filters["erp_type"] = erp_type
-            
-        return await self.ogm.find_one(Agent, filters=filters)
+
 
     @with_error_handling()
     async def assign_agent_to_task(self, agent_id: str, task_id: str) -> bool:

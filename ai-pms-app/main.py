@@ -45,7 +45,7 @@ from workflows.neo4j_checkpointer import neo4j_checkpointer
 from api.v1.tools.registry import get_tools_registry
 
 # Managers and systems
-from agents.ogm_agent_manager import ogm_agent_manager
+from agents.agent_manager import agent_manager
 from core.graphiti_manager import graphiti_manager
 from core.graphiti_cache import graphiti_cache
 from core.neo4j_ogm import neo4j_ogm_manager
@@ -111,7 +111,7 @@ async def lifespan(app: FastAPI):
         os.environ["LANGCHAIN_PROJECT"] = "pms-agent-prod"
         os.environ["LANGCHAIN_METADATA"] = str({
             "system": "pms-agent",
-            "erp_type": settings.ERP_TYPE,
+
             "environment": settings.ENVIRONMENT
         })
     
@@ -151,10 +151,10 @@ async def lifespan(app: FastAPI):
         # Initialize Neo4j OGM system
         await neo4j_ogm_manager.initialize()
         await hybrid_graph_service.initialize()
-        await ogm_agent_manager.initialize()
+        await agent_manager.initialize()
         logger.info("✅ Neo4j OGM system initialized successfully")
         
-        # Agent management initialized via ogm_agent_manager
+        # Agent management initialized via agent_manager
     except Exception as e:
         logger.error(f"Failed to initialize Neo4j: {e}")
         raise
@@ -460,7 +460,6 @@ async def root():
     """Root endpoint - health check"""
     return {
         "message": "Hotel AI System is running",
-        "erp_type": settings.ERP_TYPE,
         "version": "2.0.0",
         "features": [
             "Neo4j Graph Database",
@@ -507,7 +506,7 @@ async def health_check():
             "neo4j": neo4j_status,
             "graphiti": graphiti_status,
             "redis": redis_status,
-            "erp_type": settings.ERP_TYPE,
+
             "timestamp": time.time()
         }
     except Exception as e:
