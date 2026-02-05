@@ -5,6 +5,7 @@ Defines the interface for all compensation/rollback actions in saga pattern
 """
 
 import logging
+import asyncio
 from abc import ABC, abstractmethod
 from typing import Dict, Any, Optional
 from datetime import datetime
@@ -78,15 +79,14 @@ class CompensationAction(ABC):
             "retry_count": self.retry_count
         }
 
-class BaseERPCompensation(CompensationAction):
-    """Base class for ERP-related compensations"""
+class BaseCompensation(CompensationAction):
+    """Base class for database-related compensations"""
     
-    def __init__(self, name: str, erp_adapter, timeout_seconds: int = 60):
+    def __init__(self, name: str, timeout_seconds: int = 60):
         super().__init__(name, timeout_seconds)
-        self.erp_adapter = erp_adapter
     
     async def validate(self, compensation_data: Dict[str, Any]) -> bool:
-        """Default validation for ERP compensations"""
+        """Default validation for compensations"""
         step_state = compensation_data.get("step_state")
         if not step_state:
             logger.error("No step state provided for compensation validation")

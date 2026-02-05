@@ -56,7 +56,7 @@ class Neo4jManager:
             Session for database operations (supports async context manager)
         """
         if database is None:
-            database = settings.GRAPHITI_DATABASE
+            database = settings.NEO4J_DATABASE
         
         return self._driver.session(database=database)
     
@@ -126,7 +126,6 @@ async def init_neo4j_constraints():
     constraints_queries = [
         # Agent constraints
         "CREATE CONSTRAINT agent_id_unique IF NOT EXISTS FOR (a:Agent) REQUIRE a.id IS UNIQUE",
-        "CREATE CONSTRAINT agent_erp_id_unique IF NOT EXISTS FOR (a:Agent) REQUIRE a.erp_agent_id IS UNIQUE",
         
         # User constraints  
         "CREATE CONSTRAINT user_id_unique IF NOT EXISTS FOR (u:User) REQUIRE u.user_id IS UNIQUE",
@@ -144,7 +143,6 @@ async def init_neo4j_constraints():
     indexes_queries = [
         # Agent indexes for performance
         "CREATE INDEX agent_status_index IF NOT EXISTS FOR (a:Agent) ON (a.status)",
-        "CREATE INDEX agent_erp_id_index IF NOT EXISTS FOR (a:Agent) ON (a.erp_agent_id)",
         "CREATE INDEX agent_group_index IF NOT EXISTS FOR (a:Agent) ON (a.group_names)",
         "CREATE INDEX agent_last_active_index IF NOT EXISTS FOR (a:Agent) ON (a.last_active_at)",
         "CREATE INDEX agent_created_at_index IF NOT EXISTS FOR (a:Agent) ON (a.created_at)",

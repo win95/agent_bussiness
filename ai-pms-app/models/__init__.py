@@ -25,11 +25,7 @@ from .api.dynamic import (
     OpenAIMessage, OpenAIRequest, OpenAIChoice, OpenAIUsage, OpenAIResponse
 )
 
-# Integration models
-# from .integration.platforms import (
-#     Integration, IntegrationPlatform, IntegrationStatus, 
-#     WebhookLog, WebhookStatus, MessageDelivery
-# )
+# Integration models temporarily disabled
 
 # Workflow models
 from .workflow.dynamic_state import DynamicWorkflowState

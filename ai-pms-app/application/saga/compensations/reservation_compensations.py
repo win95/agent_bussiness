@@ -6,16 +6,16 @@ Handles room holds, bookings, payments, and guest communications
 
 import logging
 from typing import Dict, Any
-from .base_compensation import BaseERPCompensation, NotificationCompensation
-from erp_adapters import get_erp_adapter
+from .base_compensation import BaseCompensation, NotificationCompensation
+from core.neo4j_db import neo4j_manager
 
 logger = logging.getLogger(__name__)
 
-class ReleaseRoomHoldCompensation(BaseERPCompensation):
+class ReleaseRoomHoldCompensation(BaseCompensation):
     """Compensation to release room hold/lock"""
     
-    def __init__(self, erp_adapter=None):
-        super().__init__("release_room_hold", erp_adapter or get_erp_adapter())
+    def __init__(self):
+        super().__init__("release_room_hold")
     
     async def execute(self, compensation_data: Dict[str, Any]) -> Dict[str, Any]:
         """Release room hold/lock"""
@@ -28,12 +28,14 @@ class ReleaseRoomHoldCompensation(BaseERPCompensation):
             if not room_id:
                 raise ValueError("No room_id found in original result")
             
-            # Update room status to available
-            await self.erp_adapter.update(
-                "Hotel Room",
-                room_id,
-                {"status": "available", "hold_released_at": context["timestamp"]}
-            )
+            # Update room status to available using Neo4j
+            async with neo4j_manager.get_session() as session:
+                await session.run("""
+                    MATCH (r:Room {id: $room_id})
+                    SET r.status = 'available', 
+                        r.hold_released_at = datetime(),
+                        r.updated_at = datetime()
+                """, room_id=room_id)
             
             logger.info(f"Room hold released: {room_id}")
             
@@ -48,14 +50,14 @@ class ReleaseRoomHoldCompensation(BaseERPCompensation):
             logger.error(f"Failed to release room hold: {str(e)}")
             raise
 
-class CancelBookingCompensation(BaseERPCompensation):
-    """Compensation to cancel booking in ERP"""
+class CancelBookingCompensation(BaseCompensation):
+    """Compensation to cancel booking"""
     
-    def __init__(self, erp_adapter=None):
-        super().__init__("cancel_booking", erp_adapter or get_erp_adapter())
+    def __init__(self):
+        super().__init__("cancel_booking")
     
     async def execute(self, compensation_data: Dict[str, Any]) -> Dict[str, Any]:
-        """Cancel booking in ERP system"""
+        """Cancel booking"""
         try:
             context = self.get_compensation_context(compensation_data)
             original_result = compensation_data.get("original_result", {})
@@ -65,16 +67,15 @@ class CancelBookingCompensation(BaseERPCompensation):
             if not reservation_id:
                 raise ValueError("No reservation_id found in original result")
             
-            # Update reservation status to cancelled
-            await self.erp_adapter.update(
-                "Hotel Reservation",
-                reservation_id,
-                {
-                    "status": "cancelled",
-                    "cancelled_at": context["timestamp"],
-                    "cancellation_reason": context["compensation_reason"]
-                }
-            )
+            # Update reservation status to cancelled using Neo4j
+            async with neo4j_manager.get_session() as session:
+                await session.run("""
+                    MATCH (r:Reservation {id: $reservation_id})
+                    SET r.status = 'cancelled', 
+                        r.cancelled_at = datetime(),
+                        r.cancellation_reason = $cancellation_reason,
+                        r.updated_at = datetime()
+                """, reservation_id=reservation_id, cancellation_reason=context["compensation_reason"])
             
             logger.info(f"Booking cancelled: {reservation_id}")
             
@@ -89,11 +90,11 @@ class CancelBookingCompensation(BaseERPCompensation):
             logger.error(f"Failed to cancel booking: {str(e)}")
             raise
 
-class RefundPaymentCompensation(BaseERPCompensation):
+class RefundPaymentCompensation(BaseCompensation):
     """Compensation to refund payment"""
     
-    def __init__(self, erp_adapter=None, payment_service=None):
-        super().__init__("refund_payment", erp_adapter or get_erp_adapter())
+    def __init__(self, payment_service=None):
+        super().__init__("refund_payment")
         self.payment_service = payment_service
     
     async def execute(self, compensation_data: Dict[str, Any]) -> Dict[str, Any]:
@@ -188,11 +189,11 @@ class SendCancellationNotificationCompensation(NotificationCompensation):
             logger.error(f"Failed to send cancellation notification: {str(e)}")
             raise
 
-class ReleasePricingHoldCompensation(BaseERPCompensation):
+class ReleasePricingHoldCompensation(BaseCompensation):
     """Compensation to release pricing holds/discounts"""
     
-    def __init__(self, erp_adapter=None, pricing_service=None):
-        super().__init__("release_pricing_hold", erp_adapter or get_erp_adapter())
+    def __init__(self, pricing_service=None):
+        super().__init__("release_pricing_hold")
         self.pricing_service = pricing_service
     
     async def execute(self, compensation_data: Dict[str, Any]) -> Dict[str, Any]:

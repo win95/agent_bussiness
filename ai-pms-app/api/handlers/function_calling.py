@@ -12,7 +12,7 @@ from models.api.openai_v1 import (
     ChatCompletionRequest, ChatMessage, Tool, ToolCall, 
     FunctionCall, OpenAIException, OpenAIError
 )
-from tools.tool_registry import tool_registry
+from api.v1.tools.standalone import get_tools_registry
 from workflows.dynamic.state import DynamicWorkflowState
 from core.config import settings
 
@@ -27,7 +27,7 @@ class FunctionCallingHandler:
     """
     
     def __init__(self):
-        self.tool_registry = tool_registry
+        self.tool_registry = get_tools_registry()
         self.logger = logger
     
     async def should_use_function_calling(

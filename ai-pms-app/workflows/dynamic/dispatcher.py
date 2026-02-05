@@ -43,19 +43,18 @@ def get_llm():
         if os.getenv("OPENAI_API_KEY"):
             logger.info("Using OpenAI LLM")
             return ChatOpenAI(
-                model=settings.OPENAI_MODEL,
+                model=settings.LLM_MODEL,
                 temperature=settings.LLM_TEMPERATURE,
-                max_tokens=settings.LLM_MAX_TOKENS,
                 api_key=os.getenv("OPENAI_API_KEY")
             )
         
         # Enhanced Ollama with custom URL support
         logger.info(f"Using Ollama LLM: {settings.LLM_MODEL} at {settings.OLLAMA_BASE_URL}")
         return ChatOllama(
-            model=settings.LLM_MODEL,  # Will be "qwen3-coder:30b"
+            model=settings.LLM_MODEL,  # Use LLM_MODEL from settings
             temperature=settings.LLM_TEMPERATURE,
-            base_url=settings.OLLAMA_BASE_URL,  # http://192.168.19.142:11434/v1
-            timeout=settings.OLLAMA_TIMEOUT  # 60s for 30B model
+            base_url=settings.OLLAMA_BASE_URL,  # http://192.168.19.142:11434
+            timeout=settings.OLLAMA_TIMEOUT  # 30s timeout
         )
     except Exception as e:
         logger.error(f"Failed to initialize LLM: {e}")

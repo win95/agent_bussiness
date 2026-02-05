@@ -10,7 +10,7 @@ from typing import Dict, Any, List, Optional
 from core.langchain_compat import LANGCHAIN_AVAILABLE, SystemMessage, HumanMessage, AIMessage, warn_if_unavailable
 
 from workflows.dynamic.state import DynamicWorkflowState
-from business_tools.apartment_tool import ApartmentTool
+
 from agents.neo4j_agent_manager import neo4j_agent_manager
 
 
