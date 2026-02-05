@@ -4,7 +4,32 @@ This file contains essential information for agentic coding agents working in th
 
 ## Project Overview
 
-Hotel AI is a FastAPI + LangGraph dynamic workflow system for hotel operations. It integrates with ERP systems (Tryton/ERPNext) and provides AI-powered task automation, agent management, and real-time workflow execution.
+Hotel AI is a FastAPI + LangGraph dynamic workflow system for hotel operations. It features Neo4j-based agent management with event-driven architecture and provides AI-powered task automation, agent lifecycle management, and real-time workflow execution.
+
+## Agent Architecture Overview
+
+### Core Components
+- **AgentManager** (`agents/agent_manager.py`): OGM-based agent lifecycle management
+- **Hybrid Graph Service** (`core/hybrid_graph_service.py`): Neo4j + OGM integration layer
+- **Neo4j OGM** (`core/neo4j_ogm.py`): Object-Graph-Mapper for database operations
+- **Event Bus**: Agent state change notifications and task assignment events
+
+### Agent Data Model
+```python
+# Core Agent fields (Post-ERP cleanup)
+- id: str (UUID-based, unique)
+- name: str (display name)
+- status: str (ready, busy, offline)
+- group_names: List[str] (team memberships)
+- permissions: List[str] (access control)
+- current_task_id: Optional[str] (active assignment)
+```
+
+### Key Improvements
+- **Removed ERP coupling**: Agents identified by internal UUID only
+- **Simplified creation**: No ERP parameters needed
+- **Cleaner queries**: Direct Neo4j OGM operations
+- **Better performance**: Optimized indexes and caching
 
 ## Build & Development Commands
 
@@ -265,24 +290,27 @@ from sqlalchemy import Column, Integer, String, DateTime, JSON
 class Base(AsyncAttrs, DeclarativeBase):
     pass
 
-class AIAgent(Base):
-    __tablename__ = "ai_agent"
+class Agent(NodeModel):
+    """Neo4j-based Agent node with OGM"""
     
-    id = Column(Integer, primary_key=True, index=True)
-    erp_agent_id = Column(String(100), unique=True, nullable=False, index=True)
-    name = Column(String(200), nullable=False)
-    status = Column(String(20), default="offline")
+    id: str = Field(index=True, unique=True, description="Unique agent identifier")
+    name: Optional[str] = Field(None, description="Agent display name")
+    status: str = Field(index=True, description="Agent status: ready, busy, offline")
+    group_names: List[str] = Field(default_factory=list, index=True, description="List of group memberships")
+    permissions: List[str] = Field(default_factory=list, description="Agent permissions list")
+    current_task_id: Optional[str] = Field(None, index=True, description="Currently assigned task ID")
     
     def __repr__(self):
-        return f"<AIAgent {self.name} ({self.status})>"
+        return f"<Agent {self.name} ({self.status})>"
 ```
 
 ### Database Sessions
-- Use the session factory from `app.core.ai_db`
-- Always use async context managers
+- Use OGM manager from `agents.agent_manager`
+- Access through hybrid graph service for optimal performance
 
 ```python
-from app.core.neo4j_db import neo4j_manager
+from agents.agent_manager import agent_manager
+from core.hybrid_graph_service import hybrid_graph_service
 
 async def update_agent_status(agent_id: str, status: str):
     async with neo4j_manager.get_session() as session:
@@ -344,12 +372,16 @@ async def create_dynamic_request(request_data: Dict[str, Any]) -> Dict[str, Any]
 ## Environment Configuration
 
 ### Required Environment Variables
-- `NEO4J_URI`: Neo4j connection URI (default: neo4j://neo4j:7687)
+- `NEO4J_URI`: Neo4j connection URI (default: bolt://localhost:7687)
 - `NEO4J_USERNAME`: Neo4j username (default: neo4j)
 - `NEO4J_PASSWORD`: Neo4j password (must be set)
-- `ERP_TYPE`: "tryton" or "erpnext"
+- `NEO4J_DATABASE`: Neo4j database name (default: neo4j)
 - `LANGCHAIN_API_KEY`: LangSmith tracing key
 - `REDIS_URL`: Redis connection string
+
+### Optional Configuration
+- `NEO4J_OGM_ENABLED`: Enable OGM optimizations (default: true)
+- `HYBRID_GRAPH_SERVICE`: Enable hybrid service layer (default: true)
 
 ### Optional Variables
 - `DEBUG`: Enable debug mode (default: False)
