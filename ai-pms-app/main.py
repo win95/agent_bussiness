@@ -38,20 +38,50 @@ from models.api.openai_v1 import (
 )
 
 # Tools and workflows
-from workflows.dynamic.graph import dynamic_app
+try:
+    from workflows.dynamic.graph import dynamic_app
+    WORKFLOWS_AVAILABLE = True
+except ImportError as e:
+    WORKFLOWS_AVAILABLE = False
+    dynamic_app = None
+    print(f"Warning: Dynamic workflows not available: {e}")
 from workflows.neo4j_checkpointer import neo4j_checkpointer
 
 # Import unified tools system (NEW)
-from api.v1.tools.registry import get_tools_registry
+try:
+    from api.v1.tools.registry import get_tools_registry
+    TOOLS_REGISTRY_AVAILABLE = True
+except ImportError as e:
+    TOOLS_REGISTRY_AVAILABLE = False
+    get_tools_registry = None
+    print(f"⚠️ Tools registry not available: {e}")
 
 # Managers and systems
-from agents.agent_manager import agent_manager
-from core.graphiti_manager import graphiti_manager
-from core.graphiti_cache import graphiti_cache
-from core.neo4j_ogm import neo4j_ogm_manager
-from core.hybrid_graph_service import hybrid_graph_service
-from core.graphiti_index_manager import GraphitiIndexManager
-from core.graphiti_monitoring import graphiti_monitor
+try:
+    from agents.agent_manager import agent_manager
+    AGENT_MANAGER_AVAILABLE = True
+except ImportError as e:
+    AGENT_MANAGER_AVAILABLE = False
+    agent_manager = None
+    print(f"⚠️ Agent manager not available: {e}")
+
+try:
+    from core.graphiti_manager import graphiti_manager
+    from core.graphiti_cache import graphiti_cache
+    from core.neo4j_ogm import neo4j_ogm_manager
+    from core.hybrid_graph_service import hybrid_graph_service
+    from core.graphiti_index_manager import GraphitiIndexManager
+    from core.graphiti_monitoring import graphiti_monitor
+    MANAGERS_AVAILABLE = True
+except ImportError as e:
+    MANAGERS_AVAILABLE = False
+    graphiti_manager = None
+    graphiti_cache = None
+    neo4j_ogm_manager = None
+    hybrid_graph_service = None
+    GraphitiIndexManager = None
+    graphiti_monitor = None
+    print(f"⚠️ Core managers not available: {e}")
 
 # Templates and integrations
 from templates.loader import TemplateLoader
@@ -70,14 +100,19 @@ app = FastAPI(
 logger = logging.getLogger(__name__)
 
 # API routes
-from api.v1 import v1_router  # Consolidated OpenAI v1 API
-from api.v1.tools.api import tools_router  # Unified Tools API
+try:
+    from api.v1 import v1_router  # Consolidated OpenAI v1 API
+    app.include_router(v1_router)
+    print("✅ V1 API router loaded successfully")
+except ImportError as e:
+    print(f"⚠️ V1 API router not available: {e}")
 
-# Include V1 API with built-in /v1 prefix
-app.include_router(v1_router)
-
-# Include unified tools API with /v1 prefix
-app.include_router(tools_router, prefix="/v1")
+try:
+    from api.v1.tools.api import tools_router  # Unified Tools API
+    app.include_router(tools_router, prefix="/v1")
+    print("✅ Tools API router loaded successfully")
+except ImportError as e:
+    print(f"⚠️ Tools API router not available: {e}")
 
 # Unified tools system replaces legacy dynamic router
 
@@ -148,11 +183,16 @@ async def lifespan(app: FastAPI):
         await neo4j_manager.connect()
         logger.info("Neo4j database initialized")
         
-        # Initialize Neo4j OGM system
-        await neo4j_ogm_manager.initialize()
-        await hybrid_graph_service.initialize()
-        await agent_manager.initialize()
-        logger.info("✅ Neo4j OGM system initialized successfully")
+        # Initialize Neo4j OGM system (if available)
+        if MANAGERS_AVAILABLE and neo4j_ogm_manager:
+            await neo4j_ogm_manager.initialize()
+        if MANAGERS_AVAILABLE and hybrid_graph_service:
+            await hybrid_graph_service.initialize()
+        if AGENT_MANAGER_AVAILABLE and agent_manager:
+            await agent_manager.initialize()
+            logger.info("✅ Neo4j OGM system initialized successfully")
+        else:
+            logger.warning("⚠️ Neo4j OGM system not available - running in fallback mode")
         
         # Agent management initialized via agent_manager
     except Exception as e:
@@ -161,7 +201,7 @@ async def lifespan(app: FastAPI):
     
     # Initialize Graphiti
     try:
-        if graphiti_manager.available:
+        if MANAGERS_AVAILABLE and graphiti_manager and hasattr(graphiti_manager, 'available') and graphiti_manager.available:
             await graphiti_manager.initialize()
             logger.info("Graphiti knowledge graph initialized")
         else:
@@ -181,16 +221,22 @@ async def lifespan(app: FastAPI):
     
     # Initialize Graphiti cache
     try:
-        await graphiti_cache.clear_all()
-        logger.info("Graphiti cache initialized")
+        if MANAGERS_AVAILABLE and graphiti_cache:
+            await graphiti_cache.clear_all()
+            logger.info("Graphiti cache initialized")
+        else:
+            logger.warning("Graphiti cache not available - skipping")
     except Exception as e:
         logger.error(f"Failed to initialize Graphiti cache: {e}")
     
     # Initialize Graphiti indexes
     try:
-        index_manager = GraphitiIndexManager(neo4j_manager)
-        await index_manager.create_all_indexes()
-        logger.info("Neo4j indexes created for Graphiti")
+        if MANAGERS_AVAILABLE and GraphitiIndexManager:
+            index_manager = GraphitiIndexManager(neo4j_manager)
+            await index_manager.create_all_indexes()
+            logger.info("Neo4j indexes created for Graphiti")
+        else:
+            logger.warning("GraphitiIndexManager not available - skipping")
     except Exception as e:
         logger.error(f"Failed to create Neo4j indexes: {e}")
     
@@ -490,7 +536,10 @@ async def health_check():
             logger.error(f"Neo4j connection failed: {e}")
         
         # Check Graphiti
-        graphiti_status = "available" if graphiti_manager.available else "unavailable"
+        if MANAGERS_AVAILABLE and graphiti_manager and hasattr(graphiti_manager, 'available'):
+            graphiti_status = "available" if graphiti_manager.available else "unavailable"
+        else:
+            graphiti_status = "unavailable"
         
         # Check Redis
         redis_status = "connected"
@@ -520,23 +569,29 @@ async def health_check():
     
 
 # SPA catch-all route for frontend (in production)
-@app.get("/{full_path:path}")
-async def serve_frontend(full_path: str):
-    """Serve React SPA for all non-API routes"""
-    # Only serve frontend if built
-    if os.path.exists("/app/frontend/dist/index.html"):
-        # Don't serve frontend for API routes
-        if full_path.startswith("api/") or full_path.startswith("docs") or full_path.startswith("redoc"):
-            raise HTTPException(status_code=404, detail="API endpoint not found")
-        
-        # Serve index.html for SPA routing
-        return FileResponse("/app/frontend/dist/index.html")
-    else:
-        # Frontend not built - return info
-        raise HTTPException(
-            status_code=404, 
-            detail="Frontend not built. Access /docs for API documentation."
-        )
+# Temporarily disabled to test API endpoints
+# @app.get("/{full_path:path}")
+# async def serve_frontend(full_path: str):
+#     """Serve React SPA for all non-API routes"""
+#     # Check if this is an API route first
+#     if (full_path.startswith("api/") or 
+#         full_path.startswith("docs") or 
+#         full_path.startswith("redoc") or 
+#         full_path.startswith("openapi.json") or
+#         full_path.startswith("v1/") or
+#         full_path == "health"):
+#         # Let FastAPI handle these routes normally
+#         raise HTTPException(status_code=404, detail="Route not found")
+#     
+#     # Only serve frontend if built
+#     if os.path.exists("/app/frontend/dist/index.html"):
+#         # Serve index.html for SPA routing
+#         return FileResponse("/app/frontend/dist/index.html")
+#     else:
+#         raise HTTPException(
+#             status_code=404, 
+#             detail="Frontend not built. Access /docs for API documentation."
+#         )
 
 @app.get("/v1/models")
 async def list_models():
@@ -555,6 +610,31 @@ async def list_models():
 
 @app.get("/v1/tools")  
 async def v1_get_available_tools():
+    """
+    Get available hotel tools in OpenAI function format - fallback implementation.
+    Now uses the unified tools system instead of legacy dynamic API.
+    """
+    try:
+        # Import from the new unified tools system
+        from api.v1.tools.standalone import get_legacy_bridge_functions
+        
+        hotel_and_apartment_tools_func, hotel_tools_func = get_legacy_bridge_functions()
+        tools_data = hotel_and_apartment_tools_func() if callable(hotel_and_apartment_tools_func) else []
+        return {
+            "object": "list",
+            "data": tools_data,
+            "model": "pms-agent",
+            "description": "Hotel AI business tools for reservations, room management, and apartment operations"
+        }
+        
+    except Exception as e:
+        logger.error(f"Failed to get tools from legacy bridge: {e}")
+        return {
+            "object": "list",
+            "data": [],
+            "model": "pms-agent",
+            "description": f"Error loading tools: {str(e)}"
+        }
     """
     Get available hotel tools in OpenAI function format.
     Now uses the unified tools system instead of the legacy dynamic API.

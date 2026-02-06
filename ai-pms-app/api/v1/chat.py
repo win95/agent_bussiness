@@ -17,10 +17,16 @@ from fastapi.responses import StreamingResponse
 
 from models.api.openai_v1 import (
     ChatCompletionRequest, ChatCompletionResponse, ChatMessage,
-    validate_chat_request, OpenAIErrorException, ToolCall,
-    StaffAgentRequest, StaffAgentResponse
+    validate_chat_request, OpenAIErrorException, ToolCall
+    # StaffAgentRequest, StaffAgentResponse  # Not available - commented out
 )
-from workflows.dynamic.graph import dynamic_app
+try:
+    from workflows.dynamic.graph import dynamic_app
+    DYNAMIC_APP_AVAILABLE = True
+except ImportError:
+    DYNAMIC_APP_AVAILABLE = False
+    dynamic_app = None
+    print("Warning: Dynamic app not available in chat.py")
 from workflows.dynamic.staff_workflow import (
     create_staff_workflow_execution, convert_to_legacy_state
 )

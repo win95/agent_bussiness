@@ -287,8 +287,8 @@ async def validate_ogm_setup() -> Dict[str, Any]:
     
     try:
         # Check if OGM is available
-        from pyneo4j_ogm import OGM
-        validation["ogm_available"] = True
+        if PYNEO4J_OGM_AVAILABLE:
+            validation["ogm_available"] = True
         
         # Check if driver is available
         if neo4j_ogm_manager._driver:

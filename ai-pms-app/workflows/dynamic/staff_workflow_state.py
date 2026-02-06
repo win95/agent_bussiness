@@ -176,7 +176,7 @@ def create_default_staff_state(
         
         # Compliance & audit (initialized)
         audit_trail=[],
-        compliance_checks=[],
+        # compliance_checks=[],  # Already initialized above
         business_metrics={},
         error_recovery_state={"attempts": 0},
         

@@ -19,7 +19,8 @@ except ImportError:
     from core.redis_manager_simple import simple_redis_manager as redis_manager
 from core.websocket_manager import websocket_manager
 from core.api_key_manager import api_key_manager
-from api.routes.sse import sse_manager
+# from api.routes.sse import sse_manager  # Module not available - commented out
+sse_manager = None  # Fallback when SSE module is not available
 
 logger = logging.getLogger(__name__)
 
