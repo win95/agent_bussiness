@@ -57,7 +57,7 @@ async def api_root():
         "endpoints": {
             "chat_completions": "/v1/chat/completions",
             "chat_completions_stream": "/v1/chat/completions/stream",
-            "chat_completions_legacy": "/v1/chat/completions/legacy"
+            "chat_completions_legacy": "/v1/chat/completions/legacy",
             "models": "/v1/models",
             "tools": "/v1/tools"
         },
@@ -149,7 +149,7 @@ async def api_root():
         "documentation": {
             "openai_spec": "https://platform.openai.com/docs/api-reference",
             "staff_agents": "/docs/staff-agents",
-            "coordination": "/docs/staff-coordination"
+            "coordination": "/docs/staff-coordination",
             "api_changes": "/docs/api-changes"
         }
     }

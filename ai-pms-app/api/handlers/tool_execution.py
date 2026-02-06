@@ -14,7 +14,7 @@ from models.api.openai_v1 import (
 )
 from api.v1.tools.standalone import get_tools_registry
 from workflows.dynamic.state import DynamicWorkflowState
-from application.agents.neo4j_agent_manager import neo4j_agent_manager
+from agents.agent_manager import agent_manager
 from core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ class ToolExecutionEngine:
     
     def __init__(self):
         self.tool_registry = get_tools_registry()
-        self.agent_manager = neo4j_agent_manager
+        self.agent_manager = agent_manager
         self.logger = logger
     
     async def execute_tool_calls(

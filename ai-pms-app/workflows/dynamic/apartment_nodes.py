@@ -11,7 +11,7 @@ from core.langchain_compat import LANGCHAIN_AVAILABLE, SystemMessage, HumanMessa
 
 from workflows.dynamic.state import DynamicWorkflowState
 
-from agents.neo4j_agent_manager import neo4j_agent_manager
+from agents.agent_manager import agent_manager
 
 
 # Apartment request detection and analysis
@@ -513,7 +513,7 @@ async def assign_apartment_agent(state: DynamicWorkflowState, agent_group: str) 
     """Assign appropriate apartment agent to the workflow"""
     try:
         # Get available agents for the specified group
-        agents = await neo4j_agent_manager.get_agents_by_group(agent_group, limit=1)
+        agents = await agent_manager.get_agents_by_group(agent_group, limit=1)
         
         if agents:
             agent = agents[0]
@@ -522,7 +522,7 @@ async def assign_apartment_agent(state: DynamicWorkflowState, agent_group: str) 
             state["agent_capabilities"] = agent.get("capabilities", [])
             
             # Update agent status to busy
-            await neo4j_agent_manager.set_agent_status(agent["id"], "busy")
+            await agent_manager.set_agent_status(agent["id"], "busy")
             
             # Add assignment message
             assignment_msg = f"Assigned to {agent['name']} ({agent_group}) for assistance."

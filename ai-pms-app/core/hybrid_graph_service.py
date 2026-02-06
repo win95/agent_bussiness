@@ -8,14 +8,28 @@ from typing import Dict, Any, List, Optional, Union
 from datetime import datetime
 from enum import Enum
 
-from pyneo4j_ogm import OGM
+try:
+    from pyneo4j_ogm import OGM
+    PYNEO4J_OGM_AVAILABLE = True
+except ImportError:
+    PYNEO4J_OGM_AVAILABLE = False
+    OGM = None
+    print("Warning: pyneo4j_ogm not available, using fallback mode")
 from core.neo4j_db import neo4j_manager
 from core.neo4j_ogm import neo4j_ogm_manager
-from models.graph.repositories import (
-    AgentRepository, StaffAgentRepository, GroupRepository, 
-    DepartmentRepository, SkillRepository
-)
-from models.graph.nodes import Agent, StaffAgent, Group, Department, Skill
+try:
+    from models.graph.repositories import (
+        AgentRepository, StaffAgentRepository, GroupRepository, 
+        DepartmentRepository, SkillRepository
+    )
+    from models.graph.nodes import Agent, StaffAgent, Group, Department, Skill
+    MODELS_AVAILABLE = True
+except ImportError:
+    MODELS_AVAILABLE = False
+    AgentRepository = StaffAgentRepository = GroupRepository = None
+    DepartmentRepository = SkillRepository = None
+    Agent = StaffAgent = Group = Department = Skill = None
+    print("Warning: Graph models not available, using fallback mode")
 
 logger = logging.getLogger(__name__)
 
