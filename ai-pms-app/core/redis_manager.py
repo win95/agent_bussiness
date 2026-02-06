@@ -11,17 +11,19 @@ from typing import Dict, List, Optional, Any, Callable
 from datetime import datetime, timedelta
 from dataclasses import dataclass
 
-# Handle distutils import issue
+# Handle aioredis import issue
 try:
     import aioredis
     from core.config import settings
     settings_available = True
+    aioredis_available = True
 except ImportError as e:
-    # Fallback when aioredis or distutils not available
+    # Fallback when aioredis not available
     print(f"Warning: aioredis not available: {e}")
     aioredis = None
     settings = None
     settings_available = False
+    aioredis_available = False
 
 logger = logging.getLogger(__name__)
 
@@ -41,13 +43,13 @@ class RedisManager:
     """
     
     def __init__(self):
-        if settings_available:
+        if settings_available and settings:
             self.config = RedisConfig(url=settings.REDIS_URL)
         else:
             self.config = RedisConfig(url="redis://localhost:6379")
-        self.redis_pool: Optional[aioredis.ConnectionPool] = None
-        self.redis: Optional[aioredis.Redis] = None
-        self.pubsub: Optional[aioredis.PubSub] = None
+        self.redis_pool = None
+        self.redis = None
+        self.pubsub = None
         self.subscribers: Dict[str, List[Callable]] = {}
         self.is_connected = False
         self.connection_task: Optional[asyncio.Task] = None
@@ -65,23 +67,21 @@ class RedisManager:
                 self.is_connected = False
                 return False
                 
-            # Create connection pool
-            self.redis_pool = aioredis.ConnectionPool.from_url(
-                self.config.url,
-                max_connections=self.config.max_connections,
-                retry_on_timeout=True,
-                socket_keepalive=True,
-                socket_keepalive_options={}
+            # Create Redis client (compatible with aioredis v1)
+            self.redis = await aioredis.create_redis_pool(
+                self.config.url
             )
-            
-            # Create Redis client
-            self.redis = aioredis.Redis(connection_pool=self.redis_pool)
             
             # Test connection
             await self.redis.ping()
             
-            # Create pub/sub instance
-            self.pubsub = self.redis.pubsub()
+            # Create pub/sub instance (if available)
+            try:
+                # For aioredis v1, create a separate connection for pub/sub
+                self.pubsub = await aioredis.create_redis_pool(self.config.url)
+            except Exception as e:
+                logger.warning(f"PubSub not available: {e}")
+                self.pubsub = None
             
             self.is_connected = True
             logger.info("Redis connected successfully")
@@ -100,11 +100,9 @@ class RedisManager:
         """Close Redis connections."""
         try:
             if self.pubsub:
-                await self.pubsub.close()
+                self.pubsub.close()
             if self.redis:
-                await self.redis.close()
-            if self.redis_pool:
-                await self.redis_pool.disconnect()
+                self.redis.close()
             if self.connection_task:
                 self.connection_task.cancel()
                 
@@ -175,10 +173,12 @@ class RedisManager:
         """
         try:
             if not self.pubsub:
-                logger.error("PubSub not initialized")
+                logger.warning("PubSub not available with current Redis setup")
                 return
             
-            await self.pubsub.subscribe(channel)
+            # For aioredis v1, pubsub works differently
+            if hasattr(self.pubsub, 'subscribe'):
+                await self.pubsub.subscribe(channel)
             
             if channel not in self.subscribers:
                 self.subscribers[channel] = []
@@ -201,22 +201,31 @@ class RedisManager:
                     await asyncio.sleep(1)
                     continue
                 
-                message = await self.pubsub.get_message(timeout=1.0)
-                if message and message['type'] == 'message':
-                    channel = message['channel'].decode('utf-8')
-                    data = json.loads(message['data'].decode('utf-8'))
-                    
-                    # Call all subscribers for this channel
-                    if channel in self.subscribers:
-                        for callback in self.subscribers[channel]:
-                            try:
-                                # Handle both sync and async callbacks
-                                if asyncio.iscoroutinefunction(callback):
-                                    await callback(data)
-                                else:
-                                    callback(data)
-                            except Exception as e:
-                                logger.error(f"Error in subscriber callback: {e}")
+                # For aioredis v1, use subscribe() method
+                try:
+                    channels = list(self.subscribers.keys())
+                    if channels:
+                        ch, *subs = await self.pubsub.subscribe(*channels)
+                        message = await ch.get()
+                        if message:
+                            channel_name = message[0].decode('utf-8')
+                            data = json.loads(message[1].decode('utf-8'))
+                            
+                            # Call all subscribers for this channel
+                            if channel_name in self.subscribers:
+                                for callback in self.subscribers[channel_name]:
+                                    try:
+                                        # Handle both sync and async callbacks
+                                        if asyncio.iscoroutinefunction(callback):
+                                            await callback(data)
+                                        else:
+                                            callback(data)
+                                    except Exception as e:
+                                        logger.error(f"Error in subscriber callback: {e}")
+                except Exception as e:
+                    logger.debug(f"PubSub message handling issue: {e}")
+                
+                await asyncio.sleep(0.1)
                 
             except Exception as e:
                 logger.error(f"Error in message listener: {e}")
@@ -287,8 +296,10 @@ class RedisManager:
             True if deleted successfully
         """
         try:
-            await self.redis.delete(key)
-            return True
+            if self.redis:
+                await self.redis.delete(key)
+                return True
+            return False
             
         except Exception as e:
             logger.error(f"Failed to delete cache key {key}: {e}")
@@ -305,14 +316,16 @@ class RedisManager:
             Dictionary of key-value pairs
         """
         try:
-            values = await self.redis.mget(keys)
-            result = {}
-            
-            for i, key in enumerate(keys):
-                if values[i]:
-                    result[key] = json.loads(values[i].decode('utf-8'))
-            
-            return result
+            if self.redis:
+                values = await self.redis.mget(*keys)
+                result = {}
+                
+                for i, key in enumerate(keys):
+                    if values[i]:
+                        result[key] = json.loads(values[i].decode('utf-8'))
+                
+                return result
+            return {}
             
         except Exception as e:
             logger.error(f"Failed to get multiple cache keys: {e}")
@@ -332,17 +345,17 @@ class RedisManager:
         success_count = 0
         
         try:
-            pipe = self.redis.pipeline()
-            
-            for key, value in key_values.items():
-                serialized_value = json.dumps(value)
-                if ttl:
-                    pipe.setex(key, ttl, serialized_value)
-                else:
-                    pipe.set(key, serialized_value)
-            
-            results = await pipe.execute()
-            success_count = sum(1 for result in results if result)
+            if self.redis:
+                # Set keys individually (pipeline not available in aioredis v1)
+                for key, value in key_values.items():
+                    serialized_value = json.dumps(value)
+                    if ttl:
+                        result = await self.redis.setex(key, ttl, serialized_value)
+                    else:
+                        result = await self.redis.set(key, serialized_value)
+                    
+                    if result:
+                        success_count += 1
             
         except Exception as e:
             logger.error(f"Failed to set multiple cache keys: {e}")
@@ -361,7 +374,9 @@ class RedisManager:
             New counter value or None if failed
         """
         try:
-            return await self.redis.incrby(key, amount)
+            if self.redis:
+                return await self.redis.incrby(key, amount)
+            return None
             
         except Exception as e:
             logger.error(f"Failed to increment counter {key}: {e}")
@@ -375,19 +390,26 @@ class RedisManager:
             Connection and performance statistics
         """
         try:
-            info = await self.redis.info()
-            
-            return {
-                "connected": self.is_connected,
-                "connected_clients": info.get("connected_clients", 0),
-                "used_memory": info.get("used_memory_human", "0B"),
-                "total_commands_processed": info.get("total_commands_processed", 0),
-                "keyspace_hits": info.get("keyspace_hits", 0),
-                "keyspace_misses": info.get("keyspace_misses", 0),
-                "subscribers": len(self.subscribers),
-                "channels": len(self.subscribers.keys()),
-                "timestamp": datetime.utcnow().isoformat()
-            }
+            if self.redis:
+                info = await self.redis.info()
+                
+                return {
+                    "connected": self.is_connected,
+                    "connected_clients": info.get("connected_clients", 0),
+                    "used_memory": info.get("used_memory_human", "0B"),
+                    "total_commands_processed": info.get("total_commands_processed", 0),
+                    "keyspace_hits": info.get("keyspace_hits", 0),
+                    "keyspace_misses": info.get("keyspace_misses", 0),
+                    "subscribers": len(self.subscribers),
+                    "channels": len(self.subscribers.keys()),
+                    "timestamp": datetime.utcnow().isoformat()
+                }
+            else:
+                return {
+                    "connected": False,
+                    "error": "Redis not available",
+                    "timestamp": datetime.utcnow().isoformat()
+                }
             
         except Exception as e:
             logger.error(f"Failed to get Redis stats: {e}")

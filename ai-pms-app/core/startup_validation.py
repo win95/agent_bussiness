@@ -129,10 +129,48 @@ class StartupValidator:
             results.append("ℹ️ Running in local environment")
             logger.info("Application running in local environment")
         
+        # Always pass environment validation but show warnings
+        status = "success"  # Environment validation always passes
+        
         return {
-            "status": "success",
+            "status": status,
             "environment_type": "docker" if os.path.exists('/.dockerenv') else "local",
             "results": results
+        }
+    
+    def validate_optional_dependencies(self) -> Dict[str, Any]:
+        """Validate optional but important dependencies"""
+        optional_deps = {
+            "aioredis": ("aioredis", "Advanced Redis features"),
+            "graphiti_core": ("graphiti_core", "Knowledge graph functionality"),
+            "pyneo4j_ogm": ("pyneo4j_ogm", "Neo4j Object Graph Mapping")
+        }
+        
+        results = []
+        available = []
+        missing = []
+        
+        for dep_name, (module, description) in optional_deps.items():
+            try:
+                __import__(module)
+                available.append(f"✅ {description} ({dep_name})")
+                logger.debug(f"Optional dependency available: {dep_name}")
+            except ImportError:
+                missing.append(f"⚠️ {description} ({dep_name}) - limited functionality")
+                logger.warning(f"Optional dependency missing: {dep_name}")
+        
+        results.extend(available)
+        results.extend(missing)
+        
+        status = "success" if not missing else "warning"
+        
+        return {
+            "status": status,
+            "available_count": len(available),
+            "missing_count": len(missing),
+            "available": available,
+            "missing": missing,
+            "all_results": results
         }
     
     def run_all_validations(self) -> Dict[str, Any]:
@@ -142,6 +180,7 @@ class StartupValidator:
         validations = {
             "langchain": self.validate_langchain(),
             "core_imports": self.validate_core_imports(), 
+            "dependencies": self.validate_optional_dependencies(),
             "environment": self.validate_environment_variables(),
             "docker": self.validate_docker_environment(),
         }

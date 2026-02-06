@@ -20,65 +20,80 @@ async def enhance_request_with_knowledge(state: DynamicWorkflowState) -> Dynamic
             return state
         
         # Check if Graphiti is available
-        if not graphiti_manager.available:
-            logger.warning("Graphiti not available - skipping knowledge enhancement")
+        try:
+            from graphiti_core.search.search_config_recipes import (
+                COMBINED_HYBRID_SEARCH_MMR,
+                NODE_HYBRID_SEARCH_RRF,
+                COMMUNITY_HYBRID_SEARCH_RRF
+            )
+            search_config_available = True
+        except ImportError:
+            logger.warning("Graphiti search config recipes not available - using basic search")
+            search_config_available = False
+            COMBINED_HYBRID_SEARCH_MMR = None
+        
+        # Simple check for graphiti availability
+        try:
+            # Test if we can perform search
+            search_results = await graphiti_manager.search(query=request_text)
+        except Exception as e:
+            logger.warning(f"Graphiti not available or search failed: {e}")
+            # Update state with warning - return dict to avoid TypedDict issues
+            result = dict(state)
+            result["knowledge_graph_available"] = False
+            result["workflow_status"] = "knowledge_enhancement_failed"
+            return result
+            search_config_available = True
+        except ImportError:
+            logger.warning("Graphiti search config recipes not available - using basic search")
+            search_config_available = False
+            COMBINED_HYBRID_SEARCH_MMR = None
+        
+        if not graphiti_manager._initialized:
+            logger.warning("Graphiti not initialized - skipping knowledge enhancement")
             state["knowledge_graph_available"] = False
             state["workflow_status"] = "knowledge_enhancement_failed"
             return state
         
-        # Search for relevant knowledge
-        from graphiti_core.search.search_config_recipes import (
-            COMBINED_HYBRID_SEARCH_MMR,
-            NODE_HYBRID_SEARCH_RRF,
-            COMMUNITY_HYBRID_SEARCH_RRF
-        )
-        
-        search_config = COMBINED_HYBRID_SEARCH_MMR.model_copy()
-        search_config.limit = 5  # Limit to top 5 results for context
-        
         # Extract entities from request
         search_results = await graphiti_manager.search(
             query=request_text,
-            config=search_config
+            **search_kwargs
         )
         
         # Add knowledge graph insights to state
-        if search_results["nodes"]:
-            state["knowledge_graph_results"] = {
-                "entities": [
-                    {
-                        "name": node.name,
-                        "type": _infer_entity_type(node),
-                        "summary": node.summary[:200] if node.summary else None,
-                        "properties": node.properties,
-                        "uuid": node.uuid
-                    }
-                    for node in search_results["nodes"][:5]
-                ],
-                "relationships": [
-                    {
-                        "type": edge.relationship_name,
-                        "source_uuid": edge.source_uuid,
-                        "target_uuid": edge.target_uuid,
-                        "confidence": edge.score,
-                        "source_name": _get_entity_name(edge.source_uuid, search_results["nodes"]),
-                        "target_name": _get_entity_name(edge.target_uuid, search_results["nodes"])
-                    }
-                    for edge in search_results["edges"][:10]
-                ]
-            }
-            
-            state["knowledge_graph_available"] = True
-            state["workflow_status"] = "knowledge_enhanced"
-            logger.info(f"Enhanced request with {len(search_results['nodes'])} knowledge entities")
-        
-        return state
-        
-    except Exception as e:
-        logger.error(f"Knowledge graph enhancement failed: {e}")
-        state["knowledge_graph_available"] = False
-        state["workflow_status"] = "knowledge_enhancement_failed"
-        return state
+        if search_results and search_results.get("success", False):
+            nodes = search_results.get("episodes", [])
+            if nodes:
+                state_copy = dict(state)
+                state_copy["knowledge_graph_results"] = {
+                    "entities": [
+                        {
+                            "name": f"Episode {i}",
+                            "type": "knowledge",
+                            "summary": str(node)[:200] if node else None,
+                            "properties": {},
+                            "uuid": f"episode_{i}"
+                        }
+                        for i, node in enumerate(nodes[:5])
+                    ],
+                    "relationships": []
+                }
+                
+                state_copy["knowledge_graph_available"] = True
+                state_copy["workflow_status"] = "knowledge_enhanced"
+                logger.info(f"Enhanced request with {len(nodes)} knowledge entities")
+                return state_copy
+            else:
+                state_copy = dict(state)
+                state_copy["knowledge_graph_available"] = False
+                state_copy["workflow_status"] = "no_knowledge_found"
+                return state_copy
+        else:
+            state_copy = dict(state)
+            state_copy["knowledge_graph_available"] = False
+            state_copy["workflow_status"] = "knowledge_enhancement_failed"
+            return state_copy
 
 def _infer_entity_type(node):
     """Infer entity type from node data"""

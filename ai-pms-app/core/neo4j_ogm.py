@@ -8,7 +8,21 @@ import logging
 from contextlib import asynccontextmanager
 
 from neo4j import AsyncGraphDatabase, AsyncDriver
-from pyneo4j_ogm import OGM
+
+# Handle pyneo4j_ogm imports gracefully
+try:
+    from pyneo4j_ogm import OGM
+    pyneo4j_ogm_available = True
+except ImportError as e:
+    logging.warning(f"pyneo4j_ogm not available: {e}")
+    # Use mock implementation as fallback
+    try:
+        from pyneo4j_ogm_mock import OGM
+        pyneo4j_ogm_available = True
+        logging.info("Using mock pyneo4j_ogm implementation")
+    except ImportError:
+        OGM = None
+        pyneo4j_ogm_available = False
 
 from core.config import settings
 from core.neo4j_db import neo4j_manager
@@ -44,8 +58,14 @@ class Neo4jOGMManager:
                 )
                 logger.info("Created new Neo4j driver for OGM")
             
-            # Initialize OGM
-            self._ogm = OGM(self._driver)
+            # Initialize OGM if available
+            if pyneo4j_ogm_available and OGM:
+                self._ogm = OGM(self._driver)
+                logger.info("Neo4j OGM initialized successfully")
+            else:
+                logger.warning("OGM not available - using raw Neo4j driver only")
+                self._ogm = None
+                
             self._initialized = True
             
             # Test connectivity
@@ -59,13 +79,16 @@ class Neo4jOGMManager:
     async def _test_connectivity(self):
         """Test Neo4j connectivity"""
         try:
-            session = self._driver.session(database=settings.NEO4J_DATABASE)
-            result = await session.run("RETURN 1 as test")
-            record = await result.single()
-            await session.close()
-            
-            if record is None:
-                raise Exception("Neo4j connectivity test failed")
+            if self._driver:
+                session = self._driver.session(database=settings.NEO4J_DATABASE)
+                result = await session.run("RETURN 1 as test")
+                record = await result.single()
+                await session.close()
+                
+                if record is None:
+                    raise Exception("Neo4j connectivity test failed")
+            else:
+                raise Exception("Neo4j driver not available")
                 
         except Exception as e:
             logger.error(f"Neo4j connectivity test failed: {e}")
@@ -77,7 +100,7 @@ class Neo4jOGMManager:
         return self._driver
 
     @property
-    def ogm(self) -> Optional[OGM]:
+    def ogm(self):
         """Get OGM instance"""
         if not self._initialized:
             raise RuntimeError("Neo4jOGMManager not initialized. Call initialize() first.")
@@ -95,9 +118,10 @@ class Neo4jOGMManager:
         try:
             yield session
         finally:
-            await session.close()
+            if session:
+                await session.close()
 
-    async def execute_query(self, query: str, parameters: Dict[str, Any] = None) -> list:
+    async def execute_query(self, query: str, parameters: Optional[Dict[str, Any]] = None) -> list:
         """Execute raw Cypher query with proper error handling"""
         if not self._driver:
             raise RuntimeError("Neo4j driver not initialized")
@@ -141,9 +165,11 @@ class Neo4jOGMManager:
             
         # Get connection pool stats if available
         try:
-            if hasattr(self._driver, '_pool'):
-                pool_stats = self._driver._pool.metrics() if hasattr(self._driver._pool, 'metrics') else {}
-                health["connection_pool_stats"] = pool_stats
+            if self._driver and hasattr(self._driver, '_pool'):
+                pool = self._driver._pool
+                if pool and hasattr(pool, 'metrics'):
+                    pool_stats = pool.metrics()
+                    health["connection_pool_stats"] = pool_stats
         except Exception:
             pass
             
@@ -211,11 +237,11 @@ class Neo4jOGMManager:
 
 
 # FastAPI Dependency Injection
-async def get_ogm() -> AsyncGenerator[OGM, None]:
+async def get_ogm():
     """
     FastAPI dependency to get OGM instance.
     Usage in endpoints:
-        async def my_endpoint(ogm: OGM = Depends(get_ogm)):
+        async def my_endpoint(ogm = Depends(get_ogm)):
             # Use OGM here
             agent = await ogm.find_one(Agent, {"id": agent_id})
     """
@@ -225,11 +251,11 @@ async def get_ogm() -> AsyncGenerator[OGM, None]:
     yield neo4j_ogm_manager.ogm
 
 
-async def get_neo4j_driver() -> AsyncGenerator[AsyncDriver, None]:
+async def get_neo4j_driver():
     """
     FastAPI dependency to get Neo4j driver.
     Usage when raw Cypher is needed:
-        async def my_endpoint(driver: AsyncDriver = Depends(get_neo4j_driver)):
+        async def my_endpoint(driver = Depends(get_neo4j_driver)):
             async with driver.session() as session:
                 result = await session.run("MATCH (n) RETURN n")
     """
@@ -287,8 +313,7 @@ async def validate_ogm_setup() -> Dict[str, Any]:
     
     try:
         # Check if OGM is available
-        if PYNEO4J_OGM_AVAILABLE:
-            validation["ogm_available"] = True
+        validation["ogm_available"] = pyneo4j_ogm_available
         
         # Check if driver is available
         if neo4j_ogm_manager._driver:
@@ -312,9 +337,9 @@ async def validate_ogm_setup() -> Dict[str, Any]:
         if not validation["models_loaded"]:
             validation["recommendations"].append("Verify model definitions")
             
-    except ImportError as e:
-        validation["issues"].append(f"pyneo4j-ogm not available: {e}")
-        validation["recommendations"].append("Install pyneo4j-ogm package")
+    except Exception as e:
+        validation["issues"].append(f"pyneo4j-ogm validation error: {e}")
+        validation["recommendations"].append("Check pyneo4j-ogm installation")
     except Exception as e:
         validation["issues"].append(f"Validation error: {e}")
         

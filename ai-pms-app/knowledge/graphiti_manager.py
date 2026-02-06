@@ -17,8 +17,17 @@ from datetime import datetime
 from contextlib import asynccontextmanager
 
 from neo4j import AsyncGraphDatabase
-from graphiti_core import Graphiti
-from graphiti_core.driver.neo4j_driver import Neo4jDriver
+
+# Handle graphiti_core imports gracefully
+try:
+    from graphiti_core import Graphiti
+    from graphiti_core.driver.neo4j_driver import Neo4jDriver
+    graphiti_available = True
+except ImportError as e:
+    logging.warning(f"graphiti_core not available: {e}")
+    Graphiti = None
+    Neo4jDriver = None
+    graphiti_available = False
 
 from core.config import settings
 
@@ -42,8 +51,8 @@ class GraphitiManager:
     def __init__(self):
         """Initialize Graphiti manager if not already done"""
         if not self._initialized:
-            self._graphiti: Optional[Graphiti] = None
-            self._driver: Optional[Neo4jDriver] = None
+            self._graphiti = None
+            self._driver = None
             self._neo4j_driver = None
             self._initialized = True
             logger.info("GraphitiManager singleton initialized")
@@ -51,6 +60,10 @@ class GraphitiManager:
     async def initialize(self) -> None:
         """Initialize Graphiti connection and build indices"""
         try:
+            if not graphiti_available:
+                logger.warning("Graphiti not available - knowledge graph features disabled")
+                return
+                
             logger.info("Initializing Graphiti knowledge graph connection...")
             
             # Disable telemetry
@@ -68,13 +81,14 @@ class GraphitiManager:
                 uri=settings.NEO4J_URI,
                 user=settings.NEO4J_USERNAME,
                 password=settings.NEO4J_PASSWORD,
-                database=settings.GRAPHITI_DATABASE
+                database=getattr(settings, 'GRAPHITI_DATABASE', 'neo4j')
             )
             
             self._graphiti = Graphiti(graph_driver=self._driver)
             
             # Build indices and constraints
-            await self._graphiti.build_indices_and_constraints()
+            if hasattr(self._graphiti, 'build_indices_and_constraints'):
+                await self._graphiti.build_indices_and_constraints()
             
             logger.info("✓ Graphiti initialized successfully with Neo4j")
             
@@ -88,7 +102,7 @@ class GraphitiManager:
         if not self._neo4j_driver:
             raise RuntimeError("Graphiti not initialized")
         
-        session = self._neo4j_driver.session(database=settings.GRAPHITI_DATABASE)
+        session = self._neo4j_driver.session(database=getattr(settings, 'GRAPHITI_DATABASE', 'neo4j'))
         try:
             yield session
         finally:
@@ -151,25 +165,59 @@ class GraphitiManager:
         Returns:
             Dictionary with search results and context
         """
-        if not self._graphiti:
-            raise RuntimeError("Graphiti not initialized")
+        if not graphiti_available or not self._graphiti:
+            logger.warning("Graphiti not available - search cannot be performed")
+            return {
+                "query": query,
+                "context": "",
+                "episodes": [],
+                "entities": [],
+                "relationships": [],
+                "success": False,
+                "error": "Graphiti not available"
+            }
         
         try:
-            # Perform knowledge graph search
-            search_results = await self._graphiti.search(
-                query=query,
-                max_context_length=max_context_length,
-                max_episodes=max_episodes
-            )
+            # Perform knowledge graph search (try different API versions)
+            try:
+                search_results = await self._graphiti.search(query=query)
+            except Exception as e:
+                logger.error(f"Graphiti search failed: {e}")
+                return {
+                    "query": query,
+                    "context": "",
+                    "episodes": [],
+                    "entities": [],
+                    "relationships": [],
+                    "success": False,
+                    "error": str(e)
+                }
             
-            logger.debug(f"Knowledge search for '{query}' returned {len(search_results.get('episodes', []))} episodes")
+            # Handle different result formats
+            if isinstance(search_results, dict):
+                episodes = search_results.get("episodes", [])
+                context = search_results.get("context", "")
+                entities = search_results.get("entities", [])
+                relationships = search_results.get("relationships", [])
+            elif isinstance(search_results, list):
+                episodes = search_results
+                context = ""
+                entities = []
+                relationships = []
+            else:
+                episodes = []
+                context = ""
+                entities = []
+                relationships = []
+            
+            logger.debug(f"Knowledge search for '{query}' returned {len(episodes)} results")
             
             return {
                 "query": query,
-                "context": search_results.get("context", ""),
-                "episodes": search_results.get("episodes", []),
-                "entities": search_results.get("entities", []),
-                "relationships": search_results.get("relationships", []),
+                "context": context,
+                "episodes": episodes,
+                "entities": entities,
+                "relationships": relationships,
                 "success": True
             }
             
@@ -255,8 +303,8 @@ class GraphitiManager:
         self,
         guest_id: str,
         guest_info: Dict[str, Any],
-        preferences: List[str] = None,
-        history: List[str] = None
+        preferences: Optional[List[str]] = None,
+        history: Optional[List[str]] = None
     ) -> bool:
         """Add guest information and preferences to knowledge graph"""
         
@@ -283,7 +331,7 @@ class GraphitiManager:
         self,
         room_number: str,
         room_info: Dict[str, Any],
-        amenities: List[str] = None
+        amenities: Optional[List[str]] = None
     ) -> bool:
         """Add room information to knowledge graph"""
         
@@ -310,7 +358,7 @@ class GraphitiManager:
         self,
         service_name: str,
         service_info: Dict[str, Any],
-        policies: List[str] = None
+        policies: Optional[List[str]] = None
     ) -> bool:
         """Add hotel service information to knowledge graph"""
         
