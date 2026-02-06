@@ -21,7 +21,9 @@ langsmith>=0.1.17,<2.0.0
 # Database & Cache
 neo4j==5.15.0
 redis==5.0.1
-pyneo4j-ogm>=0.3.0
+# pyneo4j-ogm>=0.3.0  # Package not available - using mock implementation
+aioredis>=2.0.0
+graphiti-core>=0.3.0
 testcontainers[neo4j]>=3.7.1
 
 # Testing & Development
