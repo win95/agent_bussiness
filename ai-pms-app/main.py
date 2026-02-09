@@ -65,6 +65,13 @@ except ImportError as e:
     agent_manager = None
     print(f"⚠️ Agent manager not available: {e}")
 
+from shared.graphiti_manager import graphiti_manager
+from core.graphiti_cache import graphiti_cache
+try:
+    from core.neo4j_ogm import neo4j_ogm_manager
+except ImportError:
+    neo4j_ogm_manager = None
+
 try:
     from core.graphiti_manager import graphiti_manager
     from core.graphiti_cache import graphiti_cache

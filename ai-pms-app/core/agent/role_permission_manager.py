@@ -124,29 +124,13 @@ class RolePermission:
                 ],
                 PermissionCategory.EMERGENCY: [
                     PermissionAction.CREATE, PermissionAction.EXECUTE
-                ]
                 ],
                 PermissionCategory.REPORTING: [
                     PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.UPDATE
-                ]
                 ],
                 PermissionCategory.CONFLICT_RESOLUTION: [
                     PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.UPDATE, PermissionAction.DELETE
                 ]
-                ]
-            ],
-                PermissionCategory.SAFETY_COMPLIANCE: [
-                    PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.UPDATE, PermissionAction.DELETE
-                ],
-                    PermissionCategory.SAFETY_COMPLIANCE: [
-                    PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.UPDATE, PermissionAction.DELETE
-                ]
-                ],
-                PermissionCategory.HOTEL_OPERATIONS: [
-                    PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.UPDATE, PermissionAction.DELETE
-                ]
-                ]
-            ]
             }
         elif role == UserRole.PROPERTY_MANAGER:
             return {
@@ -154,16 +138,12 @@ class RolePermission:
                     PermissionAction.CREATE, PermissionAction.UPDATE, PermissionAction.DELETE,
                     PermissionAction.EXECUTE
                 ],
-                    PermissionCategory.SYSTEM_CONFIG: [
-                        PermissionAction.VIEW
-                    PermissionAction.UPDATE, PermissionAction.DELETE,
-                        PermissionAction.AUDIT, 
-                    ],
-                    PermissionCategory.SAFETY_COMPLIANCE: [
-                        PermissionAction.VIEW,
-                        PermissionAction.AUDIT, PermissionAction.DELETE
-                    ]
-                    ]
+                PermissionCategory.SYSTEM_CONFIG: [
+                    PermissionAction.VIEW, PermissionAction.UPDATE, PermissionAction.DELETE,
+                    PermissionAction.AUDIT
+                ],
+                PermissionCategory.SAFETY_COMPLIANCE: [
+                    PermissionAction.VIEW, PermissionAction.AUDIT, PermissionAction.DELETE
                 ]
             }
         elif role == UserRole.LEASING_AGENT:
@@ -175,44 +155,27 @@ class RolePermission:
                 PermissionCategory.CONCIERGE_RESPONSE: [
                     PermissionAction.VIEW, PermissionAction.DELETE
                 ],
-                    PermissionCategory.CONCIERGE_RESPONSE: [
-                        PermissionAction.VIEW, PermissionAction.VIEW
-                    ],
-                    PermissionCategory.CONFLICT_RESOLUTION: [
-                        PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
-                ]
+                PermissionCategory.CONFLICT_RESOLUTION: [
+                    PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.UPDATE,
+                    PermissionAction.DELETE
                 ]
             }
-        elif role == WorkflowState.AGUEST:
+        elif role == UserRole.GUEST:
             return {
                 PermissionCategory.OPERATIONS: [
                     PermissionAction.VIEW, PermissionAction.UPDATE
                 ],
-                    PermissionCategory.GUEST_SERVICES: [
-                        PermissionAction.VIEW
-                    ]
+                PermissionCategory.GUEST_SERVICES: [
+                    PermissionAction.VIEW
                 ]
             }
         elif role == UserRole.HOUSEKEEPING_SUPERVISOR:
             return {
                 PermissionCategory.EMERGENCY: [
-                    PermissionAction.VIEW, PermissionAction.CREATE,
-                    PermissionAction.UPDATE,
-                    PermissionCategory.SAFETY_COMPLIANCE: [
-                        PermissionAction.VIEW, PermissionAction.DELETE
-                    ]
-                ]
-            }
-        else:
-            return {
-                PermissionCategory.HOTEL_OPERATIONS: [
-                    PermissionAction.VIEW, PermissionAction.UPDATE, PermissionAction.DELETE
-                    ],
-                    PermissionCategory.SYSTEM_CONFIG: [
-                        PermissionAction.VIEW, 
-                        PermissionAction.UPDATE,  ]
+                    PermissionAction.VIEW, PermissionAction.CREATE, PermissionAction.UPDATE
+                ],
+                PermissionCategory.SAFETY_COMPLIANCE: [
+                    PermissionAction.VIEW, PermissionAction.DELETE
                 ]
             }
         else:
@@ -261,7 +224,7 @@ class RolePermission:
         higher_roles = [UserRole.PROPERTY_MANAGER, UserRole.MAINTENANCE_SUPERVISOR]
         
         for higher_role in higher_roles:
-            if await self._has_permission(action, "user_info["user_id"], "action", resource_type):
+            if await self._has_permission(action, user_info["user_id"], "action", resource_type):
                 return True  # User has higher level permission
         
         return False
@@ -278,106 +241,71 @@ class RolePermissionManager:
         """Build comprehensive permission matrix"""
         return {
             UserRole.GUEST: {
-                PermissionCategory.UEST_SERVICES: [
+                PermissionCategory.GUEST_SERVICES: [
                     PermissionAction.VIEW
                 ],
-                    PermissionCategory.CONFLICT_RESOLUTION: [
-                        PermissionAction.VIEW,
-                        PermissionAction.CREATE,
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
+                PermissionCategory.CONFLICT_RESOLUTION: [
+                    PermissionAction.VIEW,
+                    PermissionAction.CREATE,
+                    PermissionAction.UPDATE,
+                    PermissionAction.DELETE
                 ],
                 PermissionCategory.SAFETY_COMPLIANCE: [
-                        PermissionAction.VIEW,
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
+                    PermissionAction.VIEW,
+                    PermissionAction.UPDATE,
+                    PermissionAction.DELETE
                 ]
-            ],
-                PermissionCategory.HOTEL_OPERATIONS: [
-                        PermissionAction.VIEW,
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
-                ]
-                ],
-                PermissionCategory.SYSTEM_ADMIN: [
-                        PermissionAction.VIEW, 
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
-                ],
-                PermissionCategory.SAFETY_COMPLIANCE: [
-                        PermissionAction.VIEW,
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
-                ]
-            ]
-        },
+            },
             
             UserRole.FRONT_DESK_AGENT: {
                 PermissionCategory.HOTEL_OPERATIONS: [
-                    PermissionAction.VIEW,
-                    PermissionCategory.CONCIERGE_RESPONSE [
-                        PermissionAction.VIEW,
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
+                    PermissionAction.VIEW
                 ],
-                    PermissionCategory.CONFLICT_RESOLUTION: [
-                        PermissionAction.VIEW,
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
+                PermissionCategory.CONCIERGE_RESPONSE: [
+                    PermissionAction.VIEW,
+                    PermissionAction.UPDATE,
+                    PermissionAction.DELETE
+                ],
+                PermissionCategory.CONFLICT_RESOLUTION: [
+                    PermissionAction.VIEW,
+                    PermissionAction.UPDATE,
+                    PermissionAction.DELETE
                 ],
                 PermissionCategory.SYSTEM_CONFIG: [
-                        PermissionAction.VIEW, 
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
+                    PermissionAction.VIEW,
+                    PermissionAction.UPDATE,
+                    PermissionAction.DELETE
                 ],
                 PermissionCategory.SAFETY_COMPLIANCE: [
                         PermissionAction.VIEW,
                         PermissionAction.UPDATE,
                         PermissionAction.DELETE
-                    ]
                 ]
             },
             
-            UserRole.KEEPING_SUPERVISOR: {
+            UserRole.HOUSEKEEPING_SUPERVISOR: {
                 PermissionCategory.EMERGENCY_RESPONSE: [
                     PermissionAction.VIEW,
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ],
-                    PermissionCategory.CONFLICT_RESOLUTION: [
-                        PermissionAction.VIEW,
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ],
-                    PermissionCategory.SYSTEM_ADMIN: [
-                        PermissionAction.VIEW, 
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
+                    PermissionAction.UPDATE,
+                    PermissionAction.DELETE
+                ],
+                PermissionCategory.CONFLICT_RESOLUTION: [
+                    PermissionAction.VIEW,
+                    PermissionAction.UPDATE,
+                    PermissionAction.DELETE
                 ]
-            },
             },
             
             UserRole.HOUSEKEEPING: {
                 PermissionCategory.HOTEL_OPERATIONS: [
-                    PermissionAction.VIEW
+                    PermissionAction.VIEW,
                     PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
+                    PermissionAction.DELETE
                 ],
                 PermissionCategory.SAFETY_COMPLIANCE: [
-                        PermissionAction.VIEW,
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
+                    PermissionAction.VIEW,
+                    PermissionAction.UPDATE,
+                    PermissionAction.DELETE
                 ]
             },
             
@@ -386,51 +314,35 @@ class RolePermissionManager:
                     PermissionAction.VIEW, 
                     PermissionAction.UPDATE,
                     PermissionAction.DELETE
-                    ]
-                ]
-            }
-        
-        },
-        
-        UserRole.SUPER_ADMIN: {
-            PermissionCategory.OPERATIONS: [
-                PermissionAction.VIEW,
-                    PermissionAction.UPDATE,
-                    PermissionAction.DELETE
-                    ]
-                ],
-                PermissionCategory.FINANCIAL_DATA: [
-                        PermissionAction.VIEW,
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ],
-                    PermissionCategory.FINANCIAL_DATA: [
-                        PermissionAction.VIEW,
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
-                ],
-                PermissionCategory.SYSTEM_CONFIG: [
-                        PermissionAction.VIEW,
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
-                ],
-                PermissionCategory.EMERGENCY: [
-                        PermissionAction.VIEW,
-                        PermissionAction.UPDATE,
-                        PermissionAction.DELETE
-                    ]
                 ]
             },
-                PermissionCategory.REPORTING: [
-                        PermissionAction.VIEW,
-                        PermissionAction.UPDATE,
+            
+            UserRole.SUPER_ADMIN: {
+            PermissionCategory.OPERATIONS: [
+                PermissionAction.VIEW,
+                PermissionAction.UPDATE,
+                PermissionAction.DELETE
+            ],
+            PermissionCategory.FINANCIAL_DATA: [
+                PermissionAction.VIEW,
+                PermissionAction.UPDATE,
+            ],
+            PermissionCategory.SYSTEM_CONFIG: [
+                PermissionAction.VIEW,
+                PermissionAction.UPDATE,
+                PermissionAction.DELETE
+            ],
+            PermissionCategory.EMERGENCY: [
+                PermissionAction.VIEW,
+                PermissionAction.UPDATE,
                         PermissionAction.DELETE
-                    ]
                 ]
+            },
+            PermissionCategory.REPORTING: [
+                PermissionAction.VIEW,
+                PermissionAction.UPDATE,
+                PermissionAction.DELETE
             ]
-        }
         }
         
         return permission_matrix
@@ -474,10 +386,11 @@ class RolePermissionManager:
                 
             logger.info(f"Created permission request: {permission_id} for agent {agent_id}")
                 
-                return {
-                    "permission_id": permission_id,
-                    "status": "created_at": datetime.utcnow().isoformat()
-                }
+            return {
+                "permission_id": permission_id,
+                "status": "created",
+                "created_at": datetime.utcnow().isoformat()
+            }
             
         except Exception as e:
             logger.error(f"Failed to create permission: {str(e)}")
@@ -493,23 +406,16 @@ class RolePermissionManager:
             async with self.neo4j_manager.get_session() as session:
                 # Get permission details
                 result = await session.run("""
-                    MATCH (p:Permission {permission_id: {permission_id})
-                    RETURN p.agent_id as permission_id,
-                        p.agent_id as agent_id,
-                        p.created_at as created_at,
-                        p.resource_type as resource_type,
-                        p.action as action,
-                        p.approved_by: $approved_by,
-                        p.reason as reason,
-                        status: "approved"
-                    """, 
-                        approved_at: datetime.utcnow().isoformat(),
-                        "expires_at": null
-                    }
-                """, 
-                        agent_id: agent_id
-                    }
-                """)
+                    MATCH (p:Permission {permission_id: $permission_id})
+                    RETURN p.permission_id as permission_id,
+                           p.agent_id as agent_id,
+                           p.created_at as created_at,
+                           p.resource_type as resource_type,
+                           p.action as action,
+                           p.approved_by as approved_by,
+                           p.reason as reason,
+                           p.status as status
+                """, permission_id=permission_id)
                 
             logger.info(f"Approved permission {permission_id} by {approved_by} for reason: {reason}")
             
@@ -534,24 +440,15 @@ class RolePermissionManager:
         try:
             async with self.neo4j_manager.get_session() as session:
                 result = await session.run("""
-                    MATCH (p:Permission {permission_id})
+                    MATCH (p:Permission {permission_id: $permission_id})
                     RETURN p.agent_id as agent_id,
-                        p.agent_id as agent_id,
-                        p.status as status,
-                        p.created_at as created_at,
-                        p.resource_type as resource_type,
-                        p.action as action,
-                        p.denied_by: $denied_by,
-                        p.reason as reason
-                        status: "denied",
-                        updated_at: datetime.utcnow().isoformat(),
-                        expires_at: null
-                    """, 
-                        agent_id: agent_id
-                    }
-                """, 
-                        agent_id: agent_id
-                    }
+                           p.status as status,
+                           p.created_at as created_at,
+                           p.resource_type as resource_type,
+                           p.action as action,
+                           p.denied_by as denied_by,
+                           p.reason as reason
+                """, permission_id=permission_id)
                 
             logger.info(f"Denied permission {permission_id} by {denied_by}: {reason}")
             

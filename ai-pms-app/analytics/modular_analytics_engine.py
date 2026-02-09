@@ -12,7 +12,7 @@ from .ml_models import (
     MLRecommendationEngine, PredictionResult, AnomalyScore
 )
 from ..data.unified_manager import UnifiedDataManager
-from ..knowledge_graph.graphiti_client import GraphitiConfig
+from ...shared.graphiti_manager import GraphitiManager
 
 logger = logging.getLogger(__name__)
 

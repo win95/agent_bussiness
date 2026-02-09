@@ -6,7 +6,7 @@ Provides pattern recognition and temporal relationship analysis for hotel operat
 
 from typing import Dict, List, Any, Optional
 from datetime import datetime, timedelta
-from core.graphiti_manager import graphiti_manager
+from shared.graphiti_manager import graphiti_manager
 import logging
 
 # Try to import Graphiti search configurations
@@ -231,7 +231,7 @@ class TemporalAnalytics:
             "occupancy_rate": 0.0,
             "average_stay_duration": 0,
             "revenue_per_night": 0.0,
-            "cancellation_rate": 0.0
+            "cancellation_rate": 0.0,
             "popular_rooms": [],
             "booking_trends": []
         }
