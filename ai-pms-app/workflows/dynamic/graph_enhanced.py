@@ -7,6 +7,7 @@ Replaces the basic dynamic graph with knowledge graph capabilities.
 from workflows.dynamic.state import DynamicWorkflowState
 from workflows.dynamic.graph import DynamicApp
 from workflows.knowledge_graph_workflow import enhance_request_with_knowledge
+from typing import Dict, Any
 import logging
 
 logger = logging.getLogger(__name__)
@@ -94,7 +95,7 @@ async def enhanced_assign_agent_with_knowledge(state: DynamicWorkflowState) -> D
                 state["agent_assignment_reason"] = f"Selected based on {', '.join([best_agent["name"]] for best_agent in suitable_agents)} with relevant skills"
                 
                 # Update agent status in knowledge graph
-                from core.graphiti_manager import graphiti_manager
+                from shared.graphiti_manager import graphiti_manager
                 await graphiti_manager.search_guest_relationships(best_agent["id"])
                 
                 logger.info(f"Enhanced agent assignment: {best_agent['name']} assigned based on knowledge graph insights")
@@ -114,11 +115,11 @@ async def knowledge_graph_search_tool(state: Dict[str, Any]) -> Dict[str, Any]:
             return {"error": "No search query provided"}
         
         # Use Graphiti for semantic and relationship search
-        from core.graphiti_manager import graphiti_manager
+        from shared.graphiti_manager import graphiti_manager
         
         search_config = {
             "limit": 10,
-            "include_summaries": True
+            "include_summaries": True,
             "include_communities": True
         }
         

@@ -6,7 +6,7 @@ Provides demand forecasting and business intelligence for hotel operations.
 
 from typing import Dict, List, Any, Optional
 from datetime import datetime, timedelta
-from core.graphiti_manager import graphiti_manager
+from shared.graphiti_manager import graphiti_manager
 import logging
 
 # Try to import Graphiti search configurations
@@ -165,10 +165,6 @@ class PredictiveAnalytics:
                 category = "optimize_pricing"
             else:
                 category = "excellent_performance"
-            elif room.get("occupancy_rate", 0.9) <= 0.7:  # Outstanding performance
-                category = "premium_pricing"
-            else:
-                category = "superb_pricing"
             
             opportunities.append({
                 "category": category,

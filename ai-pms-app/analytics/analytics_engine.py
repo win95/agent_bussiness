@@ -14,9 +14,7 @@ from .ml_models import (
     GuestBehaviorPredictor, DemandForecaster, AnomalyDetector,
     MLRecommendationEngine, PredictionResult, AnomalyScore
 )
-from ..knowledge_graph.graphiti_manager import GraphitiManager
-from ..knowledge_graph.graphiti_client import GraphitiConfig
-from ..knowledge_graph.graphiti_cache import GraphitiCacheManager
+from ...shared.graphiti_manager import GraphitiManager
 
 logger = logging.getLogger(__name__)
 

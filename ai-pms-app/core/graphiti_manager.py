@@ -9,16 +9,23 @@ import logging
 from typing import Dict, List, Any, Optional
 from datetime import datetime
 
-# Import Graphiti and Neo4j
+# Import Graphiti and Neo4j with fallback handling
 try:
     from graphiti_core import Graphiti
     from graphiti_core.llm_client import OpenAIClient
     from graphiti_core.driver.neo4j_driver import Neo4jDriver
 except ImportError as e:
-    # Fallback to simple search if Graphiti not available
-    logging.warning(f"Graphiti not available: {e}")
+    logging.warning(f"Graphiti core not available: {e}")
     Graphiti = None
     Neo4jDriver = None
+    # Try to import neo4j-ogm directly if Graphiti core unavailable
+    try:
+        from neo4j_ogm import OGMGraphSession
+        Neo4jDriver = None
+    except ImportError:
+        logging.warning("Neither Graphiti core nor neo4j-ogm available - using mock search")
+        Graphiti = None
+        Neo4jDriver = None
 
 from .config import settings
 
@@ -40,8 +47,26 @@ class GraphitiManager:
         neo4j_uri = neo4j_uri or settings.NEO4J_URI
         openai_api_key = openai_api_key or settings.OPENAI_API_KEY
         
+        # Neo4j driver initialization with fallback for missing arguments
+        neo4j_config = {
+            'uri': neo4j_uri,
+            'database': 'neo4j'
+        }
+        
+        # Add credentials if available
+        if settings.NEO4J_USERNAME and settings.NEO4J_PASSWORD:
+            neo4j_config['auth'] = (settings.NEO4J_USERNAME, settings.NEO4J_PASSWORD)
+        
         try:
-            self.neo4j_driver = Neo4jDriver(uri=neo4j_uri)
+            self.neo4j_driver = Neo4jDriver(**neo4j_config)
+        except Exception as e:
+            logger.warning(f"Failed to initialize Neo4j driver with credentials, trying without auth: {e}")
+            try:
+                # Try without authentication for local development
+                self.neo4j_driver = Neo4jDriver(uri=neo4j_uri)
+            except Exception as e2:
+                logger.error(f"Failed to initialize Neo4j driver completely: {e2}")
+                self.neo4j_driver = None
             self.llm_client = OpenAIClient(api_key=openai_api_key)
             self._available = True
             

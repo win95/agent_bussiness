@@ -250,3 +250,32 @@ async def track_hotel_workflow_metrics(state: DynamicWorkflowState):
     return metrics
 
 logger.info("Hotel workflow graph initialized successfully")
+
+# Wrapper class for backward compatibility
+class DynamicApp:
+    """Wrapper class for the compiled workflow graph"""
+    
+    def __init__(self):
+        """Initialize DynamicApp with the compiled workflow"""
+        self.workflow = dynamic_app
+        self.compiled = dynamic_app
+    
+    def add_node(self, name: str, func):
+        """Add a node to the workflow"""
+        self.workflow.add_node(name, func)
+    
+    def add_edge(self, from_node: str, to_node: str):
+        """Add an edge to the workflow"""
+        self.workflow.add_edge(from_node, to_node)
+    
+    def add_conditional_edges(self, node: str, func):
+        """Add conditional edges to a node"""
+        self.workflow.add_conditional_edges(node, func)
+    
+    def compile(self, **kwargs):
+        """Compile the workflow (already compiled)"""
+        return self.compiled
+    
+    def invoke(self, state, **kwargs):
+        """Invoke the workflow"""
+        return self.workflow.invoke(state, **kwargs)
