@@ -14,6 +14,11 @@ def get_agent_manager():
 def get_unified_agent_manager():
     """Get the unified agent manager class"""
     from .unified_agent_manager import UnifiedAgentManager
-    return UnifiedAgentManager
+    return UnifiedAgentManager()
 
-__all__ = ["get_agent_manager", "get_unified_agent_manager"]
+# Maintain backward compatibility
+def agent_manager():
+    """Backward compatibility function"""
+    return get_agent_manager()
+
+__all__ = ["get_agent_manager", "get_unified_agent_manager", "agent_manager"]
