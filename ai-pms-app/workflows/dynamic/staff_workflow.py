@@ -16,7 +16,7 @@ from .staff_nodes import (
     authority_validation_node,
     multi_agent_execution_node,
 )
-from agents.staff_agent_manager import StaffAgentManager
+from agents.unified_agent_manager import UnifiedAgentManager as StaffAgentManager
 from core.langchain_compat import warn_if_unavailable
 
 logger = logging.getLogger(__name__)

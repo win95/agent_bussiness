@@ -54,13 +54,13 @@ except ImportError as e:
 
 # Managers and systems
 try:
-    from agents.agent_manager import agent_manager
+    from agents.unified_agent_manager import agent_manager
 
     AGENT_MANAGER_AVAILABLE = True
 except ImportError as e:
     AGENT_MANAGER_AVAILABLE = False
     agent_manager = None
-    print(f"⚠️ Agent manager not available: {e}")
+    print(f"⚠️ Unified agent manager not available: {e}")
 
 from shared.graphiti_manager import graphiti_manager
 from core.graphiti_cache import graphiti_cache

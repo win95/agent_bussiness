@@ -3,6 +3,7 @@
 Agents package - Neo4j-based management for Hotel AI.
 """
 
-from .neo4j_agent_manager import neo4j_agent_manager
+# Neo4j agent manager was removed in Phase 3 consolidation
+# Now using unified agent manager from agents/unified_agent_manager.py
 
-__all__ = ["neo4j_agent_manager"]
+__all__ = []

@@ -11,7 +11,7 @@ from typing import List, Dict, Any, Optional, Tuple
 from models.api.openai_v1 import ToolCall, ChatMessage
 from api.v1.tools.standalone import get_tools_registry
 from workflows.dynamic.state import DynamicWorkflowState
-from agents.agent_manager import agent_manager
+from agents.unified_agent_manager import agent_manager
 
 logger = logging.getLogger(__name__)
 
