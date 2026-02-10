@@ -92,7 +92,7 @@ curl http://localhost:8000/health/neo4j
 ### API Documentation
 - **OpenAPI Documentation**: http://localhost:8000/docs (interactive)
 - **ReDoc**: http://localhost:8000/redoc (alternative format)
-- **OpenAI Compatible API**: `/v1/chat/completions` endpoint
+- **Integration API**: `/api/integration/` endpoints for system integration
 
 ### Frontend Documentation
 - **[Frontend Guide](frontend/README.md)**: React dashboard development and features
@@ -106,7 +106,9 @@ curl http://localhost:8000/health/neo4j
 hotel-ai-system/
 ├── ai-pms-app/                    # Main FastAPI application
 │   ├── main.py                    # Application entry point
-│   ├── api/v1/                   # API route definitions
+│   ├── api/tools/                # Tools system API
+│   ├── integration/               # Integration API routes
+│   ├── agent_skills/             # Agent skills management
 │   ├── agents/                     # Agent management system
 │   ├── workflows/                   # LangGraph workflow definitions
 │   ├── core/                        # Core services (config, database, etc.)
