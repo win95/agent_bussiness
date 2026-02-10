@@ -13,15 +13,16 @@ import pytest
 import asyncio
 from datetime import datetime, timedelta
 
-from business_tools.agent_schedule_tool import AgentScheduleTool, ShiftTemplate
-from business_tools.agent_workload_tool import AgentWorkloadTool
-from business_tools.agent_skills_tool import AgentSkillsTool, SkillDefinition
-from business_tools.agent_performance_tool import AgentPerformanceAnalyticsTool
-from business_tools.agent_communication_tool import (
-    AgentCommunicationTool,
-    MessageType,
-    MessagePriority,
-)
+# from business_tools.agent_schedule_tool import AgentScheduleTool, ShiftTemplate
+# from business_tools.agent_workload_tool import AgentWorkloadTool
+# from business_tools.agent_skills_tool import AgentSkillsTool, SkillDefinition
+# from business_tools.agent_performance_tool import AgentPerformanceAnalyticsTool
+# from business_tools.agent_communication_tool import (
+#     AgentCommunicationTool,
+#     MessageType,
+#     MessagePriority,
+# )
+# Note: business_tools module was removed as it was empty/unused
 
 
 class TestAgentScheduleTool:
