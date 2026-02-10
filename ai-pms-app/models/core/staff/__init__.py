@@ -12,10 +12,7 @@ This module provides comprehensive staff modeling with department-specific speci
 # Core imports
 from .employee_base import EmployeeBase, EmploymentStatus, ContactInfo, EmergencyContact
 from .department import Department, DepartmentType, DepartmentStatus, DepartmentHead, create_department
-from .common import (
-    AvailabilityStatus, TaskPriority, ShiftType, ShiftSchedule, 
-    WorkAssignment, PerformanceMetrics
-)
+from .common import AvailabilityStatus, TaskPriority, ShiftType, ShiftSchedule, WorkAssignment, PerformanceMetrics
 
 # Department-specific imports
 from .housekeeping_staff import HousekeepingStaff, HousekeepingSkills, HousekeepingAssignment
@@ -23,29 +20,45 @@ from .fb_staff import FBStaff, ServiceSkills, KitchenSkills, FBAvailability, FBA
 from .front_office_staff import FrontOfficeStaff, FrontOfficeSkills, FrontOfficeAssignment, FrontOfficePerformance
 
 # Main unified imports
-from .employee import (
-    Employee, create_housekeeping_employee, create_fb_employee, create_front_office_employee
-)
+from .employee import Employee, create_housekeeping_employee, create_fb_employee, create_front_office_employee
 
 __all__ = [
     # Core base models
-    'EmployeeBase', 'EmploymentStatus', 'ContactInfo', 'EmergencyContact',
-    
+    "EmployeeBase",
+    "EmploymentStatus",
+    "ContactInfo",
+    "EmergencyContact",
     # Department models
-    'Department', 'DepartmentType', 'DepartmentStatus', 'DepartmentHead', 'create_department',
-    
+    "Department",
+    "DepartmentType",
+    "DepartmentStatus",
+    "DepartmentHead",
+    "create_department",
     # Common models
-    'AvailabilityStatus', 'TaskPriority', 'ShiftType', 'ShiftSchedule',
-    'WorkAssignment', 'PerformanceMetrics',
-    
+    "AvailabilityStatus",
+    "TaskPriority",
+    "ShiftType",
+    "ShiftSchedule",
+    "WorkAssignment",
+    "PerformanceMetrics",
     # Department-specific models
-    'HousekeepingStaff', 'HousekeepingSkills', 'HousekeepingAssignment',
-    'FBStaff', 'ServiceSkills', 'KitchenSkills', 'FBAvailability', 'FBAssignment', 'FBPerformance',
-    'FrontOfficeStaff', 'FrontOfficeSkills', 'FrontOfficeAssignment', 'FrontOfficePerformance',
-    
+    "HousekeepingStaff",
+    "HousekeepingSkills",
+    "HousekeepingAssignment",
+    "FBStaff",
+    "ServiceSkills",
+    "KitchenSkills",
+    "FBAvailability",
+    "FBAssignment",
+    "FBPerformance",
+    "FrontOfficeStaff",
+    "FrontOfficeSkills",
+    "FrontOfficeAssignment",
+    "FrontOfficePerformance",
     # Unified main model
-    'Employee',
-    
+    "Employee",
     # Factory functions
-    'create_housekeeping_employee', 'create_fb_employee', 'create_front_office_employee',
+    "create_housekeeping_employee",
+    "create_fb_employee",
+    "create_front_office_employee",
 ]

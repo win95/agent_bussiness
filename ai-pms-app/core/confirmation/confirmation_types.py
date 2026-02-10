@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 class ConfirmationStatus(str, Enum):
     """Confirmation request status"""
+
     PENDING = "pending"
     CONFIRMED = "confirmed"
     EXPIRED = "expired"
@@ -20,6 +21,7 @@ class ConfirmationStatus(str, Enum):
 
 class RiskLevel(str, Enum):
     """Action risk levels"""
+
     HIGH = "high"
     MEDIUM = "medium"
     LOW = "low"
@@ -27,6 +29,7 @@ class RiskLevel(str, Enum):
 
 class ConfirmationFactor(str, Enum):
     """Multi-factor confirmation factors"""
+
     EMAIL = "email"
     SMS = "sms"
     IN_APP = "in_app"
@@ -34,6 +37,7 @@ class ConfirmationFactor(str, Enum):
 
 class ConfirmationRequest(BaseModel):
     """Confirmation request data structure"""
+
     tool_name: str = Field(..., description="Tool requesting confirmation")
     action: str = Field(..., description="Action to confirm")
     params: Dict[str, Any] = Field(..., description="Action parameters")
@@ -48,6 +52,7 @@ class ConfirmationRequest(BaseModel):
 
 class ConfirmationResponse(BaseModel):
     """Confirmation response structure"""
+
     confirmation_id: str = Field(..., description="Unique confirmation identifier")
     status: ConfirmationStatus = Field(..., description="Current confirmation status")
     requires_confirmation: bool = Field(True, description="Whether confirmation is required")
@@ -58,12 +63,14 @@ class ConfirmationResponse(BaseModel):
 
 class VerificationRequest(BaseModel):
     """Verification code submission"""
+
     confirmation_id: str = Field(..., description="Confirmation ID")
     verification_codes: Dict[str, str] = Field(..., description="Factor code mappings")
 
 
 class VerificationResponse(BaseModel):
     """Verification response"""
+
     status: ConfirmationStatus = Field(..., description="Final confirmation status")
     message: str = Field(..., description="User-facing message")
     action_executed: bool = Field(False, description="Whether action was executed")
@@ -71,6 +78,7 @@ class VerificationResponse(BaseModel):
 
 class ToolRiskConfig(BaseModel):
     """Tool risk level configuration"""
+
     tool_name: str = Field(..., description="Tool name")
     actions: List[str] = Field(..., description="Actions requiring confirmation")
     risk_level: RiskLevel = Field(..., description="Risk level")
@@ -80,6 +88,7 @@ class ToolRiskConfig(BaseModel):
 
 class ConfirmationConfig(BaseModel):
     """Complete confirmation system configuration"""
+
     high_risk_tools: List[ToolRiskConfig] = Field(default_factory=list)
     medium_risk_tools: List[ToolRiskConfig] = Field(default_factory=list)
     low_risk_tools: List[ToolRiskConfig] = Field(default_factory=list)
@@ -90,6 +99,7 @@ class ConfirmationConfig(BaseModel):
 
 class VerificationCode(BaseModel):
     """Verification code data"""
+
     confirmation_id: str = Field(..., description="Associated confirmation ID")
     factor: ConfirmationFactor = Field(..., description="Verification factor")
     code: str = Field(..., description="Generated code")
@@ -100,6 +110,7 @@ class VerificationCode(BaseModel):
 
 class ConfirmationRecord(BaseModel):
     """Stored confirmation record"""
+
     confirmation_id: str = Field(..., description="Unique confirmation identifier")
     request: ConfirmationRequest = Field(..., description="Original request")
     status: ConfirmationStatus = Field(ConfirmationStatus.PENDING, description="Current status")

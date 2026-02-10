@@ -11,6 +11,7 @@ from pydantic import Field
 
 class Agent(NodeModel):
     """Base Agent node model"""
+
     id: str = Field(index=True, unique=True, description="Unique agent identifier")
     name: Optional[str] = Field(None, description="Agent display name")
     status: str = Field(index=True, description="Agent status: ready, busy, offline")
@@ -20,7 +21,7 @@ class Agent(NodeModel):
     last_active_at: Optional[datetime] = Field(None, index=True, description="Last activity timestamp")
     created_at: datetime = Field(default_factory=datetime.utcnow, description="Creation timestamp")
     updated_at: datetime = Field(default_factory=datetime.utcnow, description="Last update timestamp")
-    
+
     class Meta:
         label = "Agent"
         indexes = [
@@ -31,6 +32,7 @@ class Agent(NodeModel):
 
 class StaffAgent(NodeModel):
     """Staff Agent node model with hotel-specific attributes"""
+
     ontology_id: str = Field(index=True, unique=True, description="Ontology identifier")
     staff_reference: Dict[str, Any] = Field(default_factory=dict, description="Staff reference data")
     personal_info: Dict[str, Any] = Field(default_factory=dict, description="Personal information")
@@ -40,7 +42,7 @@ class StaffAgent(NodeModel):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
     performance_metrics: Dict[str, Any] = Field(default_factory=dict, description="Performance data")
-    
+
     class Meta:
         label = "StaffAgent"
         indexes = [
@@ -51,6 +53,7 @@ class StaffAgent(NodeModel):
 
 class User(NodeModel):
     """User node model"""
+
     user_id: str = Field(index=True, unique=True, description="Unique user identifier")
     username: str = Field(index=True, description="Username for login")
     email: Optional[str] = Field(None, index=True, description="User email")
@@ -59,25 +62,27 @@ class User(NodeModel):
     last_login_at: Optional[datetime] = Field(None, index=True, description="Last login")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-    
+
     class Meta:
         label = "User"
 
 
 class Group(NodeModel):
     """Group node model for agent organization"""
+
     name: str = Field(index=True, unique=True, description="Group name")
     description: Optional[str] = Field(None, description="Group description")
     permissions: List[str] = Field(default_factory=list, description="Group permissions")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-    
+
     class Meta:
         label = "Group"
 
 
 class Department(NodeModel):
     """Department node model for hotel organization"""
+
     code: str = Field(index=True, unique=True, description="Department code")
     name: str = Field(index=True, description="Department name")
     description: Optional[str] = Field(None, description="Department description")
@@ -85,32 +90,34 @@ class Department(NodeModel):
     status: str = Field(default="active", index=True, description="Department status")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-    
+
     class Meta:
         label = "Department"
 
 
 class Skill(NodeModel):
     """Skill node model for staff capabilities"""
+
     name: str = Field(index=True, unique=True, description="Skill name")
     category: Optional[str] = Field(index=True, description="Skill category")
     description: Optional[str] = Field(None, description="Skill description")
     proficiency_levels: List[str] = Field(default_factory=list, description="Available proficiency levels")
     created_at: datetime = Field(default_factory=datetime.utcnow)
-    
+
     class Meta:
         label = "Skill"
 
 
 class Team(NodeModel):
     """Team node model for collaborative work groups"""
+
     name: str = Field(index=True, unique=True, description="Team name")
     description: Optional[str] = Field(None, description="Team description")
     team_type: str = Field(index=True, description="Team type")
     status: str = Field(default="active", index=True, description="Team status")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-    
+
     class Meta:
         label = "Team"
 
@@ -118,16 +125,18 @@ class Team(NodeModel):
 # Additional node models for complex workflows
 class Thread(NodeModel):
     """Thread node for LangGraph workflow persistence"""
+
     thread_id: str = Field(index=True, unique=True, description="Thread identifier")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-    
+
     class Meta:
         label = "Thread"
 
 
 class Checkpoint(NodeModel):
     """Checkpoint node for workflow state management"""
+
     id: str = Field(index=True, unique=True, description="Checkpoint ID")
     thread_id: str = Field(index=True, description="Associated thread ID")
     checkpoint_ns: str = Field(index=True, description="Checkpoint namespace")
@@ -135,7 +144,7 @@ class Checkpoint(NodeModel):
     checkpoint_data: Dict[str, Any] = Field(default_factory=dict, description="Checkpoint data")
     metadata: Dict[str, Any] = Field(default_factory=dict, description="Checkpoint metadata")
     created_at: datetime = Field(default_factory=datetime.utcnow)
-    
+
     class Meta:
         label = "Checkpoint"
         indexes = [
@@ -146,6 +155,7 @@ class Checkpoint(NodeModel):
 
 class Property(NodeModel):
     """Property node for multi-property hotel management"""
+
     id: str = Field(index=True, unique=True, description="Property ID")
     name: str = Field(index=True, description="Property name")
     property_type: str = Field(index=True, description="Property type: hotel, apartment, extended_stay")
@@ -153,13 +163,14 @@ class Property(NodeModel):
     address: Dict[str, Any] = Field(default_factory=dict, description="Property address")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-    
+
     class Meta:
         label = "Property"
 
 
 class Unit(NodeModel):
     """Unit node for apartment/hotel room management"""
+
     id: str = Field(index=True, unique=True, description="Unit ID")
     property_id: str = Field(index=True, description="Parent property ID")
     unit_number: str = Field(index=True, description="Unit number")
@@ -168,7 +179,7 @@ class Unit(NodeModel):
     capacity: int = Field(description="Unit capacity")
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
-    
+
     class Meta:
         label = "Unit"
         indexes = [

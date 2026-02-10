@@ -6,6 +6,7 @@ Checks required params, permissions, and business rules
 
 from templates.loader import TemplateLoader
 
+
 async def validate_node(state: dict) -> dict:
     """Validate before executing the selected task"""
 

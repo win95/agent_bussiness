@@ -6,7 +6,9 @@ Task execution node - calls the appropriate business tool action
 from tools.tool_registry import tool_registry
 from templates.loader import TemplateLoader
 import logging
+
 logger = logging.getLogger(__name__)
+
 
 async def execute_task(state: dict) -> dict:
     """Execute the current task using business tools"""
@@ -20,6 +22,7 @@ async def execute_task(state: dict) -> dict:
     if task_config.get("auto_assign_agent", False):
         # Import inside function to avoid circular import
         from business_tools.agent_tool import AgentTool
+
         agent_tool = AgentTool()
         await agent_tool.assign(task_config, state)
 

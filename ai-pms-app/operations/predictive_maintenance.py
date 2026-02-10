@@ -5,24 +5,25 @@ Proactively identifies maintenance needs, optimizes resource allocation,
 and prevents operational disruptions through AI-powered predictions.
 """
 
-import asyncio
 import logging
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional, Any, Tuple
+from typing import Dict, List, Any
 from dataclasses import dataclass
 from enum import Enum
 import json
 
-from core.langchain_compat import SystemMessage, HumanMessage, warn_if_unavailable
+from core.langchain_compat import SystemMessage, HumanMessage
 from core.langchain_compat import BaseLLM
 
 logger = logging.getLogger(__name__)
+
 
 class MaintenancePriority(Enum):
     CRITICAL = "critical"
     HIGH = "high"
     MEDIUM = "medium"
     LOW = "low"
+
 
 class EquipmentType(Enum):
     HVAC = "hvac"
@@ -36,9 +37,11 @@ class EquipmentType(Enum):
     FIRE_SAFETY = "fire_safety"
     NETWORK_EQUIPMENT = "network_equipment"
 
+
 @dataclass
 class MaintenancePrediction:
     """Maintenance prediction result"""
+
     equipment_id: str
     equipment_type: EquipmentType
     location: str
@@ -51,9 +54,11 @@ class MaintenancePrediction:
     risk_factors: List[str]
     historical_failures: int
 
+
 @dataclass
 class MaintenanceSchedule:
     """Optimized maintenance schedule"""
+
     schedule_id: str
     equipment_id: str
     maintenance_type: str
@@ -65,18 +70,31 @@ class MaintenanceSchedule:
     impact_on_operations: str
     alternative_dates: List[datetime]
 
+
 class PredictiveMaintenanceEngine:
     """AI-powered predictive maintenance system"""
-    
-    def __init__(self, llm: BaseLLM):
-        self.llm = llm
+
+    def __init__(self, llm: BaseLLM = None):
+        # Use provided LLM or get dynamic LLM from dispatcher
+        if llm is None:
+            try:
+                from workflows.dynamic.dispatcher import get_llm
+
+                self.llm = get_llm()
+            except ImportError:
+                self.llm = None
+                logger.warning("Could not import LLM dispatcher - LLM features will be disabled")
+        else:
+            self.llm = llm
+
         self.equipment_models = {}
         self.maintenance_history = {}
-        
-    async def analyze_equipment_health(self, equipment_id: str, equipment_type: EquipmentType, 
-                                     location: str) -> MaintenancePrediction:
+
+    async def analyze_equipment_health(
+        self, equipment_id: str, equipment_type: EquipmentType, location: str
+    ) -> MaintenancePrediction:
         """Analyze equipment health and predict maintenance needs"""
-        
+
         prompt = f"""Analyze equipment health and predict maintenance needs for:
 
 Equipment ID: {equipment_id}
@@ -99,14 +117,18 @@ Provide detailed prediction with:
 - Operational impact assessment"""
 
         try:
-            response = await self.llm.ainvoke([
-                SystemMessage(content="You are an expert predictive maintenance analyst for luxury hotel operations."),
-                HumanMessage(content=prompt)
-            ])
-            
+            response = await self.llm.ainvoke(
+                [
+                    SystemMessage(
+                        content="You are an expert predictive maintenance analyst for luxury hotel operations."
+                    ),
+                    HumanMessage(content=prompt),
+                ]
+            )
+
             # Parse prediction data
             prediction_data = self._parse_maintenance_prediction(response.content)
-            
+
             return MaintenancePrediction(
                 equipment_id=equipment_id,
                 equipment_type=equipment_type,
@@ -118,16 +140,18 @@ Provide detailed prediction with:
                 estimated_downtime=prediction_data["downtime_hours"],
                 recommended_actions=prediction_data["recommended_actions"],
                 risk_factors=prediction_data["risk_factors"],
-                historical_failures=prediction_data["historical_failures"]
+                historical_failures=prediction_data["historical_failures"],
             )
-            
+
         except Exception as e:
             logger.error(f"Error analyzing equipment health for {equipment_id}: {e}")
             return self._create_default_prediction(equipment_id, equipment_type, location)
-    
-    async def optimize_maintenance_schedule(self, predictions: List[MaintenancePrediction]) -> List[MaintenanceSchedule]:
+
+    async def optimize_maintenance_schedule(
+        self, predictions: List[MaintenancePrediction]
+    ) -> List[MaintenanceSchedule]:
         """Create optimized maintenance schedule based on predictions"""
-        
+
         prompt = f"""Create optimized maintenance schedule for the following predictions:
 
 {self._format_predictions_for_schedule(predictions)}
@@ -149,24 +173,25 @@ Provide optimized schedule with:
 - Cost efficiency analysis"""
 
         try:
-            response = await self.llm.ainvoke([
-                SystemMessage(content="You are an expert maintenance scheduling optimizer for luxury hotels."),
-                HumanMessage(content=prompt)
-            ])
-            
+            response = await self.llm.ainvoke(
+                [
+                    SystemMessage(content="You are an expert maintenance scheduling optimizer for luxury hotels."),
+                    HumanMessage(content=prompt),
+                ]
+            )
+
             # Parse schedule data
             schedule_data = self._parse_maintenance_schedule(response.content, predictions)
-            
+
             return schedule_data
-            
+
         except Exception as e:
             logger.error(f"Error optimizing maintenance schedule: {e}")
             return self._create_default_schedule(predictions)
-    
-    async def predict_equipment_failure(self, equipment_type: EquipmentType, 
-                                      time_horizon: int = 90) -> Dict[str, Any]:
+
+    async def predict_equipment_failure(self, equipment_type: EquipmentType, time_horizon: int = 90) -> Dict[str, Any]:
         """Predict equipment failures across the hotel"""
-        
+
         prompt = f"""Predict equipment failures for {equipment_type.value} systems over next {time_horizon} days.
 
 Consider:
@@ -186,14 +211,16 @@ Provide comprehensive failure prediction with:
 - Operational impact analysis"""
 
         try:
-            response = await self.llm.ainvoke([
-                SystemMessage(content="You are an expert equipment failure prediction analyst."),
-                HumanMessage(content=prompt)
-            ])
-            
+            response = await self.llm.ainvoke(
+                [
+                    SystemMessage(content="You are an expert equipment failure prediction analyst."),
+                    HumanMessage(content=prompt),
+                ]
+            )
+
             # Parse prediction data
             prediction_result = self._parse_failure_prediction(response.content)
-            
+
             return {
                 "equipment_type": equipment_type.value,
                 "time_horizon_days": time_horizon,
@@ -202,16 +229,16 @@ Provide comprehensive failure prediction with:
                 "recommendations": prediction_result["recommendations"],
                 "cost_projections": prediction_result["cost_projections"],
                 "operational_impact": prediction_result["operational_impact"],
-                "confidence_level": prediction_result["confidence_level"]
+                "confidence_level": prediction_result["confidence_level"],
             }
-            
+
         except Exception as e:
             logger.error(f"Error predicting equipment failures for {equipment_type.value}: {e}")
             return self._create_failure_prediction_error(equipment_type.value, time_horizon)
-    
+
     async def optimize_resource_allocation(self, maintenance_requests: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Optimize resource allocation for maintenance operations"""
-        
+
         prompt = f"""Optimize resource allocation for maintenance operations:
 
 Maintenance Requests:
@@ -235,14 +262,18 @@ Provide resource optimization plan with:
 - Timeline recommendations"""
 
         try:
-            response = await self.llm.ainvoke([
-                SystemMessage(content="You are an expert resource allocation optimizer for hotel maintenance operations."),
-                HumanMessage(content=prompt)
-            ])
-            
+            response = await self.llm.ainvoke(
+                [
+                    SystemMessage(
+                        content="You are an expert resource allocation optimizer for hotel maintenance operations."
+                    ),
+                    HumanMessage(content=prompt),
+                ]
+            )
+
             # Parse resource allocation data
             allocation_plan = self._parse_resource_allocation(response.content)
-            
+
             return {
                 "optimization_strategy": allocation_plan["strategy"],
                 "staff_allocation": allocation_plan["staff_allocation"],
@@ -251,13 +282,13 @@ Provide resource optimization plan with:
                 "cost_savings": allocation_plan["cost_savings"],
                 "efficiency_gains": allocation_plan["efficiency_gains"],
                 "implementation_timeline": allocation_plan["timeline"],
-                "risk_mitigation": allocation_plan["risk_mitigation"]
+                "risk_mitigation": allocation_plan["risk_mitigation"],
             }
-            
+
         except Exception as e:
             logger.error(f"Error optimizing resource allocation: {e}")
             return self._create_resource_allocation_error()
-    
+
     def _parse_maintenance_prediction(self, response: str) -> Dict[str, Any]:
         """Parse maintenance prediction from LLM response"""
         # Simplified parsing - in production, would use more sophisticated parsing
@@ -269,10 +300,12 @@ Provide resource optimization plan with:
             "downtime_hours": 4,
             "recommended_actions": ["Schedule inspection", "Order replacement parts"],
             "risk_factors": ["Age", "Usage patterns"],
-            "historical_failures": 2
+            "historical_failures": 2,
         }
-    
-    def _parse_maintenance_schedule(self, response: str, predictions: List[MaintenancePrediction]) -> List[MaintenanceSchedule]:
+
+    def _parse_maintenance_schedule(
+        self, response: str, predictions: List[MaintenancePrediction]
+    ) -> List[MaintenanceSchedule]:
         """Parse maintenance schedule from LLM response"""
         schedules = []
         for i, prediction in enumerate(predictions):
@@ -286,11 +319,11 @@ Provide resource optimization plan with:
                 required_skills=["HVAC Technician"],
                 estimated_cost=prediction.estimated_cost,
                 impact_on_operations="minimal",
-                alternative_dates=[datetime.now() + timedelta(days=20)]
+                alternative_dates=[datetime.now() + timedelta(days=20)],
             )
             schedules.append(schedule)
         return schedules
-    
+
     def _parse_failure_prediction(self, response: str) -> Dict[str, Any]:
         """Parse failure prediction from LLM response"""
         return {
@@ -299,9 +332,9 @@ Provide resource optimization plan with:
             "recommendations": ["Increase inspection frequency", "Upgrade critical components"],
             "cost_projections": "$50,000 estimated for preventive maintenance",
             "operational_impact": "Minimal impact if addressed proactively",
-            "confidence_level": 0.82
+            "confidence_level": 0.82,
         }
-    
+
     def _parse_resource_allocation(self, response: str) -> Dict[str, Any]:
         """Parse resource allocation from LLM response"""
         return {
@@ -312,19 +345,23 @@ Provide resource optimization plan with:
             "cost_savings": "15% reduction through bulk ordering",
             "efficiency_gains": "20% improvement in response time",
             "timeline": "2 weeks for full implementation",
-            "risk_mitigation": "Maintain emergency response capability"
+            "risk_mitigation": "Maintain emergency response capability",
         }
-    
+
     def _format_predictions_for_schedule(self, predictions: List[MaintenancePrediction]) -> str:
         """Format predictions for scheduling analysis"""
         formatted = []
         for pred in predictions:
-            formatted.append(f"Equipment: {pred.equipment_id}, Priority: {pred.priority.value}, "
-                            f"Failure Date: {pred.predicted_failure_date.strftime('%Y-%m-%d')}, "
-                            f"Cost: ${pred.estimated_cost:.2f}")
+            formatted.append(
+                f"Equipment: {pred.equipment_id}, Priority: {pred.priority.value}, "
+                f"Failure Date: {pred.predicted_failure_date.strftime('%Y-%m-%d')}, "
+                f"Cost: ${pred.estimated_cost:.2f}"
+            )
         return "\n".join(formatted)
-    
-    def _create_default_prediction(self, equipment_id: str, equipment_type: EquipmentType, location: str) -> MaintenancePrediction:
+
+    def _create_default_prediction(
+        self, equipment_id: str, equipment_type: EquipmentType, location: str
+    ) -> MaintenancePrediction:
         """Create default prediction when analysis fails"""
         return MaintenancePrediction(
             equipment_id=equipment_id,
@@ -337,9 +374,9 @@ Provide resource optimization plan with:
             estimated_downtime=2,
             recommended_actions=["Schedule inspection"],
             risk_factors=["Unknown - analysis failed"],
-            historical_failures=0
+            historical_failures=0,
         )
-    
+
     def _create_default_schedule(self, predictions: List[MaintenancePrediction]) -> List[MaintenanceSchedule]:
         """Create default schedule when optimization fails"""
         schedules = []
@@ -354,11 +391,11 @@ Provide resource optimization plan with:
                 required_skills=["General technician"],
                 estimated_cost=500.00,
                 impact_on_operations="minimal",
-                alternative_dates=[]
+                alternative_dates=[],
             )
             schedules.append(schedule)
         return schedules
-    
+
     def _create_failure_prediction_error(self, equipment_type: str, time_horizon: int) -> Dict[str, Any]:
         """Create error response for failure prediction"""
         return {
@@ -370,9 +407,9 @@ Provide resource optimization plan with:
             "cost_projections": "Unknown",
             "operational_impact": "Unknown",
             "confidence_level": 0.0,
-            "error": "Analysis failed"
+            "error": "Analysis failed",
         }
-    
+
     def _create_resource_allocation_error(self) -> Dict[str, Any]:
         """Create error response for resource allocation"""
         return {
@@ -384,5 +421,5 @@ Provide resource optimization plan with:
             "efficiency_gains": "Unknown",
             "timeline": "Unknown",
             "risk_mitigation": "Maintain standard procedures",
-            "error": "Optimization failed"
+            "error": "Optimization failed",
         }

@@ -5,9 +5,10 @@ All data for a running workflow thread is stored here.
 """
 
 from typing import TypedDict, Annotated, Optional, List, Dict, Any
-from core.langchain_compat import AnyMessage, warn_if_unavailable
+from core.langchain_compat import AnyMessage
 from langgraph.graph.message import add_messages
 from datetime import datetime
+
 
 class DynamicWorkflowState(TypedDict):
     """State for the dynamic hotel workflow"""
@@ -17,7 +18,7 @@ class DynamicWorkflowState(TypedDict):
 
     # Request metadata
     request_text: str
-    request_source: str = "client"              # "client" or "employee"
+    request_source: str = "client"  # "client" or "employee"
     guest_language: str = "vi"
     thread_id: Optional[str]
 
@@ -31,17 +32,17 @@ class DynamicWorkflowState(TypedDict):
     assigned_agent_name: Optional[str]
 
     # Parallel execution tracking
-    parallel_tasks: List[Dict] = []             # List of running parallel tasks with agent info
+    parallel_tasks: List[Dict] = []  # List of running parallel tasks with agent info
 
     # Flow control
-    workflow_status: str = "received"           # received, analyzing, executing, parallel, pending_human, completed, failed
-    flow_decision: str = "continue"             # continue, switch, parallel, stop, pending_human
+    workflow_status: str = "received"  # received, analyzing, executing, parallel, pending_human, completed, failed
+    flow_decision: str = "continue"  # continue, switch, parallel, stop, pending_human
     pending_human: bool = False
     human_input_required: List[str] = []
 
     # Results
     result_message: Optional[str]
-    executed_tasks: List[Dict] = []             # History of completed tasks
+    executed_tasks: List[Dict] = []  # History of completed tasks
 
     # Timestamps
     created_at: str = datetime.utcnow().isoformat()

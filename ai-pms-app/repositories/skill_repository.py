@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 
 class Skill(BaseModel):
     """Skill entity model"""
+
     id: str = Field(..., description="Unique skill identifier")
     name: str = Field(..., min_length=1, max_length=50, description="Skill name")
     category: str = Field(..., description="Skill category")
@@ -29,7 +30,7 @@ class SkillRepository(BaseRepository[Skill, str]):
     """
     Repository for Skill entities with agent skill tracking.
     """
-    
+
     @with_error_handling()
     @with_cache(ttl=300)
     async def find_by_name(self, name: str) -> Optional[Skill]:
@@ -38,17 +39,17 @@ class SkillRepository(BaseRepository[Skill, str]):
             MATCH (s:Skill {name: $name})
             RETURN s
         """
-        
+
         async with self._get_session() as session:
             result = await session.run(query, name=name)
             record = await result.single()
-            
+
             if record:
                 skill_data = dict(record["s"])
                 return self._validate_entity(skill_data)
-            
+
             return None
-    
+
     @with_error_handling()
     @with_cache(ttl=300)
     async def find_by_category(self, category: str) -> List[Skill]:
@@ -58,18 +59,18 @@ class SkillRepository(BaseRepository[Skill, str]):
             RETURN s
             ORDER BY s.name
         """
-        
+
         async with self._get_session() as session:
             result = await session.run(query, category=category)
             skills = []
-            
+
             async for record in result:
                 skill_data = dict(record["s"])
                 skill = self._validate_entity(skill_data)
                 skills.append(skill)
-            
+
             return skills
-    
+
     @with_error_handling()
     @with_cache(ttl=180)
     async def get_agents_with_skill(self, skill_name: str, level: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -90,16 +91,12 @@ class SkillRepository(BaseRepository[Skill, str]):
                 ORDER BY a.name
             """
             params = {"skill_name": skill_name}
-        
+
         async with self._get_session() as session:
             result = await session.run(query, **params)
             agents = []
-            
+
             async for record in result:
-                agents.append({
-                    "id": record["id"],
-                    "name": record["name"],
-                    "status": record["status"]
-                })
-            
+                agents.append({"id": record["id"], "name": record["name"], "status": record["status"]})
+
             return agents

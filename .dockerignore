@@ -11,7 +11,28 @@ docs/
 # Docker files
 Dockerfile*
 docker-compose*.yml
+docker-compose*.yaml
 .dockerignore
+
+# Additional comprehensive exclusions
+# Secrets and certificates
+*.pem
+*.key
+*.crt
+*.p12
+secrets/
+ssl/
+
+# Large data files
+data/
+datasets/
+models/
+*.backup
+*.bak
+
+# Monitoring and profiling
+*.prof
+.profile
 
 # Python cache and virtual environments
 __pycache__/

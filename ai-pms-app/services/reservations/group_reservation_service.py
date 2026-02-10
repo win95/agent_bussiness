@@ -7,7 +7,7 @@ Integrates with existing reservation service and inventory control
 
 import logging
 from datetime import datetime, timedelta
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, List, Any, Optional
 from enum import Enum
 from dataclasses import dataclass
 
@@ -15,8 +15,10 @@ from services.base.base_business_service import BaseBusinessService
 
 logger = logging.getLogger(__name__)
 
+
 class BlockStatus(Enum):
     """Business block status enumeration"""
+
     DRAFT = "draft"
     ACTIVE = "active"
     PARTIAL = "partial"
@@ -24,8 +26,10 @@ class BlockStatus(Enum):
     EXPIRED = "expired"
     CANCELLED = "cancelled"
 
+
 class BlockType(Enum):
     """Business block type enumeration"""
+
     CORPORATE = "corporate"
     TOUR_GROUP = "tour_group"
     CONFERENCE = "conference"
@@ -34,9 +38,11 @@ class BlockType(Enum):
     GOVERNMENT = "government"
     OTHER = "other"
 
+
 @dataclass
 class BlockRequest:
     """Business block creation request"""
+
     block_name: str
     group_name: str
     contact_person: str
@@ -56,9 +62,11 @@ class BlockRequest:
     guaranteed_rooms: int = 0
     release_back_days: int = 30
 
+
 @dataclass
 class RoomingListEntry:
     """Individual guest entry in rooming list"""
+
     block_id: str
     guest_name: str
     guest_email: str
@@ -74,15 +82,18 @@ class RoomingListEntry:
     room_number: Optional[str] = None
     room_rate: float = 0.0
 
+
 @dataclass
 class BlockAmendment:
     """Block modification request"""
+
     block_id: str
     amendment_type: str  # increase, decrease, extend, rate_change
     amendment_data: Dict[str, Any]
     reason: str
     requested_by: str
     request_date: Optional[str] = None
+
 
 class GroupReservationService(BaseBusinessService):
     """Advanced group reservation management service"""
@@ -101,42 +112,42 @@ class GroupReservationService(BaseBusinessService):
             "max_block_rooms": 500,
             "rooming_list_required": True,
             "block_expiry_notification": True,
-            "pickup_tracking": True
+            "pickup_tracking": True,
         }
 
     async def validate_business_rules(self, operation: str, data: Dict) -> tuple[bool, Optional[str]]:
         """Validate group reservation business rules"""
-        
+
         if operation == "create_block":
             # Validate block request
             try:
                 checkin = datetime.strptime(data["checkin_date"], "%Y-%m-%d")
                 checkout = datetime.strptime(data["checkout_date"], "%Y-%m-%d")
-                
+
                 if checkout <= checkin:
                     return False, "Check-out date must be after check-in date"
-                
+
                 lead_time = (checkin - datetime.now()).days
                 if lead_time < 7:
                     return False, "Blocks must be created at least 7 days in advance"
-                    
+
                 if (checkout - checkin).days > 365:
                     return False, "Maximum block duration is 365 days"
-                    
+
             except ValueError:
                 return False, "Invalid date format. Use YYYY-MM-DD"
 
             # Validate room count
             if data.get("room_count", 0) <= 0:
                 return False, "Room count must be greater than 0"
-            
+
             if data.get("room_count", 0) > 500:
                 return False, "Maximum 500 rooms per block"
 
             # Validate contact information
             if not data.get("contact_person"):
                 return False, "Contact person is required"
-            
+
             if not data.get("contact_email") and not data.get("contact_phone"):
                 return False, "Either contact email or phone number is required"
 
@@ -162,7 +173,7 @@ class GroupReservationService(BaseBusinessService):
 
     async def create_business_block(self, request: BlockRequest) -> Dict[str, Any]:
         """Create new business block with availability validation"""
-        
+
         try:
             # Validate request
             request_data = {
@@ -176,24 +187,17 @@ class GroupReservationService(BaseBusinessService):
                 "checkin_date": request.checkin_date,
                 "checkout_date": request.checkout_date,
                 "rate_per_room": request.rate_per_room,
-                "block_type": request.block_type.value
+                "block_type": request.block_type.value,
             }
 
             is_valid, error_message = await self.validate_business_rules("create_block", request_data)
             if not is_valid:
-                return {
-                    "success": False,
-                    "error": error_message,
-                    "error_code": "VALIDATION_FAILED"
-                }
+                return {"success": False, "error": error_message, "error_code": "VALIDATION_FAILED"}
 
             # Check availability for block dates
             inventory_service = await self._get_inventory_service()
             availability = await inventory_service.check_block_availability(
-                request.room_type,
-                request.checkin_date,
-                request.checkout_date,
-                request.room_count
+                request.room_type, request.checkin_date, request.checkout_date, request.room_count
             )
 
             if not availability["available"]:
@@ -202,7 +206,7 @@ class GroupReservationService(BaseBusinessService):
                     "error": "Insufficient availability for requested block",
                     "error_code": "NO_AVAILABILITY",
                     "available_rooms": availability.get("available_rooms", 0),
-                    "alternatives": availability.get("alternatives", [])
+                    "alternatives": availability.get("alternatives", []),
                 }
 
             # Create block in ERP system
@@ -220,19 +224,18 @@ class GroupReservationService(BaseBusinessService):
                 "checkout_date": request.checkout_date,
                 "rate_per_room": request.rate_per_room,
                 "currency": request.currency,
-                "cut_off_date": request.cut_off_date or self._calculate_cut_off_date(
-                    request.checkin_date, request.release_back_days
-                ),
+                "cut_off_date": request.cut_off_date
+                or self._calculate_cut_off_date(request.checkin_date, request.release_back_days),
                 "payment_terms": request.payment_terms,
                 "commission_rate": request.commission_rate,
                 "guaranteed_rooms": request.guaranteed_rooms,
                 "special_instructions": request.special_instructions,
                 "status": BlockStatus.DRAFT.value,
-                "created_at": datetime.utcnow().isoformat()
+                "created_at": datetime.utcnow().isoformat(),
             }
 
             # Try to use specialized block method if available
-            if hasattr(self.adapter, 'create_business_block'):
+            if hasattr(self.adapter, "create_business_block"):
                 block_result = await self.adapter.create_business_block(block_data)
             else:
                 # Fallback to generic create with block document type
@@ -244,24 +247,21 @@ class GroupReservationService(BaseBusinessService):
                 request.room_count,
                 request.checkin_date,
                 request.checkout_date,
-                block_result.get("name", block_result.get("id"))
+                block_result.get("name", block_result.get("id")),
             )
 
             # Activate block if all systems ready
-            block_update_data = {
-                "status": BlockStatus.ACTIVE.value,
-                "activated_at": datetime.utcnow().isoformat()
-            }
+            block_update_data = {"status": BlockStatus.ACTIVE.value, "activated_at": datetime.utcnow().isoformat()}
 
             activated_block = await self.adapter.update(
-                "Business Block", 
-                block_result.get("name", block_result.get("id")), 
-                block_update_data
+                "Business Block", block_result.get("name", block_result.get("id")), block_update_data
             )
 
             # Calculate block revenue projection
-            total_nights = (datetime.strptime(request.checkout_date, "%Y-%m-%d") - 
-                            datetime.strptime(request.checkin_date, "%Y-%m-%d")).days
+            total_nights = (
+                datetime.strptime(request.checkout_date, "%Y-%m-%d")
+                - datetime.strptime(request.checkin_date, "%Y-%m-%d")
+            ).days
             projected_revenue = request.room_count * total_nights * request.rate_per_room
 
             return {
@@ -275,8 +275,8 @@ class GroupReservationService(BaseBusinessService):
                 "revenue_projection": {
                     "gross_revenue": projected_revenue,
                     "commission_amount": projected_revenue * (request.commission_rate / 100),
-                    "net_revenue": projected_revenue * (1 - request.commission_rate / 100)
-                }
+                    "net_revenue": projected_revenue * (1 - request.commission_rate / 100),
+                },
             }
 
         except Exception as e:
@@ -285,23 +285,19 @@ class GroupReservationService(BaseBusinessService):
 
     async def modify_block(self, block_id: str, amendment: BlockAmendment) -> Dict[str, Any]:
         """Modify existing block with audit trail"""
-        
+
         try:
             # Get current block details
             current_block = await self._get_block_details(block_id)
             if not current_block:
-                return {
-                    "success": False,
-                    "error": "Block not found",
-                    "error_code": "BLOCK_NOT_FOUND"
-                }
+                return {"success": False, "error": "Block not found", "error_code": "BLOCK_NOT_FOUND"}
 
             # Check if modification is allowed
             if current_block["status"] in [BlockStatus.CANCELLED.value, BlockStatus.EXPIRED.value]:
                 return {
                     "success": False,
                     "error": f"Cannot modify block with status: {current_block['status']}",
-                    "error_code": "INVALID_STATUS"
+                    "error_code": "INVALID_STATUS",
                 }
 
             # Process amendment based on type
@@ -309,7 +305,7 @@ class GroupReservationService(BaseBusinessService):
             update_data = {
                 "last_amended_at": datetime.utcnow().isoformat(),
                 "last_amended_by": amendment.requested_by,
-                "amendment_history": current_block.get("amendment_history", [])
+                "amendment_history": current_block.get("amendment_history", []),
             }
 
             inventory_service = await self._get_inventory_service()
@@ -318,14 +314,14 @@ class GroupReservationService(BaseBusinessService):
                 # Increase room count
                 additional_rooms = amendment_data.get("room_count", 0)
                 new_total = current_block["room_count"] + additional_rooms
-                
+
                 # Check availability for additional rooms
                 availability = await inventory_service.check_block_availability(
                     current_block["room_type"],
                     current_block["checkin_date"],
                     current_block["checkout_date"],
                     additional_rooms,
-                    exclude_block_id=block_id
+                    exclude_block_id=block_id,
                 )
 
                 if not availability["available"]:
@@ -333,42 +329,42 @@ class GroupReservationService(BaseBusinessService):
                         "success": False,
                         "error": "Insufficient availability for block increase",
                         "error_code": "INCREASE_NO_AVAILABILITY",
-                        "available_rooms": availability.get("available_rooms", 0)
+                        "available_rooms": availability.get("available_rooms", 0),
                     }
 
                 update_data["room_count"] = new_total
-                
+
                 # Block additional rooms
                 await inventory_service.block_rooms_for_group(
                     current_block["room_type"],
                     additional_rooms,
                     current_block["checkin_date"],
                     current_block["checkout_date"],
-                    block_id
+                    block_id,
                 )
 
             elif amendment.amendment_type == "decrease":
                 # Decrease room count
                 rooms_to_release = amendment_data.get("room_count", 0)
                 new_total = max(0, current_block["room_count"] - rooms_to_release)
-                
+
                 if rooms_to_release > current_block["rooms_picked_up"]:
                     return {
                         "success": False,
                         "error": "Cannot release more rooms than already picked up",
-                        "error_code": "EXCESSIVE_DECREASE"
+                        "error_code": "EXCESSIVE_DECREASE",
                     }
 
                 update_data["room_count"] = new_total
                 update_data["rooms_released"] = rooms_to_release
-                
+
                 # Release rooms back to inventory
                 await inventory_service.release_rooms_from_block(
                     current_block["room_type"],
                     rooms_to_release,
                     current_block["checkin_date"],
                     current_block["checkout_date"],
-                    block_id
+                    block_id,
                 )
 
             elif amendment.amendment_type == "extend":
@@ -378,48 +374,40 @@ class GroupReservationService(BaseBusinessService):
                     return {
                         "success": False,
                         "error": "New checkout date required for extension",
-                        "error_code": "MISSING_EXTENSION_DATE"
+                        "error_code": "MISSING_EXTENSION_DATE",
                     }
 
                 # Check availability for extension period
                 current_checkout = datetime.strptime(current_block["checkout_date"], "%Y-%m-%d")
                 extension_start = current_checkout.strftime("%Y-%m-%d")
-                
+
                 availability = await inventory_service.check_block_availability(
                     current_block["room_type"],
                     extension_start,
                     new_checkout,
                     current_block["room_count"],
-                    exclude_block_id=block_id
+                    exclude_block_id=block_id,
                 )
 
                 if not availability["available"]:
                     return {
                         "success": False,
                         "error": "No availability for block extension",
-                        "error_code": "EXTENSION_NO_AVAILABILITY"
+                        "error_code": "EXTENSION_NO_AVAILABILITY",
                     }
 
                 update_data["checkout_date"] = new_checkout
-                
+
                 # Block additional rooms for extension period
                 await inventory_service.block_rooms_for_group(
-                    current_block["room_type"],
-                    current_block["room_count"],
-                    extension_start,
-                    new_checkout,
-                    block_id
+                    current_block["room_type"], current_block["room_count"], extension_start, new_checkout, block_id
                 )
 
             elif amendment.amendment_type == "rate_change":
                 # Update room rates
                 new_rate = amendment_data.get("new_rate_per_room")
                 if new_rate <= 0:
-                    return {
-                        "success": False,
-                        "error": "New rate must be greater than 0",
-                        "error_code": "INVALID_RATE"
-                    }
+                    return {"success": False, "error": "New rate must be greater than 0", "error_code": "INVALID_RATE"}
 
                 update_data["rate_per_room"] = new_rate
                 update_data["rate_changed_at"] = datetime.utcnow().isoformat()
@@ -428,7 +416,7 @@ class GroupReservationService(BaseBusinessService):
                 return {
                     "success": False,
                     "error": f"Unknown amendment type: {amendment.amendment_type}",
-                    "error_code": "UNKNOWN_AMENDMENT"
+                    "error_code": "UNKNOWN_AMENDMENT",
                 }
 
             # Add amendment to history
@@ -438,9 +426,9 @@ class GroupReservationService(BaseBusinessService):
                 "reason": amendment.reason,
                 "requested_by": amendment.requested_by,
                 "request_date": amendment.request_date or datetime.utcnow().isoformat(),
-                "processed_at": datetime.utcnow().isoformat()
+                "processed_at": datetime.utcnow().isoformat(),
             }
-            
+
             update_data["amendment_history"].append(amendment_record)
             update_data["amendments_count"] = len(update_data["amendment_history"])
 
@@ -460,7 +448,7 @@ class GroupReservationService(BaseBusinessService):
                 "updated_block": updated_block,
                 "amendment_processed_at": datetime.utcnow().isoformat(),
                 "previous_status": current_block["status"],
-                "new_status": updated_block.get("status", current_block["status"])
+                "new_status": updated_block.get("status", current_block["status"]),
             }
 
         except Exception as e:
@@ -469,30 +457,19 @@ class GroupReservationService(BaseBusinessService):
 
     async def create_rooming_list(self, block_id: str, guest_entries: List[RoomingListEntry]) -> Dict[str, Any]:
         """Create rooming list for business block"""
-        
+
         try:
             # Validate request
-            request_data = {
-                "block_id": block_id,
-                "guest_entries": guest_entries
-            }
+            request_data = {"block_id": block_id, "guest_entries": guest_entries}
 
             is_valid, error_message = await self.validate_business_rules("create_rooming_list", request_data)
             if not is_valid:
-                return {
-                    "success": False,
-                    "error": error_message,
-                    "error_code": "VALIDATION_FAILED"
-                }
+                return {"success": False, "error": error_message, "error_code": "VALIDATION_FAILED"}
 
             # Get block details
             block_details = await self._get_block_details(block_id)
             if not block_details:
-                return {
-                    "success": False,
-                    "error": "Block not found",
-                    "error_code": "BLOCK_NOT_FOUND"
-                }
+                return {"success": False, "error": "Block not found", "error_code": "BLOCK_NOT_FOUND"}
 
             # Validate against block capacity
             if len(guest_entries) > block_details["room_count"]:
@@ -501,7 +478,7 @@ class GroupReservationService(BaseBusinessService):
                     "error": "Guest entries exceed block room count",
                     "error_code": "EXCEEDS_BLOCK_CAPACITY",
                     "guest_entries": len(guest_entries),
-                    "block_rooms": block_details["room_count"]
+                    "block_rooms": block_details["room_count"],
                 }
 
             reservation_service = await self._get_reservation_service()
@@ -512,6 +489,7 @@ class GroupReservationService(BaseBusinessService):
                 try:
                     # Create individual reservation for each guest
                     from services.reservations.reservation_service import ReservationRequest
+
                     reservation_request = ReservationRequest(
                         guest_name=entry.guest_name,
                         guest_email=entry.guest_email,
@@ -522,24 +500,22 @@ class GroupReservationService(BaseBusinessService):
                         adults=entry.adults,
                         children=entry.children,
                         special_requests=entry.special_requests,
-                        source="group_booking"
+                        source="group_booking",
                     )
 
                     reservation = await reservation_service.create_reservation(reservation_request)
 
-                    created_reservations.append({
-                        "guest_name": entry.guest_name,
-                        "reservation_id": reservation["reservation"]["name"],
-                        "room_number": None,  # Will be assigned at check-in
-                        "status": "confirmed"
-                    })
+                    created_reservations.append(
+                        {
+                            "guest_name": entry.guest_name,
+                            "reservation_id": reservation["reservation"]["name"],
+                            "room_number": None,  # Will be assigned at check-in
+                            "status": "confirmed",
+                        }
+                    )
 
                 except Exception as e:
-                    failed_entries.append({
-                        "guest_name": entry.guest_name,
-                        "error": str(e),
-                        "entry": entry
-                    })
+                    failed_entries.append({"guest_name": entry.guest_name, "error": str(e), "entry": entry})
 
             # Update block with rooming list info
             rooming_list_data = {
@@ -548,13 +524,13 @@ class GroupReservationService(BaseBusinessService):
                 "successful_reservations": len(created_reservations),
                 "failed_entries": len(failed_entries),
                 "rooms_picked_up": len(created_reservations),
-                "pickup_percentage": (len(created_reservations) / len(guest_entries)) * 100 if guest_entries else 0
+                "pickup_percentage": (len(created_reservations) / len(guest_entries)) * 100 if guest_entries else 0,
             }
 
             # Update block status
             if len(created_reservations) == block_details["room_count"]:
                 rooming_list_data["status"] = BlockStatus.PARTIAL.value  # Partial until check-in
-            
+
             await self.adapter.update("Business Block", block_id, rooming_list_data)
 
             return {
@@ -566,9 +542,9 @@ class GroupReservationService(BaseBusinessService):
                     "failed_entries": len(failed_entries),
                     "reservations": created_reservations,
                     "failed_guests": failed_entries,
-                    "pickup_rate": rooming_list_data["pickup_percentage"]
+                    "pickup_rate": rooming_list_data["pickup_percentage"],
                 },
-                "created_at": datetime.utcnow().isoformat()
+                "created_at": datetime.utcnow().isoformat(),
             }
 
         except Exception as e:
@@ -577,23 +553,17 @@ class GroupReservationService(BaseBusinessService):
 
     async def get_block_summary(self, block_id: str) -> Dict[str, Any]:
         """Get comprehensive block summary with analytics"""
-        
+
         try:
             # Get block details
             block_details = await self._get_block_details(block_id)
             if not block_details:
-                return {
-                    "success": False,
-                    "error": "Block not found",
-                    "error_code": "BLOCK_NOT_FOUND"
-                }
+                return {"success": False, "error": "Block not found", "error_code": "BLOCK_NOT_FOUND"}
 
             # Get all reservations associated with block
             reservation_service = await self._get_reservation_service()
             doctype = "Hotel Reservation" if hasattr(reservation_service.adapter, "doctype") else "sale.sale"
-            block_reservations = await reservation_service.adapter.search(doctype, [
-                ["group_block_id", "=", block_id]
-            ])
+            block_reservations = await reservation_service.adapter.search(doctype, [["group_block_id", "=", block_id]])
 
             # Calculate metrics
             total_revenue = sum(res.get("total_amount", 0) for res in block_reservations)
@@ -626,32 +596,36 @@ class GroupReservationService(BaseBusinessService):
                     "checked_in_guests": checked_in_count,
                     "cancelled_reservations": cancelled_count,
                     "pickup_rate": round(pickup_rate, 2),
-                    "revenue_achievement": round(revenue_achievement, 2)
+                    "revenue_achievement": round(revenue_achievement, 2),
                 },
                 "revenue_analysis": {
                     "total_revenue": total_revenue,
                     "projected_revenue": projected_revenue,
                     "revenue_variance": total_revenue - projected_revenue,
                     "average_revenue_per_room": total_revenue / len(block_reservations) if block_reservations else 0,
-                    "average_rate_per_night": total_revenue / (len(block_reservations) * block_details.get("total_nights", 1)) if block_reservations else 0
+                    "average_rate_per_night": (
+                        total_revenue / (len(block_reservations) * block_details.get("total_nights", 1))
+                        if block_reservations
+                        else 0
+                    ),
                 },
                 "guest_statistics": {
                     "total_guests": total_guests,
                     "average_occupancy_per_room": round(average_occupancy, 1),
-                    "room_type_distribution": room_type_breakdown
+                    "room_type_distribution": room_type_breakdown,
                 },
                 "status_tracking": {
                     "draft_reservations": sum(1 for res in block_reservations if res.get("status") == "draft"),
                     "confirmed_reservations": sum(1 for res in block_reservations if res.get("status") == "confirmed"),
-                    "pending_checkins": sum(1 for res in block_reservations if res.get("status") == "confirmed")
-                }
+                    "pending_checkins": sum(1 for res in block_reservations if res.get("status") == "confirmed"),
+                },
             }
 
             return {
                 "success": True,
                 "block_id": block_id,
                 "summary": summary,
-                "generated_at": datetime.utcnow().isoformat()
+                "generated_at": datetime.utcnow().isoformat(),
             }
 
         except Exception as e:
@@ -660,31 +634,26 @@ class GroupReservationService(BaseBusinessService):
 
     async def release_block(self, block_id: str, force: bool = False) -> Dict[str, Any]:
         """Release entire block back to inventory"""
-        
+
         try:
             # Get block details
             current_block = await self._get_block_details(block_id)
             if not current_block:
-                return {
-                    "success": False,
-                    "error": "Block not found",
-                    "error_code": "BLOCK_NOT_FOUND"
-                }
+                return {"success": False, "error": "Block not found", "error_code": "BLOCK_NOT_FOUND"}
 
             # Check if force release is required
             if not force:
                 reservation_service = await self._get_reservation_service()
-                block_reservations = await reservation_service.search_reservations([
-                    ["group_block_id", "=", block_id],
-                    ["status", "in", ["confirmed", "checked_in"]]
-                ])
+                block_reservations = await reservation_service.search_reservations(
+                    [["group_block_id", "=", block_id], ["status", "in", ["confirmed", "checked_in"]]]
+                )
 
                 if block_reservations:
                     return {
                         "success": False,
                         "error": "Block has active reservations. Use force=True to override.",
                         "error_code": "BLOCK_HAS_RESERVATIONS",
-                        "active_reservations": len(block_reservations)
+                        "active_reservations": len(block_reservations),
                     }
 
             # Update block status
@@ -692,7 +661,7 @@ class GroupReservationService(BaseBusinessService):
                 "status": BlockStatus.RELEASED.value,
                 "released_at": datetime.utcnow().isoformat(),
                 "released_rooms": current_block.get("rooms_picked_up", 0),
-                "release_reason": "Manual release" if not force else "Force release"
+                "release_reason": "Manual release" if not force else "Force release",
             }
 
             released_block = await self.adapter.update("Business Block", block_id, update_data)
@@ -704,7 +673,7 @@ class GroupReservationService(BaseBusinessService):
                 current_block["room_count"],
                 current_block["checkin_date"],
                 current_block["checkout_date"],
-                block_id
+                block_id,
             )
 
             return {
@@ -714,7 +683,7 @@ class GroupReservationService(BaseBusinessService):
                 "released_block": released_block,
                 "released_at": datetime.utcnow().isoformat(),
                 "force_release": force,
-                "inventory_released": True
+                "inventory_released": True,
             }
 
         except Exception as e:
@@ -723,23 +692,22 @@ class GroupReservationService(BaseBusinessService):
 
     async def get_block_analytics(self, filters: Optional[Dict] = None) -> Dict[str, Any]:
         """Get comprehensive block analytics and insights"""
-        
+
         try:
             # Default filters
             search_filters = filters or {}
-            
+
             # Get all blocks matching filters
             block_filters = []
             if search_filters.get("group_name"):
                 block_filters.append(["group_name", "like", f"%{search_filters['group_name']}%"])
             if search_filters.get("status"):
-                block_filters.append(["status", "=", search_filters['status']])
+                block_filters.append(["status", "=", search_filters["status"]])
             if search_filters.get("date_range"):
                 date_range = search_filters["date_range"]
-                block_filters.extend([
-                    ["checkin_date", ">=", date_range["start"]],
-                    ["checkout_date", "<=", date_range["end"]]
-                ])
+                block_filters.extend(
+                    [["checkin_date", ">=", date_range["start"]], ["checkout_date", "<=", date_range["end"]]]
+                )
 
             blocks = await self.adapter.search("Business Block", block_filters)
 
@@ -751,11 +719,11 @@ class GroupReservationService(BaseBusinessService):
             # Status breakdown
             status_breakdown = {}
             block_type_breakdown = {}
-            
+
             for block in blocks:
                 status = block.get("status", "unknown")
                 block_type = block.get("block_type", "unknown")
-                
+
                 status_breakdown[status] = status_breakdown.get(status, 0) + 1
                 block_type_breakdown[block_type] = block_type_breakdown.get(block_type, 0) + 1
 
@@ -769,13 +737,11 @@ class GroupReservationService(BaseBusinessService):
 
             # Top performers
             top_groups_by_rooms = sorted(
-                [(b.get("group_name"), b.get("room_count", 0)) for b in blocks],
-                key=lambda x: x[1], reverse=True
+                [(b.get("group_name"), b.get("room_count", 0)) for b in blocks], key=lambda x: x[1], reverse=True
             )[:5]
 
             top_groups_by_revenue = sorted(
-                [(b.get("group_name"), b.get("projected_revenue", 0)) for b in blocks],
-                key=lambda x: x[1], reverse=True
+                [(b.get("group_name"), b.get("projected_revenue", 0)) for b in blocks], key=lambda x: x[1], reverse=True
             )[:5]
 
             return {
@@ -786,24 +752,18 @@ class GroupReservationService(BaseBusinessService):
                         "total_rooms": total_rooms,
                         "total_projected_revenue": total_projected_revenue,
                         "active_blocks": len(active_blocks),
-                        "completed_blocks": len(completed_blocks)
+                        "completed_blocks": len(completed_blocks),
                     },
                     "performance": {
                         "average_rooms_per_block": round(avg_rooms_per_block, 1),
                         "average_revenue_per_block": round(avg_revenue_per_block, 2),
-                        "completion_rate": (len(completed_blocks) / total_blocks * 100) if total_blocks > 0 else 0
+                        "completion_rate": (len(completed_blocks) / total_blocks * 100) if total_blocks > 0 else 0,
                     },
-                    "breakdowns": {
-                        "by_status": status_breakdown,
-                        "by_block_type": block_type_breakdown
-                    },
-                    "top_performers": {
-                        "by_rooms": top_groups_by_rooms,
-                        "by_revenue": top_groups_by_revenue
-                    }
+                    "breakdowns": {"by_status": status_breakdown, "by_block_type": block_type_breakdown},
+                    "top_performers": {"by_rooms": top_groups_by_rooms, "by_revenue": top_groups_by_revenue},
                 },
                 "filters_applied": search_filters,
-                "generated_at": datetime.utcnow().isoformat()
+                "generated_at": datetime.utcnow().isoformat(),
             }
 
         except Exception as e:
@@ -823,11 +783,8 @@ class GroupReservationService(BaseBusinessService):
             "auto_release_on_cutoff": True,
             "modification_restrictions": {
                 "no_changes_within": 48,  # hours
-                "require_approval_for": {
-                    "increase_percentage": 20,
-                    "rate_decrease_percentage": 15
-                }
-            }
+                "require_approval_for": {"increase_percentage": 20, "rate_decrease_percentage": 15},
+            },
         }
 
     def _load_rooming_templates(self) -> Dict[str, List[str]]:
@@ -835,20 +792,20 @@ class GroupReservationService(BaseBusinessService):
         return {
             "corporate": [
                 "guest_name, guest_email, room_type, special_requests",
-                "guest_name, room_type, adults, children"
+                "guest_name, room_type, adults, children",
             ],
             "tour_group": [
                 "guest_name, passport_number, nationality, room_type, dietary_requirements",
-                "guest_name, room_type, arrival_time, departure_time"
+                "guest_name, room_type, arrival_time, departure_time",
             ],
             "conference": [
                 "guest_name, company, room_type, checkin_date, checkout_date",
-                "guest_name, title, room_type, special_requests"
+                "guest_name, title, room_type, special_requests",
             ],
             "wedding": [
                 "guest_name, room_type, checkin_date, checkout_date, plus_one",
-                "guest_name, room_type, dietary_requirements, accessibility_needs"
-            ]
+                "guest_name, room_type, dietary_requirements, accessibility_needs",
+            ],
         }
 
     def _calculate_cut_off_date(self, checkin_date: str, release_back_days: int) -> str:
@@ -872,9 +829,11 @@ class GroupReservationService(BaseBusinessService):
     async def _get_reservation_service(self):
         """Get reservation service instance"""
         from services.base.service_registry import get_reservation_service
+
         return await get_reservation_service()
 
     async def _get_inventory_service(self):
         """Get inventory service instance"""
         from services.base.service_registry import get_inventory_service
+
         return await get_inventory_service()

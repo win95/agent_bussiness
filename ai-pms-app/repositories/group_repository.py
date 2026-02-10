@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 
 class Group(BaseModel):
     """Group entity model"""
+
     id: str = Field(..., description="Unique group identifier")
     name: str = Field(..., min_length=1, max_length=50, description="Group name")
     description: Optional[str] = Field(None, description="Group description")
@@ -27,7 +28,7 @@ class GroupRepository(BaseRepository[Group, str]):
     """
     Repository for Group entities with agent membership management.
     """
-    
+
     @with_error_handling()
     @with_cache(ttl=300)
     async def find_by_name(self, name: str) -> Optional[Group]:
@@ -36,17 +37,17 @@ class GroupRepository(BaseRepository[Group, str]):
             MATCH (g:Group {name: $name})
             RETURN g
         """
-        
+
         async with self._get_session() as session:
             result = await session.run(query, name=name)
             record = await result.single()
-            
+
             if record:
                 group_data = dict(record["g"])
                 return self._validate_entity(group_data)
-            
+
             return None
-    
+
     @with_error_handling()
     @with_cache(ttl=180)
     async def get_group_members(self, group_name: str) -> List[Dict[str, Any]]:
@@ -56,20 +57,16 @@ class GroupRepository(BaseRepository[Group, str]):
             RETURN a.id as id, a.name as name, a.status as status
             ORDER BY a.name
         """
-        
+
         async with self._get_session() as session:
             result = await session.run(query, group_name=group_name)
             members = []
-            
+
             async for record in result:
-                members.append({
-                    "id": record["id"],
-                    "name": record["name"],
-                    "status": record["status"]
-                })
-            
+                members.append({"id": record["id"], "name": record["name"], "status": record["status"]})
+
             return members
-    
+
     @with_error_handling()
     async def get_group_permissions(self, group_name: str) -> List[str]:
         """Get permissions for a group"""

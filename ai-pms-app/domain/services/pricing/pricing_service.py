@@ -1,4 +1,3 @@
-
 # app/services/pricing/pricing_service.py
 """
 PricingService - Dynamic pricing engine with tariff management
@@ -7,12 +6,13 @@ Supports seasonal adjustments, demand-based pricing, and promotional rules
 
 import logging
 from datetime import datetime, timedelta
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, List, Any, Optional
 from enum import Enum
 from dataclasses import dataclass
 from services.base.base_business_service import BaseBusinessService
 
 logger = logging.getLogger(__name__)
+
 
 class PricingStrategy(Enum):
     FIXED = "fixed"
@@ -21,9 +21,11 @@ class PricingStrategy(Enum):
     DEMAND_BASED = "demand_based"
     PROMOTIONAL = "promotional"
 
+
 @dataclass
 class PricingRule:
     """Pricing rule configuration"""
+
     name: str
     strategy: PricingStrategy
     conditions: Dict[str, Any]
@@ -31,16 +33,19 @@ class PricingRule:
     priority: int = 1
     active: bool = True
 
+
 @dataclass
 class RoomTariff:
     """Room type tariff definition"""
+
     room_type: str
     base_rate: float
     currency: str
     min_rate: float
     max_rate: float
     rules: List[PricingRule]
-    
+
+
 class PricingService(BaseBusinessService):
     """Dynamic pricing service for hotel operations"""
 
@@ -56,7 +61,7 @@ class PricingService(BaseBusinessService):
             "dynamic_pricing_enabled": True,
             "seasonal_adjustments": True,
             "demand_based_adjustments": True,
-            "promotion_rules": True
+            "promotion_rules": True,
         }
 
     async def validate_business_rules(self, operation: str, data: Dict) -> tuple[bool, Optional[str]]:
@@ -85,23 +90,23 @@ class PricingService(BaseBusinessService):
                     strategy=PricingStrategy.SEASONAL,
                     conditions={"day_of_week": ["friday", "saturday"]},
                     adjustments={"multiplier": 1.2},
-                    priority=2
+                    priority=2,
                 ),
                 PricingRule(
                     name="high_season",
                     strategy=PricingStrategy.SEASONAL,
                     conditions={"months": [6, 7, 8, 12]},
                     adjustments={"multiplier": 1.3},
-                    priority=3
+                    priority=3,
                 ),
                 PricingRule(
                     name="last_minute_discount",
                     strategy=PricingStrategy.PROMOTIONAL,
                     conditions={"days_before_arrival": {"max": 2}},
                     adjustments={"multiplier": 0.9},
-                    priority=1
-                )
-            ]
+                    priority=1,
+                ),
+            ],
         )
 
         # Deluxe Room Tariff
@@ -117,16 +122,16 @@ class PricingService(BaseBusinessService):
                     strategy=PricingStrategy.SEASONAL,
                     conditions={"day_of_week": ["friday", "saturday"]},
                     adjustments={"multiplier": 1.25},
-                    priority=2
+                    priority=2,
                 ),
                 PricingRule(
                     name="high_season",
                     strategy=PricingStrategy.SEASONAL,
                     conditions={"months": [6, 7, 8, 12]},
                     adjustments={"multiplier": 1.4},
-                    priority=3
-                )
-            ]
+                    priority=3,
+                ),
+            ],
         )
 
         # Suite Tariff
@@ -142,16 +147,16 @@ class PricingService(BaseBusinessService):
                     strategy=PricingStrategy.SEASONAL,
                     conditions={"day_of_week": ["friday", "saturday"]},
                     adjustments={"multiplier": 1.3},
-                    priority=2
+                    priority=2,
                 ),
                 PricingRule(
                     name="high_season",
                     strategy=PricingStrategy.SEASONAL,
                     conditions={"months": [6, 7, 8, 12]},
                     adjustments={"multiplier": 1.5},
-                    priority=3
-                )
-            ]
+                    priority=3,
+                ),
+            ],
         )
 
     async def calculate_room_price(
@@ -160,18 +165,16 @@ class PricingService(BaseBusinessService):
         checkin_date: str,
         checkout_date: str,
         occupancy: int = 2,
-        promotional_code: Optional[str] = None
+        promotional_code: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Calculate room price with dynamic adjustments"""
-        
+
         try:
             # Validate inputs
-            is_valid, error = await self.validate_business_rules("calculate_room_price", {
-                "room_type": room_type,
-                "checkin_date": checkin_date,
-                "checkout_date": checkout_date,
-                "base_rate": 0
-            })
+            is_valid, error = await self.validate_business_rules(
+                "calculate_room_price",
+                {"room_type": room_type, "checkin_date": checkin_date, "checkout_date": checkout_date, "base_rate": 0},
+            )
             if not is_valid:
                 raise ValueError(error)
 
@@ -179,28 +182,28 @@ class PricingService(BaseBusinessService):
             checkin = datetime.strptime(checkin_date, "%Y-%m-%d")
             checkout = datetime.strptime(checkout_date, "%Y-%m-%d")
             nights = (checkout - checkin).days
-            
+
             if nights <= 0:
                 raise ValueError("Check-out date must be after check-in date")
 
             # Get tariff for room type
             if room_type not in self.tariffs:
                 raise ValueError(f"No tariff defined for room type: {room_type}")
-            
+
             tariff = self.tariffs[room_type]
             daily_rates = []
 
             # Calculate daily rates with adjustments
             current_date = checkin
             while current_date < checkout:
-                daily_rate = await self._calculate_daily_rate(
-                    tariff, current_date, occupancy, promotional_code
+                daily_rate = await self._calculate_daily_rate(tariff, current_date, occupancy, promotional_code)
+                daily_rates.append(
+                    {
+                        "date": current_date.strftime("%Y-%m-%d"),
+                        "rate": daily_rate["rate"],
+                        "adjustments": daily_rate["adjustments"],
+                    }
                 )
-                daily_rates.append({
-                    "date": current_date.strftime("%Y-%m-%d"),
-                    "rate": daily_rate["rate"],
-                    "adjustments": daily_rate["adjustments"]
-                })
                 current_date += timedelta(days=1)
 
             # Calculate total
@@ -224,7 +227,7 @@ class PricingService(BaseBusinessService):
                 "total_amount": round(adjusted_total, 2),
                 "currency": tariff.currency,
                 "promotional_code": promotional_code,
-                "calculated_at": datetime.utcnow().isoformat()
+                "calculated_at": datetime.utcnow().isoformat(),
             }
 
         except Exception as e:
@@ -232,11 +235,7 @@ class PricingService(BaseBusinessService):
             raise
 
     async def _calculate_daily_rate(
-        self,
-        tariff: RoomTariff,
-        date: datetime,
-        occupancy: int,
-        promotional_code: Optional[str]
+        self, tariff: RoomTariff, date: datetime, occupancy: int, promotional_code: Optional[str]
     ) -> Dict[str, Any]:
         """Calculate rate for a specific day with all adjustments"""
         current_rate = tariff.base_rate
@@ -253,46 +252,45 @@ class PricingService(BaseBusinessService):
                 for adj_type, adj_value in rule.adjustments.items():
                     if adj_type == "multiplier":
                         current_rate *= adj_value
-                        applied_adjustments.append({
-                            "rule": rule.name,
-                            "type": "multiplier",
-                            "value": adj_value,
-                            "description": f"{rule.name}: {adj_value}x"
-                        })
+                        applied_adjustments.append(
+                            {
+                                "rule": rule.name,
+                                "type": "multiplier",
+                                "value": adj_value,
+                                "description": f"{rule.name}: {adj_value}x",
+                            }
+                        )
                     elif adj_type == "addition":
                         current_rate += adj_value
-                        applied_adjustments.append({
-                            "rule": rule.name,
-                            "type": "addition",
-                            "value": adj_value,
-                            "description": f"{rule.name}: +${adj_value}"
-                        })
+                        applied_adjustments.append(
+                            {
+                                "rule": rule.name,
+                                "type": "addition",
+                                "value": adj_value,
+                                "description": f"{rule.name}: +${adj_value}",
+                            }
+                        )
                     elif adj_type == "percentage":
-                        current_rate *= (1 + adj_value)
-                        applied_adjustments.append({
-                            "rule": rule.name,
-                            "type": "percentage",
-                            "value": adj_value,
-                            "description": f"{rule.name}: {adj_value * 100}%"
-                        })
+                        current_rate *= 1 + adj_value
+                        applied_adjustments.append(
+                            {
+                                "rule": rule.name,
+                                "type": "percentage",
+                                "value": adj_value,
+                                "description": f"{rule.name}: {adj_value * 100}%",
+                            }
+                        )
 
         # Ensure rate is within min/max bounds
         final_rate = max(tariff.min_rate, min(tariff.max_rate, current_rate))
 
-        return {
-            "rate": round(final_rate, 2),
-            "adjustments": applied_adjustments
-        }
+        return {"rate": round(final_rate, 2), "adjustments": applied_adjustments}
 
     async def _evaluate_rule_conditions(
-        self,
-        conditions: Dict[str, Any],
-        date: datetime,
-        occupancy: int,
-        promotional_code: Optional[str]
+        self, conditions: Dict[str, Any], date: datetime, occupancy: int, promotional_code: Optional[str]
     ) -> bool:
         """Evaluate if conditions for a pricing rule are met"""
-        
+
         for condition_key, condition_value in conditions.items():
             if condition_key == "day_of_week":
                 day_name = date.strftime("%A").lower()
@@ -342,17 +340,17 @@ class PricingService(BaseBusinessService):
         """Get occupancy-based rate multiplier"""
         # Standard occupancy multipliers
         base_multipliers = {
-            1: 0.8,   # Single occupancy - 20% discount
-            2: 1.0,   # Double occupancy - base rate
-            3: 1.2,   # Triple occupancy - 20% surcharge
-            4: 1.4,   # Quad occupancy - 40% surcharge
+            1: 0.8,  # Single occupancy - 20% discount
+            2: 1.0,  # Double occupancy - base rate
+            3: 1.2,  # Triple occupancy - 20% surcharge
+            4: 1.4,  # Quad occupancy - 40% surcharge
         }
 
         # Room-specific adjustments
         if room_type == "suite":
             # Suites have different occupancy patterns
             suite_multipliers = {
-                1: 0.9,   # Less discount for single in suite
+                1: 0.9,  # Less discount for single in suite
                 2: 1.0,
                 3: 1.15,  # Smaller surcharge
                 4: 1.3,
@@ -371,42 +369,34 @@ class PricingService(BaseBusinessService):
                 "min_rate": tariff.min_rate,
                 "max_rate": tariff.max_rate,
                 "rules_count": len(tariff.rules),
-                "active_rules": len([r for r in tariff.rules if r.active])
+                "active_rules": len([r for r in tariff.rules if r.active]),
             }
         return result
 
-    async def add_pricing_rule(
-        self,
-        room_type: str,
-        rule: PricingRule
-    ) -> bool:
+    async def add_pricing_rule(self, room_type: str, rule: PricingRule) -> bool:
         """Add a new pricing rule to a room tariff"""
         try:
             if room_type not in self.tariffs:
                 return False
-            
+
             self.tariffs[room_type].rules.append(rule)
             self.logger.info(f"Added pricing rule '{rule.name}' to {room_type}")
             return True
-            
+
         except Exception as e:
             self.logger.error(f"Failed to add pricing rule: {str(e)}")
             return False
 
-    async def update_base_rate(
-        self,
-        room_type: str,
-        new_rate: float
-    ) -> bool:
+    async def update_base_rate(self, room_type: str, new_rate: float) -> bool:
         """Update base rate for a room type"""
         try:
             if room_type not in self.tariffs:
                 return False
-            
+
             self.tariffs[room_type].base_rate = new_rate
             self.logger.info(f"Updated base rate for {room_type} to ${new_rate}")
             return True
-            
+
         except Exception as e:
             self.logger.error(f"Failed to update base rate: {str(e)}")
             return False

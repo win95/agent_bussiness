@@ -16,13 +16,15 @@ well-organized structure that eliminates duplication and provides clear separati
 
 # Core business models
 from .core.staff import Employee, Department, DepartmentType, EmploymentStatus
-from .core.guest import Guest, GuestStatus, GuestType
-from .core.room import Room, RoomStatus, RoomType
+from .core.guest import Guest
+from .core.room import Room
 
 # API models
 from .api.dynamic import (
-    DynamicRequest, ResumeRequest,
-    OpenAIMessage, OpenAIRequest, OpenAIChoice, OpenAIUsage, OpenAIResponse
+    DynamicRequest,
+    ResumeRequest,
+    OpenAIRequest,
+    OpenAIResponse,
 )
 
 # Integration models temporarily disabled
@@ -33,42 +35,71 @@ from .workflow.dispatcher import InitialAnalysis, FlowDecision
 
 # Configuration models
 from .configuration.graphiti import (
-    GraphitiConfig, HotelSearchConfigs,
-    GuestSearchConfig, BookingSearchConfig, RoomSearchConfig
+    GraphitiConfig,
+    HotelSearchConfigs,
 )
-from .configuration.templates import (
-    MessageTemplatesConfig, WorkflowTasksConfig, PromptsConfig
-)
+from .configuration.templates import MessageTemplatesConfig, WorkflowTasksConfig, PromptsConfig
 
 # Analytics models
 from .analytics.ml_models import MLModelConfig, OperationsAnalytics
 
 __all__ = [
     # Core models
-    'Employee', 'Department', 'DepartmentType', 'EmploymentStatus',
-    'Guest', 'Reservation', 'Room',
-    
+    "Employee",
+    "Department",
+    "DepartmentType",
+    "EmploymentStatus",
+    "Guest",
+    "Reservation",
+    "Room",
     # API models
-    'DynamicRequest', 'OpenAIRequest', 'OpenAIResponse', 'ResumeRequest',
-    'IntegrationCreateRequest', 'MessageSendRequest', 'IntegrationUpdateRequest',
-    'SearchRequest', 'SearchResponse', 'RelationshipQuery', 'RelationshipResponse',
-    'IndexStatusRequest', 'DataLoadRequest', 'ExportRequest', 'HealthStatusResponse',
-    
+    "DynamicRequest",
+    "OpenAIRequest",
+    "OpenAIResponse",
+    "ResumeRequest",
+    "IntegrationCreateRequest",
+    "MessageSendRequest",
+    "IntegrationUpdateRequest",
+    "SearchRequest",
+    "SearchResponse",
+    "RelationshipQuery",
+    "RelationshipResponse",
+    "IndexStatusRequest",
+    "DataLoadRequest",
+    "ExportRequest",
+    "HealthStatusResponse",
     # Integration models
-    'Integration', 'IntegrationPlatform', 'IntegrationStatus', 'WebhookStatus',
-    'Event', 'EventPriority', 'EventStatus', 'Saga', 'SagaStatus',
-    'Metric', 'Alert', 'AlertRule', 'MetricType', 'AlertSeverity',
-    'ServiceInstance', 'ServiceConfig', 'LoadBalancingStrategy',
-    'APIRoute',
-    
+    "Integration",
+    "IntegrationPlatform",
+    "IntegrationStatus",
+    "WebhookStatus",
+    "Event",
+    "EventPriority",
+    "EventStatus",
+    "Saga",
+    "SagaStatus",
+    "Metric",
+    "Alert",
+    "AlertRule",
+    "MetricType",
+    "AlertSeverity",
+    "ServiceInstance",
+    "ServiceConfig",
+    "LoadBalancingStrategy",
+    "APIRoute",
     # Workflow models
-    'DynamicWorkflowState', 'InitialAnalysis', 'FlowDecision',
-    
+    "DynamicWorkflowState",
+    "InitialAnalysis",
+    "FlowDecision",
     # Configuration models
-    'GraphitiConfig', 'HotelSearchConfigs', 'MessageTemplatesConfig', 'WorkflowTasksConfig', 'PromptsConfig',
-    
+    "GraphitiConfig",
+    "HotelSearchConfigs",
+    "MessageTemplatesConfig",
+    "WorkflowTasksConfig",
+    "PromptsConfig",
     # Analytics models
-    'MLModelConfig', 'OperationsAnalytics',
+    "MLModelConfig",
+    "OperationsAnalytics",
 ]
 
 # Version information

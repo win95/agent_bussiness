@@ -12,6 +12,7 @@ from pydantic import BaseModel, ValidationError
 
 from pydantic import RootModel
 
+
 class MessageTemplatesConfig(RootModel):
     root: dict[str, str]
 
@@ -24,15 +25,19 @@ class MessageTemplatesConfig(RootModel):
     def get(self, item, default=None):
         return self.root.get(item, default)
 
+
 logger = logging.getLogger(__name__)
 
 TEMPLATE_DIR = Path(__file__).parent / "data"
 
+
 class WorkflowTasksConfig(BaseModel):
     tasks: list
 
+
 class PromptsConfig(BaseModel):
     prompts: dict
+
 
 class TemplateLoader:
     """Singleton loader for all templates"""
@@ -118,6 +123,7 @@ class TemplateLoader:
             lines.append(f"- {task['task_id']}: {task_name} ({desc}){chain}")
 
         return "\n".join(lines)
+
 
 # Global instance
 template_loader = TemplateLoader()
