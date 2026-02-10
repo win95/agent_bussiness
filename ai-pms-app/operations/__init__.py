@@ -12,7 +12,7 @@ from .resource_optimization import ResourceOptimizationEngine
 
 __all__ = [
     "PredictiveMaintenanceEngine",
-    "StaffOptimizationEngine", 
+    "StaffOptimizationEngine",
     "QualityMonitoringSystem",
-    "ResourceOptimizationEngine"
+    "ResourceOptimizationEngine",
 ]

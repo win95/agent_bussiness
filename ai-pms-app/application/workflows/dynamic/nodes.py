@@ -1,27 +1,24 @@
 # app/workflows/dynamic/nodes.py
-from datetime import datetime
 from tools.proteus_wrapper import AsyncProteusWrapper
 from workflows.templates.loader import get_workflow_by_name
 from tools.agent_status_tool import AgentStatusTool
-from core.langchain_compat import SystemMessage, warn_if_unavailable
+from core.langchain_compat import SystemMessage
 from workflows.base.nodes import notification_service
 import uuid
-from typing import List, Dict, Any
+from typing import List
 
 wrapper = AsyncProteusWrapper()
 
 
 async def get_ready_agents(group: str, role: str) -> List[int]:
-    domain = [
-        ('groups.name', '=', f"{group}_{role}"),
-        ('agent_status', '=', 'ready'),
-        ('active', '=', True)
-    ]
+    domain = [("groups.name", "=", f"{group}_{role}"), ("agent_status", "=", "ready"), ("active", "=", True)]
     ids = await wrapper.search("res.user", domain)
     return ids
 
+
 async def analyze_node(state: dict) -> dict:
     from .dispatcher import analyze_request
+
     result = await analyze_request(state)
 
     state.update(result)
@@ -76,6 +73,7 @@ async def create_sub_workflow_node(state: dict) -> dict:
 
     # Dynamic import of target workflow app
     from importlib import import_module
+
     wf_name = state["selected_workflow"]
     try:
         wf_module = import_module(f"app.workflows.{wf_name}.graph")
@@ -93,7 +91,7 @@ async def create_sub_workflow_node(state: dict) -> dict:
         "messages": state["messages"][-5:],  # Last few messages for context
         "main_thread_id": state.get("main_thread_id"),
         "guest_language": state["guest_language"],
-        "assigned_agent_id": state["assigned_agent_id"]
+        "assigned_agent_id": state["assigned_agent_id"],
     }
 
     # Start sub-workflow
@@ -112,14 +110,8 @@ async def escalate_no_agent_node(state: dict) -> dict:
     await notification_service.send(
         state=state,
         event="escalation_to_manager",
-        recipients=[
-            {"type": "email", "contact": "manager@hotel.com"},
-            {"type": "sms", "contact": "+84912345678"}
-        ],
-        extra_context={
-            "recipient_name": "Manager",
-            "urgency": "High"
-        }
+        recipients=[{"type": "email", "contact": "manager@hotel.com"}, {"type": "sms", "contact": "+84912345678"}],
+        extra_context={"recipient_name": "Manager", "urgency": "High"},
     )
 
     state["workflow_status"] = "pending_manager"

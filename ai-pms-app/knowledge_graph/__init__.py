@@ -10,11 +10,11 @@ from .graphiti_admin import GraphitiAdminManager
 
 __all__ = [
     "GraphitiClient",
-    "GraphitiConfig", 
+    "GraphitiConfig",
     "GraphitiManager",
     "HotelSearchConfigs",
     "GraphitiCacheManager",
-    "GraphitiAdminManager"
+    "GraphitiAdminManager",
 ]
 
 __version__ = "1.0.0"

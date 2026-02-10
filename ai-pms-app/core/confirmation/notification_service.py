@@ -14,116 +14,96 @@ if TYPE_CHECKING:
 
 from .confirmation_storage import ConfirmationStorage
 from .confirmation_types import ConfirmationFactor
-from ..config import settings
 
 logger = logging.getLogger(__name__)
 
 
 class ConfirmationNotificationService:
     """Handle multi-factor notification delivery"""
-    
+
     def __init__(self):
         self.storage = ConfirmationStorage()
-    
+
     async def send_email_confirmation(
-        self,
-        confirmation_id: str,
-        request: "ConfirmationRequest",
-        user_info: Dict[str, Any]
+        self, confirmation_id: str, request: "ConfirmationRequest", user_info: Dict[str, Any]
     ):
         """Send email confirmation with verification code"""
         try:
             if not request.user_email:
                 logger.warning(f"No email address available for confirmation {confirmation_id}")
                 return
-            
+
             # Generate verification code
             verification_code = self.storage.generate_verification_code()
             expires_at = datetime.utcnow() + timedelta(minutes=5)
-            
+
             # Store code
             await self.storage.store_verification_code(
                 confirmation_id, ConfirmationFactor.EMAIL, verification_code, expires_at
             )
-            
+
             # Send email (mock implementation)
             email_content = self._build_email_content(request, verification_code)
-            await self._send_email(
-                to=request.user_email,
-                subject="Action Verification Required",
-                content=email_content
-            )
-            
+            await self._send_email(to=request.user_email, subject="Action Verification Required", content=email_content)
+
             logger.info(f"Email confirmation sent to {request.user_email} for {confirmation_id}")
-            
+
         except Exception as e:
             logger.error(f"Failed to send email confirmation for {confirmation_id}: {str(e)}")
             raise
-    
+
     async def send_sms_confirmation(
-        self,
-        confirmation_id: str,
-        request: "ConfirmationRequest",
-        user_info: Dict[str, Any]
+        self, confirmation_id: str, request: "ConfirmationRequest", user_info: Dict[str, Any]
     ):
         """Send SMS confirmation with verification code"""
         try:
             if not request.user_phone:
                 logger.warning(f"No phone number available for confirmation {confirmation_id}")
                 return
-            
+
             # Generate verification code
             verification_code = self.storage.generate_verification_code()
             expires_at = datetime.utcnow() + timedelta(minutes=5)
-            
+
             # Store code
             await self.storage.store_verification_code(
                 confirmation_id, ConfirmationFactor.SMS, verification_code, expires_at
             )
-            
+
             # Send SMS (mock implementation)
             sms_content = self._build_sms_content(request, verification_code)
-            await self._send_sms(
-                to=request.user_phone,
-                content=sms_content
-            )
-            
+            await self._send_sms(to=request.user_phone, content=sms_content)
+
             logger.info(f"SMS confirmation sent to {request.user_phone} for {confirmation_id}")
-            
+
         except Exception as e:
             logger.error(f"Failed to send SMS confirmation for {confirmation_id}: {str(e)}")
             raise
-    
+
     async def send_in_app_confirmation(
-        self,
-        confirmation_id: str,
-        request: "ConfirmationRequest",
-        user_info: Dict[str, Any]
+        self, confirmation_id: str, request: "ConfirmationRequest", user_info: Dict[str, Any]
     ):
         """Send in-app confirmation"""
         try:
             # Generate verification code
             verification_code = self.storage.generate_verification_code()
             expires_at = datetime.utcnow() + timedelta(minutes=5)
-            
+
             # Store code
             await self.storage.store_verification_code(
                 confirmation_id, ConfirmationFactor.IN_APP, verification_code, expires_at
             )
-            
+
             # Send in-app notification (mock implementation)
             notification_content = self._build_in_app_content(request, verification_code)
-            await self._send_in_app_notification(
-                user_id=request.user_id,
-                content=notification_content
-            )
-            
+            await self._send_in_app_notification(user_id=request.user_id, content=notification_content)
+
             logger.info(f"In-app confirmation sent to user {request.user_id} for {confirmation_id}")
-            
+
         except Exception as e:
             logger.error(f"Failed to send in-app confirmation for {confirmation_id}: {str(e)}")
             raise
-    
+
     def _build_email_content(self, request: "ConfirmationRequest", verification_code: str) -> str:
         """Build email content"""
         return f"""
@@ -155,11 +135,11 @@ class ConfirmationNotificationService:
         </body>
         </html>
         """
-    
+
     def _build_sms_content(self, request: "ConfirmationRequest", verification_code: str) -> str:
         """Build SMS content"""
         return f"Hotel AI: Your verification code is {verification_code}. Valid for 5 minutes. Do not share this code."
-    
+
     def _build_in_app_content(self, request: "ConfirmationRequest", verification_code: str) -> str:
         """Build in-app notification content"""
         return {
@@ -168,28 +148,28 @@ class ConfirmationNotificationService:
             "confirmation_id": request.confirmation_id or "pending",
             "expires_in": "5 minutes",
             "risk_level": request.risk_level.value,
-            "action_required": "Enter verification code to proceed"
+            "action_required": "Enter verification code to proceed",
         }
-    
+
     async def _send_email(self, to: str, subject: str, content: str):
         """Send email (mock implementation - would integrate with SendGrid/SMTP)"""
         # Mock implementation - in production, integrate with SendGrid or SMTP
         logger.info(f"MOCK EMAIL: To: {to}, Subject: {subject}")
         logger.debug(f"MOCK EMAIL Content: {content[:200]}...")
-        
+
         # Real implementation would use settings.SENDGRID_API_KEY or SMTP settings
         # Email integration (SendGrid) available when configured
-    
+
     async def _send_sms(self, to: str, content: str):
         """Send SMS (mock implementation - would integrate with Twilio)"""
         # Mock implementation - in production, integrate with Twilio
         logger.info(f"MOCK SMS: To: {to}, Content: {content}")
-        
+
         # SMS integration (Twilio) available when configured
-    
+
     async def _send_in_app_notification(self, user_id: str, content: str):
         """Send in-app notification"""
         # Mock implementation - in production, use WebSocket or SSE
         logger.info(f"MOCK IN-APP: User {user_id}, Content: {content}")
-        
+
         # Real-time notifications available via WebSocket or SSE when configured

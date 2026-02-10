@@ -12,6 +12,7 @@ import json
 
 class AgentStatus(Enum):
     """Agent status enumeration"""
+
     READY = "ready"
     BUSY = "busy"
     OFFLINE = "offline"
@@ -19,12 +20,14 @@ class AgentStatus(Enum):
 
 class UserRole(Enum):
     """User role enumeration"""
+
     USER = "user"
     ADMIN = "admin"
 
 
 class IntegrationPlatform(Enum):
     """Integration platform enumeration"""
+
     SLACK = "slack"
     WHATSAPP = "whatsapp"
     EMAIL = "email"
@@ -35,6 +38,7 @@ class IntegrationPlatform(Enum):
 
 class IntegrationStatus(Enum):
     """Integration status enumeration"""
+
     ACTIVE = "active"
     INACTIVE = "inactive"
     ERROR = "error"
@@ -43,6 +47,7 @@ class IntegrationStatus(Enum):
 
 class WebhookStatus(Enum):
     """Webhook delivery status enumeration"""
+
     PENDING = "pending"
     DELIVERED = "delivered"
     FAILED = "failed"
@@ -51,6 +56,7 @@ class WebhookStatus(Enum):
 
 class PropertyType(Enum):
     """Property type enumeration"""
+
     HOTEL = "hotel"
     APARTMENT = "apartment"
     CONDOMINIUM = "condominium"
@@ -60,6 +66,7 @@ class PropertyType(Enum):
 
 class UnitType(Enum):
     """Apartment unit type enumeration"""
+
     STUDIO = "studio"
     ONE_BEDROOM = "one_bedroom"
     TWO_BEDROOM = "two_bedroom"
@@ -72,6 +79,7 @@ class UnitType(Enum):
 
 class LeaseStatus(Enum):
     """Lease status enumeration"""
+
     ACTIVE = "active"
     EXPIRED = "expired"
     PENDING = "pending"
@@ -82,6 +90,7 @@ class LeaseStatus(Enum):
 
 class MaintenancePriority(Enum):
     """Maintenance request priority enumeration"""
+
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
@@ -90,6 +99,7 @@ class MaintenancePriority(Enum):
 
 class TenantStatus(Enum):
     """Tenant status enumeration"""
+
     PROSPECTIVE = "prospective"
     APPROVED = "approved"
     ACTIVE = "active"
@@ -99,7 +109,7 @@ class TenantStatus(Enum):
 
 class NodeFactory:
     """Factory class for creating Neo4j node dictionaries"""
-    
+
     @staticmethod
     def create_agent_node(
         id: str,
@@ -110,7 +120,7 @@ class NodeFactory:
         current_task_id: Optional[str] = None,
         last_active_at: Optional[datetime] = None,
         created_at: Optional[datetime] = None,
-        updated_at: Optional[datetime] = None
+        updated_at: Optional[datetime] = None,
     ) -> Dict[str, Any]:
         """Create an Agent node dictionary"""
         now = datetime.utcnow()
@@ -125,10 +135,10 @@ class NodeFactory:
                 "current_task_id": current_task_id,
                 "last_active_at": last_active_at.isoformat() if last_active_at else None,
                 "created_at": created_at.isoformat() if created_at else now.isoformat(),
-                "updated_at": updated_at.isoformat() if updated_at else now.isoformat()
-            }
+                "updated_at": updated_at.isoformat() if updated_at else now.isoformat(),
+            },
         }
-    
+
     @staticmethod
     def create_user_node(
         id: str,
@@ -136,7 +146,7 @@ class NodeFactory:
         username: Optional[str] = None,
         role: UserRole = UserRole.USER,
         is_active: bool = True,
-        created_at: Optional[datetime] = None
+        created_at: Optional[datetime] = None,
     ) -> Dict[str, Any]:
         """Create a User node dictionary"""
         now = datetime.utcnow()
@@ -148,10 +158,10 @@ class NodeFactory:
                 "username": username,
                 "role": role.value,
                 "is_active": is_active,
-                "created_at": created_at.isoformat() if created_at else now.isoformat()
-            }
+                "created_at": created_at.isoformat() if created_at else now.isoformat(),
+            },
         }
-    
+
     @staticmethod
     def create_chat_node(
         id: str,
@@ -160,7 +170,7 @@ class NodeFactory:
         answer: Optional[str] = None,
         session_id: str = "default",
         extra_data: Optional[Dict[str, Any]] = None,
-        created_at: Optional[datetime] = None
+        created_at: Optional[datetime] = None,
     ) -> Dict[str, Any]:
         """Create a Chat node dictionary"""
         now = datetime.utcnow()
@@ -173,10 +183,10 @@ class NodeFactory:
                 "answer": answer,
                 "session_id": session_id,
                 "extra_data": json.dumps(extra_data or {}),
-                "created_at": created_at.isoformat() if created_at else now.isoformat()
-            }
+                "created_at": created_at.isoformat() if created_at else now.isoformat(),
+            },
         }
-    
+
     @staticmethod
     def create_integration_node(
         id: str,
@@ -191,7 +201,7 @@ class NodeFactory:
         description: Optional[str] = None,
         created_at: Optional[datetime] = None,
         updated_at: Optional[datetime] = None,
-        last_webhook_at: Optional[datetime] = None
+        last_webhook_at: Optional[datetime] = None,
     ) -> Dict[str, Any]:
         """Create an Integration node dictionary"""
         now = datetime.utcnow()
@@ -210,10 +220,10 @@ class NodeFactory:
                 "description": description,
                 "created_at": created_at.isoformat() if created_at else now.isoformat(),
                 "updated_at": updated_at.isoformat() if updated_at else now.isoformat(),
-                "last_webhook_at": last_webhook_at.isoformat() if last_webhook_at else None
-            }
+                "last_webhook_at": last_webhook_at.isoformat() if last_webhook_at else None,
+            },
         }
-    
+
     @staticmethod
     def create_webhook_log_node(
         id: str,
@@ -230,7 +240,7 @@ class NodeFactory:
         attempt_count: int = 1,
         next_retry_at: Optional[datetime] = None,
         delivered_at: Optional[datetime] = None,
-        created_at: Optional[datetime] = None
+        created_at: Optional[datetime] = None,
     ) -> Dict[str, Any]:
         """Create a WebhookLog node dictionary"""
         now = datetime.utcnow()
@@ -251,10 +261,10 @@ class NodeFactory:
                 "attempt_count": attempt_count,
                 "next_retry_at": next_retry_at.isoformat() if next_retry_at else None,
                 "delivered_at": delivered_at.isoformat() if delivered_at else None,
-                "created_at": created_at.isoformat() if created_at else now.isoformat()
-            }
+                "created_at": created_at.isoformat() if created_at else now.isoformat(),
+            },
         }
-    
+
     @staticmethod
     def create_message_delivery_node(
         id: str,
@@ -270,7 +280,7 @@ class NodeFactory:
         error_message: Optional[str] = None,
         created_at: Optional[datetime] = None,
         delivered_at: Optional[datetime] = None,
-        acknowledged_at: Optional[datetime] = None
+        acknowledged_at: Optional[datetime] = None,
     ) -> Dict[str, Any]:
         """Create a MessageDelivery node dictionary"""
         now = datetime.utcnow()
@@ -290,10 +300,10 @@ class NodeFactory:
                 "error_message": error_message,
                 "created_at": created_at.isoformat() if created_at else now.isoformat(),
                 "delivered_at": delivered_at.isoformat() if delivered_at else None,
-                "acknowledged_at": acknowledged_at.isoformat() if acknowledged_at else None
-            }
+                "acknowledged_at": acknowledged_at.isoformat() if acknowledged_at else None,
+            },
         }
-    
+
     @staticmethod
     def create_property_node(
         id: str,
@@ -310,7 +320,7 @@ class NodeFactory:
         contact_phone: Optional[str] = None,
         contact_email: Optional[str] = None,
         created_at: Optional[datetime] = None,
-        updated_at: Optional[datetime] = None
+        updated_at: Optional[datetime] = None,
     ) -> Dict[str, Any]:
         """Create a Property node dictionary"""
         now = datetime.utcnow()
@@ -331,10 +341,10 @@ class NodeFactory:
                 "contact_phone": contact_phone,
                 "contact_email": contact_email,
                 "created_at": created_at.isoformat() if created_at else now.isoformat(),
-                "updated_at": updated_at.isoformat() if updated_at else now.isoformat()
-            }
+                "updated_at": updated_at.isoformat() if updated_at else now.isoformat(),
+            },
         }
-    
+
     @staticmethod
     def create_unit_node(
         id: str,
@@ -351,7 +361,7 @@ class NodeFactory:
         amenities: Optional[List[str]] = None,
         description: Optional[str] = None,
         created_at: Optional[datetime] = None,
-        updated_at: Optional[datetime] = None
+        updated_at: Optional[datetime] = None,
     ) -> Dict[str, Any]:
         """Create a Unit node dictionary"""
         now = datetime.utcnow()
@@ -373,10 +383,10 @@ class NodeFactory:
                 "description": description,
                 "is_available": True,
                 "created_at": created_at.isoformat() if created_at else now.isoformat(),
-                "updated_at": updated_at.isoformat() if updated_at else now.isoformat()
-            }
+                "updated_at": updated_at.isoformat() if updated_at else now.isoformat(),
+            },
         }
-    
+
     @staticmethod
     def create_tenant_node(
         id: str,
@@ -393,7 +403,7 @@ class NodeFactory:
         credit_score: Optional[int] = None,
         background_check_status: Optional[str] = None,
         created_at: Optional[datetime] = None,
-        updated_at: Optional[datetime] = None
+        updated_at: Optional[datetime] = None,
     ) -> Dict[str, Any]:
         """Create a Tenant node dictionary"""
         now = datetime.utcnow()
@@ -414,10 +424,10 @@ class NodeFactory:
                 "credit_score": credit_score,
                 "background_check_status": background_check_status,
                 "created_at": created_at.isoformat() if created_at else now.isoformat(),
-                "updated_at": updated_at.isoformat() if updated_at else now.isoformat()
-            }
+                "updated_at": updated_at.isoformat() if updated_at else now.isoformat(),
+            },
         }
-    
+
     @staticmethod
     def create_lease_node(
         id: str,
@@ -431,7 +441,7 @@ class NodeFactory:
         lease_type: str = "standard",
         renewal_option: bool = False,
         created_at: Optional[datetime] = None,
-        updated_at: Optional[datetime] = None
+        updated_at: Optional[datetime] = None,
     ) -> Dict[str, Any]:
         """Create a Lease node dictionary"""
         now = datetime.utcnow()
@@ -449,10 +459,10 @@ class NodeFactory:
                 "lease_type": lease_type,
                 "renewal_option": renewal_option,
                 "created_at": created_at.isoformat() if created_at else now.isoformat(),
-                "updated_at": updated_at.isoformat() if updated_at else now.isoformat()
-            }
+                "updated_at": updated_at.isoformat() if updated_at else now.isoformat(),
+            },
         }
-    
+
     @staticmethod
     def create_maintenance_request_node(
         id: str,
@@ -464,7 +474,7 @@ class NodeFactory:
         assigned_agent_id: Optional[str] = None,
         status: str = "open",
         created_at: Optional[datetime] = None,
-        updated_at: Optional[datetime] = None
+        updated_at: Optional[datetime] = None,
     ) -> Dict[str, Any]:
         """Create a MaintenanceRequest node dictionary"""
         now = datetime.utcnow()
@@ -480,14 +490,14 @@ class NodeFactory:
                 "assigned_agent_id": assigned_agent_id,
                 "status": status,
                 "created_at": created_at.isoformat() if created_at else now.isoformat(),
-                "updated_at": updated_at.isoformat() if updated_at else now.isoformat()
-            }
+                "updated_at": updated_at.isoformat() if updated_at else now.isoformat(),
+            },
         }
 
 
 class RelationshipFactory:
     """Factory class for creating Neo4j relationship dictionaries"""
-    
+
     @staticmethod
     def create_participates_in_relationship(user_id: str, chat_id: str, role: str = "participant") -> Dict[str, Any]:
         """Create a User participates in Chat relationship"""
@@ -499,12 +509,9 @@ class RelationshipFactory:
             "end_node_labels": ["Chat"],
             "end_node_property": "id",
             "end_node_value": chat_id,
-            "properties": {
-                "role": role,
-                "created_at": datetime.utcnow().isoformat()
-            }
+            "properties": {"role": role, "created_at": datetime.utcnow().isoformat()},
         }
-    
+
     @staticmethod
     def create_owns_chat_relationship(agent_id: str, chat_id: str) -> Dict[str, Any]:
         """Create an Agent owns Chat relationship"""
@@ -516,11 +523,9 @@ class RelationshipFactory:
             "end_node_labels": ["Chat"],
             "end_node_property": "id",
             "end_node_value": chat_id,
-            "properties": {
-                "created_at": datetime.utcnow().isoformat()
-            }
+            "properties": {"created_at": datetime.utcnow().isoformat()},
         }
-    
+
     @staticmethod
     def creates_member_of_relationship(agent_id: str, group_name: str) -> Dict[str, Any]:
         """Create an Agent member of Group relationship"""
@@ -532,11 +537,9 @@ class RelationshipFactory:
             "end_node_labels": ["Group"],
             "end_node_property": "name",
             "end_node_value": group_name,
-            "properties": {
-                "joined_at": datetime.utcnow().isoformat()
-            }
+            "properties": {"joined_at": datetime.utcnow().isoformat()},
         }
-    
+
     @staticmethod
     def create_generates_webhook_relationship(integration_id: str, webhook_id: str) -> Dict[str, Any]:
         """Create an Integration generates Webhook relationship"""
@@ -548,11 +551,9 @@ class RelationshipFactory:
             "end_node_labels": ["WebhookLog"],
             "end_node_property": "id",
             "end_node_value": webhook_id,
-            "properties": {
-                "generated_at": datetime.utcnow().isoformat()
-            }
+            "properties": {"generated_at": datetime.utcnow().isoformat()},
         }
-    
+
     @staticmethod
     def create_delivers_message_relationship(message_delivery_id: str, webhook_id: str) -> Dict[str, Any]:
         """Create a MessageDelivery delivers via Webhook relationship"""
@@ -564,11 +565,9 @@ class RelationshipFactory:
             "end_node_labels": ["WebhookLog"],
             "end_node_property": "id",
             "end_node_value": webhook_id,
-            "properties": {
-                "delivered_at": datetime.utcnow().isoformat()
-            }
+            "properties": {"delivered_at": datetime.utcnow().isoformat()},
         }
-    
+
     @staticmethod
     def create_property_has_units_relationship(property_id: str, unit_id: str) -> Dict[str, Any]:
         """Create a Property HAS_UNIT relationship"""
@@ -580,11 +579,9 @@ class RelationshipFactory:
             "end_node_labels": ["Unit"],
             "end_node_property": "id",
             "end_node_value": unit_id,
-            "properties": {
-                "created_at": datetime.utcnow().isoformat()
-            }
+            "properties": {"created_at": datetime.utcnow().isoformat()},
         }
-    
+
     @staticmethod
     def create_unit_current_lease_relationship(unit_id: str, lease_id: str) -> Dict[str, Any]:
         """Create a Unit CURRENT_LEASE relationship"""
@@ -596,11 +593,9 @@ class RelationshipFactory:
             "end_node_labels": ["Lease"],
             "end_node_property": "id",
             "end_node_value": lease_id,
-            "properties": {
-                "created_at": datetime.utcnow().isoformat()
-            }
+            "properties": {"created_at": datetime.utcnow().isoformat()},
         }
-    
+
     @staticmethod
     def create_lease_leased_to_relationship(lease_id: str, tenant_id: str) -> Dict[str, Any]:
         """Create a Lease LEASED_TO relationship"""
@@ -612,11 +607,9 @@ class RelationshipFactory:
             "end_node_labels": ["Tenant"],
             "end_node_property": "id",
             "end_node_value": tenant_id,
-            "properties": {
-                "created_at": datetime.utcnow().isoformat()
-            }
+            "properties": {"created_at": datetime.utcnow().isoformat()},
         }
-    
+
     @staticmethod
     def create_unit_maintenance_request_relationship(unit_id: str, maintenance_id: str) -> Dict[str, Any]:
         """Create a Unit HAS_MAINTENANCE relationship"""
@@ -628,11 +621,9 @@ class RelationshipFactory:
             "end_node_labels": ["MaintenanceRequest"],
             "end_node_property": "id",
             "end_node_value": maintenance_id,
-            "properties": {
-                "created_at": datetime.utcnow().isoformat()
-            }
+            "properties": {"created_at": datetime.utcnow().isoformat()},
         }
-    
+
     @staticmethod
     def create_maintenance_assigned_to_relationship(maintenance_id: str, agent_id: str) -> Dict[str, Any]:
         """Create a MaintenanceRequest ASSIGNED_TO relationship"""
@@ -644,11 +635,9 @@ class RelationshipFactory:
             "end_node_labels": ["Agent"],
             "end_node_property": "id",
             "end_node_value": agent_id,
-            "properties": {
-                "assigned_at": datetime.utcnow().isoformat()
-            }
+            "properties": {"assigned_at": datetime.utcnow().isoformat()},
         }
-    
+
     @staticmethod
     def create_tenant_submitted_maintenance_relationship(tenant_id: str, maintenance_id: str) -> Dict[str, Any]:
         """Create a Tenant SUBMITTED relationship"""
@@ -660,11 +649,9 @@ class RelationshipFactory:
             "end_node_labels": ["MaintenanceRequest"],
             "end_node_property": "id",
             "end_node_value": maintenance_id,
-            "properties": {
-                "submitted_at": datetime.utcnow().isoformat()
-            }
+            "properties": {"submitted_at": datetime.utcnow().isoformat()},
         }
-    
+
     @staticmethod
     def create_agent_manages_property_relationship(agent_id: str, property_id: str) -> Dict[str, Any]:
         """Create an Agent MANAGES_PROPERTY relationship"""
@@ -676,20 +663,14 @@ class RelationshipFactory:
             "end_node_labels": ["Property"],
             "end_node_property": "id",
             "end_node_value": property_id,
-            "properties": {
-                "assigned_at": datetime.utcnow().isoformat()
-            }
+            "properties": {"assigned_at": datetime.utcnow().isoformat()},
         }
 
 
 # Utility functions for converting between Neo4j and application objects
 def neo4j_node_to_dict(node) -> Dict[str, Any]:
     """Convert a Neo4j node to a dictionary"""
-    return {
-        "id": node.get("id"),
-        "labels": list(node.labels),
-        "properties": dict(node)
-    }
+    return {"id": node.get("id"), "labels": list(node.labels), "properties": dict(node)}
 
 
 def parse_json_field(field: str) -> Any:
@@ -707,6 +688,6 @@ def format_datetime_field(dt_str: Optional[str]) -> Optional[datetime]:
     if dt_str is None:
         return None
     try:
-        return datetime.fromisoformat(dt_str.replace('Z', '+00:00'))
+        return datetime.fromisoformat(dt_str.replace("Z", "+00:00"))
     except (ValueError, AttributeError):
         return None

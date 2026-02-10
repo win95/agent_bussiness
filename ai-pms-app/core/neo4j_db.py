@@ -14,15 +14,15 @@ logger = logging.getLogger(__name__)
 
 class Neo4jManager:
     """Singleton Neo4j connection manager"""
-    
-    _instance: Optional['Neo4jManager'] = None
+
+    _instance: Optional["Neo4jManager"] = None
     _driver: Optional[AsyncDriver] = None
-    
-    def __new__(cls) -> 'Neo4jManager':
+
+    def __new__(cls) -> "Neo4jManager":
         if cls._instance is None:
             cls._instance = super().__new__(cls)
         return cls._instance
-    
+
     def __init__(self):
         if self._driver is None:
             self._driver = AsyncGraphDatabase.driver(
@@ -30,9 +30,9 @@ class Neo4jManager:
                 auth=(settings.NEO4J_USERNAME, settings.NEO4J_PASSWORD),
                 max_connection_lifetime=3600,
                 max_connection_pool_size=50,
-                connection_acquisition_timeout=60
+                connection_acquisition_timeout=60,
             )
-    
+
     async def connect(self):
         """Initialize the Neo4j connection with validation"""
         try:
@@ -49,7 +49,7 @@ class Neo4jManager:
                     except Exception:
                         pass  # Ignore errors during cleanup
                     self._driver = None
-            
+
             # Create new driver if needed
             if self._driver is None:
                 self._driver = AsyncGraphDatabase.driver(
@@ -57,31 +57,31 @@ class Neo4jManager:
                     auth=(settings.NEO4J_USERNAME, settings.NEO4J_PASSWORD),
                     max_connection_lifetime=3600,
                     max_connection_pool_size=50,
-                    connection_acquisition_timeout=60
+                    connection_acquisition_timeout=60,
                 )
-            
+
             return await self.verify_connectivity()
-            
+
         except Exception as e:
             logger.error(f"Failed to connect to Neo4j: {e}")
             self._driver = None
             raise
-    
+
     def get_session(self, database: Optional[str] = None):
         """
         Get an async Neo4j session.
-        
+
         Args:
             database: Name of the database to connect to (optional)
-            
+
         Returns:
             Session for database operations (supports async context manager)
         """
         if database is None:
             database = settings.NEO4J_DATABASE
-        
+
         return self._driver.session(database=database)
-    
+
     async def execute_query(self, query: str, parameters: dict = None):
         """Execute a Neo4j query and return results"""
         session = self.get_session()
@@ -95,13 +95,13 @@ class Neo4jManager:
             return records
         finally:
             await session.close()
-    
+
     async def close(self):
         """Close the Neo4j driver connection"""
         if self._driver:
             await self._driver.close()
             self._driver = None
-    
+
     async def verify_connectivity(self) -> bool:
         """Verify Neo4j database connectivity"""
         try:
@@ -144,24 +144,20 @@ async def init_neo4j_constraints():
     Initialize Neo4j database with necessary constraints and indexes.
     This should be called once during application startup.
     """
-    
+
     constraints_queries = [
         # Agent constraints
         "CREATE CONSTRAINT agent_id_unique IF NOT EXISTS FOR (a:Agent) REQUIRE a.id IS UNIQUE",
-        
-        # User constraints  
+        # User constraints
         "CREATE CONSTRAINT user_id_unique IF NOT EXISTS FOR (u:User) REQUIRE u.user_id IS UNIQUE",
-        
         # Chat constraints
         "CREATE CONSTRAINT chat_id_unique IF NOT EXISTS FOR (c:Chat) REQUIRE c.id IS UNIQUE",
-        
         # Integration constraints
         "CREATE CONSTRAINT integration_id_unique IF NOT EXISTS FOR (i:Integration) REQUIRE i.id IS UNIQUE",
-        
         # Webhook constraints
         "CREATE CONSTRAINT webhook_id_unique IF NOT EXISTS FOR (w:Webhook) REQUIRE w.id IS UNIQUE",
     ]
-    
+
     indexes_queries = [
         # Agent indexes for performance
         "CREATE INDEX agent_status_index IF NOT EXISTS FOR (a:Agent) ON (a.status)",
@@ -171,51 +167,42 @@ async def init_neo4j_constraints():
         "CREATE INDEX agent_updated_at_index IF NOT EXISTS FOR (a:Agent) ON (a.updated_at)",
         "CREATE INDEX agent_current_task_index IF NOT EXISTS FOR (a:Agent) ON (a.current_task_id)",
         "CREATE INDEX agent_composite_status_group IF NOT EXISTS FOR (a:Agent) ON (a.status, a.group_names)",
-        
         # Group indexes
         "CREATE INDEX group_name_index IF NOT EXISTS FOR (g:Group) ON (g.name)",
         "CREATE INDEX group_created_at_index IF NOT EXISTS FOR (g:Group) ON (g.created_at)",
-        
         # Chat indexes
         "CREATE INDEX chat_user_id_index IF NOT EXISTS FOR (c:Chat) ON (c.user_id)",
         "CREATE INDEX chat_session_id_index IF NOT EXISTS FOR (c:Chat) ON (c.session_id)",
         "CREATE INDEX chat_created_at_index IF NOT EXISTS FOR (c:Chat) ON (c.created_at)",
         "CREATE INDEX chat_updated_at_index IF NOT EXISTS FOR (c:Chat) ON (c.updated_at)",
         "CREATE INDEX chat_status_index IF NOT EXISTS FOR (c:Chat) ON (c.status)",
-        
         # Integration indexes
         "CREATE INDEX integration_platform_index IF NOT EXISTS FOR (i:Integration) ON (i.platform)",
         "CREATE INDEX integration_status_index IF NOT EXISTS FOR (i:Integration) ON (i.status)",
         "CREATE INDEX integration_name_index IF NOT EXISTS FOR (i:Integration) ON (i.name)",
         "CREATE INDEX integration_type_index IF NOT EXISTS FOR (i:Integration) ON (i.type)",
         "CREATE INDEX integration_created_at_index IF NOT EXISTS FOR (i:Integration) ON (i.created_at)",
-        
         # Webhook indexes
         "CREATE INDEX webhook_status_index IF NOT EXISTS FOR (w:Webhook) ON (w.status)",
         "CREATE INDEX webhook_created_at_index IF NOT EXISTS FOR (w:Webhook) ON (w.created_at)",
         "CREATE INDEX webhook_url_index IF NOT EXISTS FOR (w:Webhook) ON (w.url)",
-        
         # Workflow checkpoint indexes
         "CREATE INDEX checkpoint_thread_id IF NOT EXISTS FOR (c:Checkpoint) ON (c.thread_id)",
         "CREATE INDEX checkpoint_created_at IF NOT EXISTS FOR (c:Checkpoint) ON (c.created_at)",
         "CREATE INDEX checkpoint_checkpoint_ns IF NOT EXISTS FOR (c:Checkpoint) ON (c.checkpoint_ns)",
         "CREATE INDEX checkpoint_step IF NOT EXISTS FOR (c:Checkpoint) ON (c.step)",
         "CREATE INDEX checkpoint_thread_ns IF NOT EXISTS FOR (c:Checkpoint) ON (c.thread_id, c.checkpoint_ns)",
-        
         # Thread indexes
         "CREATE INDEX thread_thread_id_unique IF NOT EXISTS FOR (t:Thread) REQUIRE t.thread_id IS UNIQUE",
         "CREATE INDEX thread_created_at IF NOT EXISTS FOR (t:Thread) ON (t.created_at)",
         "CREATE INDEX thread_updated_at IF NOT EXISTS FOR (t:Thread) ON (t.updated_at)",
-        
         # CheckpointWrite indexes
         "CREATE INDEX checkpoint_write_task_id IF NOT EXISTS FOR (w:CheckpointWrite) ON (w.task_id)",
         "CREATE INDEX checkpoint_write_created_at IF NOT EXISTS FOR (w:CheckpointWrite) ON (w.created_at)",
-        
         # Relationship indexes
         "CREATE INDEX agent_group_rel IF NOT EXISTS FOR ()-[r:MEMBER_OF]-() ON (r.created_at)",
         "CREATE INDEX checkpoint_version_rel IF NOT EXISTS FOR ()-[r:NEXT_VERSION]-() ON (r.created_at)",
         "CREATE INDEX checkpoint_has_write_rel IF NOT EXISTS FOR ()-[r:HAS_WRITE]-() ON (r.created_at)",
-        
         # Performance composite indexes for common queries
         "CREATE INDEX agent_status_last_active_composite IF NOT EXISTS FOR (a:Agent) ON (a.status, a.last_active_at DESC)",
         "CREATE INDEX agent_group_status_composite IF NOT EXISTS FOR (a:Agent) ON (a.status, a.group_names)",
@@ -223,7 +210,7 @@ async def init_neo4j_constraints():
         "CREATE INDEX checkpoint_thread_created_composite IF NOT EXISTS FOR (c:Checkpoint) ON (c.thread_id, c.created_at DESC)",
         "CREATE INDEX integration_status_platform_composite IF NOT EXISTS FOR (i:Integration) ON (i.status, i.platform)",
     ]
-    
+
     try:
         session = neo4j_manager.get_session()
         try:
@@ -234,7 +221,7 @@ async def init_neo4j_constraints():
                     logger.info(f"Successfully created constraint: {query[:50]}...")
                 except Exception as e:
                     logger.warning(f"Constraint creation failed (may already exist): {e}")
-            
+
             # Create indexes
             for query in indexes_queries:
                 try:
@@ -242,11 +229,11 @@ async def init_neo4j_constraints():
                     logger.info(f"Successfully created index: {query[:50]}...")
                 except Exception as e:
                     logger.warning(f"Index creation failed (may already exist): {e}")
-            
+
             logger.info("Neo4j constraints and indexes initialized successfully")
         finally:
             await session.close()
-            
+
     except Exception as e:
         logger.error(f"Failed to initialize Neo4j constraints: {e}")
         raise

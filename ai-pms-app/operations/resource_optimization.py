@@ -5,18 +5,18 @@ AI-powered inventory optimization, waste reduction, and resource management
 for maximum efficiency and sustainability in hotel operations.
 """
 
-import asyncio
 import logging
-from datetime import datetime, timedelta
-from typing import Dict, List, Optional, Any, Tuple
+from datetime import datetime
+from typing import Dict, List, Optional, Any
 from dataclasses import dataclass
 from enum import Enum
 import json
 
-from core.langchain_compat import SystemMessage, HumanMessage, warn_if_unavailable
+from core.langchain_compat import SystemMessage, HumanMessage
 from core.langchain_compat import BaseLLM
 
 logger = logging.getLogger(__name__)
+
 
 class ResourceType(Enum):
     ROOM_SUPPLIES = "room_supplies"
@@ -30,6 +30,7 @@ class ResourceType(Enum):
     UTILITIES = "utilities"
     STAFF_RESOURCES = "staff_resources"
 
+
 class OptimizationType(Enum):
     INVENTORY_LEVELS = "inventory_levels"
     PROCUREMENT_STRATEGY = "procurement_strategy"
@@ -38,9 +39,11 @@ class OptimizationType(Enum):
     SUSTAINABILITY = "sustainability"
     UTILIZATION_EFFICIENCY = "utilization_efficiency"
 
+
 @dataclass
 class InventoryItem:
     """Inventory item data"""
+
     item_id: str
     name: str
     category: ResourceType
@@ -56,9 +59,11 @@ class InventoryItem:
     last_restocked: datetime
     expiry_date: Optional[datetime]
 
+
 @dataclass
 class OptimizationRecommendation:
     """Resource optimization recommendation"""
+
     recommendation_id: str
     resource_type: ResourceType
     optimization_type: OptimizationType
@@ -72,9 +77,11 @@ class OptimizationRecommendation:
     success_probability: float
     implementation_steps: List[str]
 
+
 @dataclass
 class WasteAnalysis:
     """Waste analysis results"""
+
     analysis_id: str
     resource_type: ResourceType
     waste_percentage: float
@@ -85,9 +92,11 @@ class WasteAnalysis:
     environmental_impact: Dict[str, float]
     recommendations: List[str]
 
+
 @dataclass
 class ProcurementStrategy:
     """Optimized procurement strategy"""
+
     strategy_id: str
     resource_category: ResourceType
     recommended_suppliers: List[Dict[str, Any]]
@@ -97,19 +106,33 @@ class ProcurementStrategy:
     cost_optimization_potential: float
     risk_mitigation_strategies: List[str]
 
+
 class ResourceOptimizationEngine:
     """AI-powered resource optimization system"""
-    
-    def __init__(self, llm: BaseLLM):
-        self.llm = llm
+
+    def __init__(self, llm: BaseLLM = None):
+        # Use provided LLM or get dynamic LLM from dispatcher
+        if llm is None:
+            try:
+                from workflows.dynamic.dispatcher import get_llm
+
+                self.llm = get_llm()
+            except ImportError:
+                self.llm = None
+                logger.warning("Could not import LLM dispatcher - LLM features will be disabled")
+        else:
+            self.llm = llm
+
         self.inventory_data = {}
         self.waste_tracking = {}
         self.procurement_data = {}
         self.optimization_history = {}
-        
-    async def analyze_inventory_optimization(self, inventory_items: List[InventoryItem]) -> List[OptimizationRecommendation]:
+
+    async def analyze_inventory_optimization(
+        self, inventory_items: List[InventoryItem]
+    ) -> List[OptimizationRecommendation]:
         """Analyze inventory and generate optimization recommendations"""
-        
+
         prompt = f"""Analyze inventory optimization opportunities:
 
 Inventory Items:
@@ -134,14 +157,18 @@ Generate detailed optimization recommendations with:
 - Timeline recommendations"""
 
         try:
-            response = await self.llm.ainvoke([
-                SystemMessage(content="You are an expert inventory optimization analyst for luxury hotel operations."),
-                HumanMessage(content=prompt)
-            ])
-            
+            response = await self.llm.ainvoke(
+                [
+                    SystemMessage(
+                        content="You are an expert inventory optimization analyst for luxury hotel operations."
+                    ),
+                    HumanMessage(content=prompt),
+                ]
+            )
+
             # Parse optimization recommendations
             recommendations_data = self._parse_optimization_recommendations(response.content)
-            
+
             recommendations = []
             for rec_data in recommendations_data:
                 recommendation = OptimizationRecommendation(
@@ -156,20 +183,21 @@ Generate detailed optimization recommendations with:
                     implementation_cost=rec_data["implementation_cost"],
                     roi_timeline=rec_data["roi_timeline"],
                     success_probability=rec_data["success_probability"],
-                    implementation_steps=rec_data["implementation_steps"]
+                    implementation_steps=rec_data["implementation_steps"],
                 )
                 recommendations.append(recommendation)
-            
+
             return recommendations
-            
+
         except Exception as e:
             logger.error(f"Error analyzing inventory optimization: {e}")
             return []
-    
-    async def analyze_waste_reduction(self, resource_types: List[ResourceType], 
-                                   time_period: int = 30) -> List[WasteAnalysis]:
+
+    async def analyze_waste_reduction(
+        self, resource_types: List[ResourceType], time_period: int = 30
+    ) -> List[WasteAnalysis]:
         """Analyze waste patterns and reduction opportunities"""
-        
+
         prompt = f"""Analyze waste reduction opportunities for the following resource types:
 {', '.join([rt.value for rt in resource_types])}
 
@@ -194,14 +222,18 @@ Provide comprehensive waste analysis with:
 - Implementation roadmap"""
 
         try:
-            response = await self.llm.ainvoke([
-                SystemMessage(content="You are an expert waste reduction analyst for sustainable hospitality operations."),
-                HumanMessage(content=prompt)
-            ])
-            
+            response = await self.llm.ainvoke(
+                [
+                    SystemMessage(
+                        content="You are an expert waste reduction analyst for sustainable hospitality operations."
+                    ),
+                    HumanMessage(content=prompt),
+                ]
+            )
+
             # Parse waste analysis results
             waste_analyses = self._parse_waste_analysis(response.content, resource_types)
-            
+
             analyses = []
             for analysis_data in waste_analyses:
                 analysis = WasteAnalysis(
@@ -213,20 +245,21 @@ Provide comprehensive waste analysis with:
                     reduction_potential=analysis_data["reduction_potential"],
                     cost_savings_opportunity=analysis_data["cost_savings_opportunity"],
                     environmental_impact=analysis_data["environmental_impact"],
-                    recommendations=analysis_data["recommendations"]
+                    recommendations=analysis_data["recommendations"],
                 )
                 analyses.append(analysis)
-            
+
             return analyses
-            
+
         except Exception as e:
             logger.error(f"Error analyzing waste reduction: {e}")
             return []
-    
-    async def optimize_procurement_strategy(self, resource_category: ResourceType, 
-                                          spending_data: Dict[str, Any]) -> ProcurementStrategy:
+
+    async def optimize_procurement_strategy(
+        self, resource_category: ResourceType, spending_data: Dict[str, Any]
+    ) -> ProcurementStrategy:
         """Optimize procurement strategy for resource category"""
-        
+
         prompt = f"""Optimize procurement strategy for {resource_category.value}:
 
 Current Spending Data:
@@ -251,14 +284,16 @@ Provide comprehensive procurement strategy with:
 - Risk mitigation strategies"""
 
         try:
-            response = await self.llm.ainvoke([
-                SystemMessage(content="You are an expert procurement strategist for luxury hotel operations."),
-                HumanMessage(content=prompt)
-            ])
-            
+            response = await self.llm.ainvoke(
+                [
+                    SystemMessage(content="You are an expert procurement strategist for luxury hotel operations."),
+                    HumanMessage(content=prompt),
+                ]
+            )
+
             # Parse procurement strategy
             strategy_data = self._parse_procurement_strategy(response.content, resource_category)
-            
+
             return ProcurementStrategy(
                 strategy_id=f"proc_{datetime.now().strftime('%Y%m%d_%H%M%S')}",
                 resource_category=resource_category,
@@ -267,16 +302,16 @@ Provide comprehensive procurement strategy with:
                 bulk_purchasing_opportunities=strategy_data["bulk_purchasing_opportunities"],
                 contract_recommendations=strategy_data["contract_recommendations"],
                 cost_optimization_potential=strategy_data["cost_optimization_potential"],
-                risk_mitigation_strategies=strategy_data["risk_mitigation_strategies"]
+                risk_mitigation_strategies=strategy_data["risk_mitigation_strategies"],
             )
-            
+
         except Exception as e:
             logger.error(f"Error optimizing procurement strategy: {e}")
             return self._create_procurement_strategy_error(resource_category)
-    
+
     async def predict_resource_needs(self, forecast_period: int = 30) -> Dict[str, Any]:
         """Predict future resource needs based on forecasts"""
-        
+
         prompt = f"""Predict resource needs for the next {forecast_period} days.
 
 Consider:
@@ -298,14 +333,16 @@ Provide comprehensive resource forecast with:
 - Risk factors and mitigation"""
 
         try:
-            response = await self.llm.ainvoke([
-                SystemMessage(content="You are an expert resource forecasting analyst for hospitality operations."),
-                HumanMessage(content=prompt)
-            ])
-            
+            response = await self.llm.ainvoke(
+                [
+                    SystemMessage(content="You are an expert resource forecasting analyst for hospitality operations."),
+                    HumanMessage(content=prompt),
+                ]
+            )
+
             # Parse resource forecast
             forecast_data = self._parse_resource_forecast(response.content)
-            
+
             return {
                 "forecast_period_days": forecast_period,
                 "demand_projections": forecast_data["demand_projections"],
@@ -315,17 +352,18 @@ Provide comprehensive resource forecast with:
                 "budget_requirements": forecast_data["budget_requirements"],
                 "risk_factors": forecast_data["risk_factors"],
                 "mitigation_strategies": forecast_data["mitigation_strategies"],
-                "confidence_level": forecast_data["confidence_level"]
+                "confidence_level": forecast_data["confidence_level"],
             }
-            
+
         except Exception as e:
             logger.error(f"Error predicting resource needs: {e}")
             return self._create_resource_forecast_error(forecast_period)
-    
-    async def analyze_utilization_efficiency(self, resource_category: ResourceType, 
-                                           utilization_data: Dict[str, Any]) -> Dict[str, Any]:
+
+    async def analyze_utilization_efficiency(
+        self, resource_category: ResourceType, utilization_data: Dict[str, Any]
+    ) -> Dict[str, Any]:
         """Analyze resource utilization efficiency"""
-        
+
         prompt = f"""Analyze utilization efficiency for {resource_category.value}:
 
 Utilization Data:
@@ -350,14 +388,16 @@ Provide comprehensive efficiency analysis with:
 - Implementation roadmap"""
 
         try:
-            response = await self.llm.ainvoke([
-                SystemMessage(content="You are an expert resource efficiency analyst for hospitality operations."),
-                HumanMessage(content=prompt)
-            ])
-            
+            response = await self.llm.ainvoke(
+                [
+                    SystemMessage(content="You are an expert resource efficiency analyst for hospitality operations."),
+                    HumanMessage(content=prompt),
+                ]
+            )
+
             # Parse efficiency analysis
             efficiency_data = self._parse_efficiency_analysis(response.content)
-            
+
             return {
                 "resource_category": resource_category.value,
                 "current_efficiency_metrics": efficiency_data["current_metrics"],
@@ -366,13 +406,13 @@ Provide comprehensive efficiency analysis with:
                 "cost_optimization_potential": efficiency_data["cost_potential"],
                 "quality_considerations": efficiency_data["quality_considerations"],
                 "implementation_roadmap": efficiency_data["roadmap"],
-                "expected_benefits": efficiency_data["expected_benefits"]
+                "expected_benefits": efficiency_data["expected_benefits"],
             }
-            
+
         except Exception as e:
             logger.error(f"Error analyzing utilization efficiency: {e}")
             return self._create_efficiency_analysis_error(resource_category.value)
-    
+
     def _parse_optimization_recommendations(self, response: str) -> List[Dict[str, Any]]:
         """Parse optimization recommendations from LLM response"""
         return [
@@ -387,10 +427,10 @@ Provide comprehensive efficiency analysis with:
                 "implementation_cost": 3000,
                 "roi_timeline": "6 months",
                 "success_probability": 0.85,
-                "implementation_steps": ["Analyze usage patterns", "Set new reorder points", "Train staff"]
+                "implementation_steps": ["Analyze usage patterns", "Set new reorder points", "Train staff"],
             }
         ]
-    
+
     def _parse_waste_analysis(self, response: str, resource_types: List[ResourceType]) -> List[Dict[str, Any]]:
         """Parse waste analysis from LLM response"""
         return [
@@ -402,47 +442,42 @@ Provide comprehensive efficiency analysis with:
                 "reduction_potential": 35.0,
                 "cost_savings_opportunity": 2975.00,
                 "environmental_impact": {"co2_reduction": 2.3, "waste_diversion": 1.8},
-                "recommendations": ["Implement inventory tracking", "Optimize ordering quantities"]
+                "recommendations": ["Implement inventory tracking", "Optimize ordering quantities"],
             }
         ]
-    
+
     def _parse_procurement_strategy(self, response: str, resource_category: ResourceType) -> Dict[str, Any]:
         """Parse procurement strategy from LLM response"""
         return {
             "recommended_suppliers": [
                 {"name": "Premium Supplies Co", "score": 4.5, "reliability": 0.95},
-                {"name": "Quality Hotel Products", "score": 4.2, "reliability": 0.88}
+                {"name": "Quality Hotel Products", "score": 4.2, "reliability": 0.88},
             ],
             "ordering_strategy": "Bi-weekly bulk orders with safety stock",
             "bulk_purchasing_opportunities": [
                 {"item": "Bathroom amenities", "volume_discount": 15, "min_quantity": 1000}
             ],
-            "contract_recommendations": [
-                {"type": "Annual contract", "benefits": ["Price lock", "Priority delivery"]}
-            ],
+            "contract_recommendations": [{"type": "Annual contract", "benefits": ["Price lock", "Priority delivery"]}],
             "cost_optimization_potential": 18.5,
-            "risk_mitigation_strategies": ["Multi-supplier approach", "Safety stock maintenance"]
+            "risk_mitigation_strategies": ["Multi-supplier approach", "Safety stock maintenance"],
         }
-    
+
     def _parse_resource_forecast(self, response: str) -> Dict[str, Any]:
         """Parse resource forecast from LLM response"""
         return {
             "demand_projections": {
                 "room_supplies": {"increase": 12, "confidence": 0.85},
-                "food_beverage": {"increase": 8, "confidence": 0.78}
+                "food_beverage": {"increase": 8, "confidence": 0.78},
             },
             "cost_projections": {"total_increase": 10.5, "inflation_impact": 3.2},
-            "inventory_recommendations": {
-                "safety_stock_increase": 20,
-                "reorder_point_adjustment": 15
-            },
+            "inventory_recommendations": {"safety_stock_increase": 20, "reorder_point_adjustment": 15},
             "procurement_timing": {"advance_notice": 14, "order_frequency": "weekly"},
             "budget_requirements": {"additional_budget": 50000, "contingency": 10},
             "risk_factors": ["Supply chain disruptions", "Price volatility"],
             "mitigation_strategies": ["Diversified suppliers", "Forward contracts"],
-            "confidence_level": 0.82
+            "confidence_level": 0.82,
         }
-    
+
     def _parse_efficiency_analysis(self, response: str) -> Dict[str, Any]:
         """Parse efficiency analysis from LLM response"""
         return {
@@ -452,18 +487,20 @@ Provide comprehensive efficiency analysis with:
             "cost_potential": {"annual_savings": 35000, "roi_percentage": 180},
             "quality_considerations": ["Maintain service standards", "Guest experience preservation"],
             "roadmap": ["Phase 1: Assessment", "Phase 2: Implementation", "Phase 3: Monitoring"],
-            "expected_benefits": {"efficiency_gain": 15, "cost_reduction": 12}
+            "expected_benefits": {"efficiency_gain": 15, "cost_reduction": 12},
         }
-    
+
     def _format_inventory_items(self, items: List[InventoryItem]) -> str:
         """Format inventory items for analysis"""
         formatted = []
         for item in items:
-            formatted.append(f"Item: {item.name}, Category: {item.category.value}, "
-                           f"Stock: {item.current_stock}, Min: {item.minimum_stock}, "
-                           f"Usage Rate: {item.usage_rate}/day, Waste Rate: {item.waste_rate}%")
+            formatted.append(
+                f"Item: {item.name}, Category: {item.category.value}, "
+                f"Stock: {item.current_stock}, Min: {item.minimum_stock}, "
+                f"Usage Rate: {item.usage_rate}/day, Waste Rate: {item.waste_rate}%"
+            )
         return "\n".join(formatted)
-    
+
     def _create_procurement_strategy_error(self, resource_category: ResourceType) -> ProcurementStrategy:
         """Create error response for procurement strategy"""
         return ProcurementStrategy(
@@ -474,9 +511,9 @@ Provide comprehensive efficiency analysis with:
             bulk_purchasing_opportunities=[],
             contract_recommendations=[],
             cost_optimization_potential=0.0,
-            risk_mitigation_strategies=["Manual review required"]
+            risk_mitigation_strategies=["Manual review required"],
         )
-    
+
     def _create_resource_forecast_error(self, forecast_period: int) -> Dict[str, Any]:
         """Create error response for resource forecast"""
         return {
@@ -489,9 +526,9 @@ Provide comprehensive efficiency analysis with:
             "risk_factors": ["Forecasting failed"],
             "mitigation_strategies": ["Manual planning required"],
             "confidence_level": 0.0,
-            "error": "Resource forecast failed"
+            "error": "Resource forecast failed",
         }
-    
+
     def _create_efficiency_analysis_error(self, resource_type: str) -> Dict[str, Any]:
         """Create error response for efficiency analysis"""
         return {
@@ -503,5 +540,5 @@ Provide comprehensive efficiency analysis with:
             "quality_considerations": [],
             "implementation_roadmap": [],
             "expected_benefits": {},
-            "error": "Efficiency analysis failed"
+            "error": "Efficiency analysis failed",
         }

@@ -4,13 +4,15 @@ Basic model definitions for employee and department data
 """
 
 from datetime import datetime
-from typing import List, Dict, Any, Optional
+from typing import Dict, Any
 from enum import Enum
+
 
 class DepartmentType(str, Enum):
     FRONT_OFFICE = "FRONT_OFFICE"
     HOUSEKEEPING = "HOUSEKEEPING"
     FOOD_BEVERAGE = "FOOD_BEVERAGE"
+
 
 class AvailabilityStatus(str, Enum):
     AVAILABLE = "available"
@@ -18,19 +20,30 @@ class AvailabilityStatus(str, Enum):
     OFF_DUTY = "off_duty"
     UNAVAILABLE = "unavailable"
 
+
 class EmploymentStatus(str, Enum):
     ACTIVE = "active"
     INACTIVE = "inactive"
     ON_LEAVE = "on_leave"
     TERMINATED = "terminated"
 
+
 class Employee:
     """Simplified employee class for staff management"""
-    
-    def __init__(self, employee_id: str, first_name: str, last_name: str, 
-                 email: str, phone: str, department: str, job_title: str,
-                 hire_date: str, availability_status: str = "available",
-                 employment_status: str = "active"):
+
+    def __init__(
+        self,
+        employee_id: str,
+        first_name: str,
+        last_name: str,
+        email: str,
+        phone: str,
+        department: str,
+        job_title: str,
+        hire_date: str,
+        availability_status: str = "available",
+        employment_status: str = "active",
+    ):
         self.employee_id = employee_id
         self.first_name = first_name
         self.last_name = last_name
@@ -47,7 +60,7 @@ class Employee:
         self.performance_rating = "good"
         self.created_at = datetime.utcnow()
         self.updated_at = datetime.utcnow()
-    
+
     def assign_task(self, task_data: Dict[str, Any]) -> bool:
         """Simplified task assignment"""
         try:
@@ -58,7 +71,7 @@ class Employee:
             return True
         except Exception:
             return False
-    
+
     def update_performance_metrics(self):
         """Simplified performance update"""
         if self.efficiency_score >= 90:
@@ -70,7 +83,7 @@ class Employee:
         else:
             self.performance_rating = "poor"
         self.updated_at = datetime.utcnow()
-    
+
     def to_dict(self) -> Dict[str, Any]:
         """Convert employee to dictionary"""
         return {
@@ -89,15 +102,22 @@ class Employee:
             "current_workload": self.current_workload,
             "performance_rating": self.performance_rating,
             "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+
 
 class Department:
     """Simplified department class for staff management"""
-    
-    def __init__(self, department_id: str, name: str, department_type: str,
-                 status: str = "active", budgeted_positions: int = 10,
-                 staffing_level: int = 8):
+
+    def __init__(
+        self,
+        department_id: str,
+        name: str,
+        department_type: str,
+        status: str = "active",
+        budgeted_positions: int = 10,
+        staffing_level: int = 8,
+    ):
         self.department_id = department_id
         self.name = name
         self.department_type = department_type
@@ -108,7 +128,7 @@ class Department:
         self.display_name = name
         self.created_at = datetime.utcnow()
         self.updated_at = datetime.utcnow()
-    
+
     def to_dict(self) -> Dict[str, Any]:
         """Convert department to dictionary"""
         return {
@@ -121,8 +141,9 @@ class Department:
             "staffing_level": self.staffing_level,
             "filled_positions": self.filled_positions,
             "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+
 
 def create_housekeeping_employee(**kwargs) -> Employee:
     """Create a housekeeping employee"""
@@ -130,17 +151,20 @@ def create_housekeeping_employee(**kwargs) -> Employee:
     employee.job_title = "Housekeeping Attendant"
     return employee
 
+
 def create_fb_employee(**kwargs) -> Employee:
     """Create a food & beverage employee"""
     employee = Employee(**kwargs)
     employee.job_title = "Restaurant Server"
     return employee
 
+
 def create_front_office_employee(**kwargs) -> Employee:
     """Create a front office employee"""
     employee = Employee(**kwargs)
     employee.job_title = "Front Desk Agent"
     return employee
+
 
 def create_department(**kwargs) -> Department:
     """Create a new department"""

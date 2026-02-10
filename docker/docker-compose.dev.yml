@@ -1,0 +1,152 @@
+version: '3.8'
+
+services:
+  # Redis Database
+  redis:
+    image: redis:7-alpine
+    container_name: ai-pms-redis-dev
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_dev_data:/data
+    networks:
+      - ai_pms_dev_network
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+
+  # Neo4j Database  
+  neo4j:
+    image: neo4j:5.15-community
+    container_name: ai-pms-neo4j-dev
+    environment:
+      - NEO4J_AUTH=${NEO4J_USERNAME}/${NEO4J_PASSWORD}
+      - NEO4J_PLUGINS=["apoc","graph-data-science"]
+      - NEO4J_dbms_security_procedures_unrestricted=apoc.*,gds.*
+      - NEO4J_dbms_memory_heap_initial__size=512M
+      - NEO4J_dbms_memory_heap_max__size=1G
+    ports:
+      - "${NEO4J_HTTP_PORT:-7474}:7474"
+      - "${NEO4J_BOLT_PORT:-7687}:7687"
+    volumes:
+      - neo4j_dev_data:/data
+      - neo4j_dev_logs:/logs
+      - neo4j_dev_import:/var/lib/neo4j/import
+      - neo4j_dev_plugins:/plugins
+    networks:
+      - ai_pms_dev_network
+    restart: unless-stopped
+
+  # Hotel AI Backend Application (Development)
+  ai-app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.dev
+    image: ai-pms-app:dev
+    container_name: ai-pms-app-dev
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - ../ai-pms-app:/app/ai-pms-app          # Live code mounting for development
+      - ai_app_dev_cache:/root/.cache                # Python cache
+      - pip_dev_cache:/root/.cache/pip              # pip cache
+      - ../logs:/app/logs                           # Application logs
+    networks:
+      - ai_pms_dev_network
+    depends_on:
+      redis:
+        condition: service_started
+      neo4j:
+        condition: service_started
+    environment:
+      # Database Configuration
+      - NEO4J_URI=neo4j://neo4j:${NEO4J_BOLT_PORT:-7687}
+      - NEO4J_USERNAME=${NEO4J_USERNAME}
+      - NEO4J_PASSWORD=${NEO4J_PASSWORD}
+      - NEO4J_DATABASE=${NEO4J_DATABASE}
+      
+      # Redis Configuration
+      - REDIS_URL=redis://redis:${REDIS_PORT:-6379}/0
+      - REDIS_CACHE_URL=redis://redis:${REDIS_PORT:-6379}/1
+      - REDIS_SESSION_URL=redis://redis:${REDIS_PORT:-6379}/2
+      - REDIS_SOCKETIO_URL=redis://redis:${REDIS_PORT:-6379}/3
+      - REDIS_QUEUE_URL=redis://redis:${REDIS_PORT:-6379}/4
+      - REDIS_PUBSUB_URL=redis://redis:${REDIS_PORT:-6379}/5
+      
+      # API Configuration
+      - API_HOST=${API_HOST}
+      - API_PORT=${API_PORT}
+      - API_WORKERS=1  # Single worker for development
+      - CORS_ORIGINS=${CORS_ORIGINS}
+      - CORS_ALLOW_CREDENTIALS=${CORS_ALLOW_CREDENTIALS}
+      
+      # LLM Configuration
+      - LLM_PROVIDER=${LLM_PROVIDER}
+      - LLM_MODEL=${LLM_MODEL}
+      - LLM_TEMPERATURE=${LLM_TEMPERATURE}
+      - LLM_BASE_URL=${LLM_BASE_URL}
+      
+      # OpenAI Configuration
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - OPENAI_MODEL=${OPENAI_MODEL}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL}
+      - OPENAI_TEMPERATURE=${OPENAI_TEMPERATURE}
+      - OPENAI_MAX_TOKENS=${OPENAI_MAX_TOKENS}
+      - OPENAI_TIMEOUT=${OPENAI_TIMEOUT}
+      
+      # Ollama Configuration
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL}
+      - OLLAMA_MODEL=${OLLAMA_MODEL}
+      - OLLAMA_TIMEOUT=${OLLAMA_TIMEOUT}
+      - OLLAMA_GPU_ACCELERATION=${OLLAMA_GPU_ACCELERATION}
+      - OLLAMA_NUM_GPU=${OLLAMA_NUM_GPU}
+      - OLLAMA_NUM_THREAD=${OLLAMA_NUM_THREAD}
+      - OLLAMA_MAX_CONTEXT=${OLLAMA_MAX_CONTEXT}
+      
+
+      
+      # Development Configuration
+      - APP_NAME=${APP_NAME}
+      - DEBUG=true                                    # Always debug in development
+      - ENVIRONMENT=development
+      - FASTAPI_RELOAD=true                             # Enable auto-reload
+      - LOG_LEVEL=${LOG_LEVEL:-DEBUG}
+      
+      # Security Configuration
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - ACCESS_TOKEN_EXPIRE_MINUTES=${ACCESS_TOKEN_EXPIRE_MINUTES}
+      - ENABLE_RATE_LIMITING=false                      # Disable rate limiting in dev
+      - MAX_REQUESTS_PER_MINUTE=${MAX_REQUESTS_PER_MINUTE}
+      - ENABLE_API_KEY_AUTH=${ENABLE_API_KEY_AUTH}
+      - API_KEY_LENGTH=${API_KEY_LENGTH}
+      
+      # LangSmith Tracing
+      - LANGCHAIN_TRACING_V2=${LANGCHAIN_TRACING_V2}
+      - LANGCHAIN_API_KEY=${LANGCHAIN_API_KEY}
+      - LANGCHAIN_PROJECT=${LANGCHAIN_PROJECT}
+      - LANGCHAIN_ENDPOINT=${LANGCHAIN_ENDPOINT}
+      
+    restart: unless-stopped
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+volumes:
+  redis_dev_data:
+    driver: local
+  neo4j_dev_data:
+    driver: local
+  neo4j_dev_logs:
+    driver: local
+  neo4j_dev_import:
+    driver: local
+  neo4j_dev_plugins:
+    driver: local
+  ai_app_dev_cache:
+    driver: local
+  pip_dev_cache:
+    driver: local
+
+networks:
+  ai_pms_dev_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.21.0.0/16

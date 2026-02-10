@@ -5,8 +5,8 @@ Handles all reservation operations with integrated pricing calculations and work
 """
 
 import logging
-from datetime import datetime, timedelta
-from typing import Dict, List, Any, Optional, Tuple
+from datetime import datetime
+from typing import Dict, Any, Optional
 from enum import Enum
 from dataclasses import dataclass
 
@@ -14,6 +14,7 @@ from services.base.base_business_service import BaseBusinessService
 from services.pricing.pricing_service import PricingService
 
 logger = logging.getLogger(__name__)
+
 
 class ReservationStatus(Enum):
     DRAFT = "draft"
@@ -23,15 +24,18 @@ class ReservationStatus(Enum):
     CANCELLED = "cancelled"
     NO_SHOW = "no_show"
 
+
 class PaymentStatus(Enum):
     PENDING = "pending"
     PARTIAL = "partial"
     PAID = "paid"
     REFUNDED = "refunded"
 
+
 @dataclass
 class ReservationRequest:
     """Reservation request data structure"""
+
     guest_name: str
     guest_email: Optional[str]
     guest_phone: Optional[str]
@@ -43,6 +47,7 @@ class ReservationRequest:
     special_requests: Optional[str] = None
     promotional_code: Optional[str] = None
     source: str = "direct"  # direct, phone, website, travel_agent
+
 
 class ReservationService(BaseBusinessService):
     """Enhanced reservation service with pricing and business process integration"""
@@ -61,7 +66,7 @@ class ReservationService(BaseBusinessService):
             "no_show_penalty_percent": 100,
             "modification_allowed_hours": 48,
             "max_nights_per_reservation": 30,
-            "max_occupancy_per_room": 4
+            "max_occupancy_per_room": 4,
         }
 
     async def validate_business_rules(self, operation: str, data: Dict) -> tuple[bool, Optional[str]]:
@@ -71,16 +76,16 @@ class ReservationService(BaseBusinessService):
             try:
                 checkin = datetime.strptime(data["checkin_date"], "%Y-%m-%d")
                 checkout = datetime.strptime(data["checkout_date"], "%Y-%m-%d")
-                
+
                 if checkout <= checkin:
                     return False, "Check-out date must be after check-in date"
-                
+
                 if checkin < datetime.now().replace(hour=0, minute=0, second=0, microsecond=0):
                     return False, "Check-in date cannot be in the past"
-                    
+
                 if (checkout - checkin).days > 30:
                     return False, "Maximum stay is 30 nights"
-                    
+
             except ValueError:
                 return False, "Invalid date format. Use YYYY-MM-DD"
 
@@ -94,7 +99,7 @@ class ReservationService(BaseBusinessService):
             # Validate guest information
             if not data.get("guest_name"):
                 return False, "Guest name is required"
-            
+
             if not data.get("guest_email") and not data.get("guest_phone"):
                 return False, "Either guest email or phone number is required"
 
@@ -114,7 +119,7 @@ class ReservationService(BaseBusinessService):
 
     async def create_reservation(self, request: ReservationRequest) -> Dict[str, Any]:
         """Create a new reservation with pricing and business process execution"""
-        
+
         try:
             # Convert request to dict for business process execution
             reservation_data = {
@@ -128,14 +133,12 @@ class ReservationService(BaseBusinessService):
                 "children": request.children,
                 "special_requests": request.special_requests,
                 "promotional_code": request.promotional_code,
-                "source": request.source
+                "source": request.source,
             }
 
             # Execute business process
             process_result = await self.execute_business_process(
-                "create_reservation",
-                reservation_data,
-                {"source": request.source}
+                "create_reservation", reservation_data, {"source": request.source}
             )
 
             # Create reservation in ERP
@@ -149,7 +152,7 @@ class ReservationService(BaseBusinessService):
                 "adults": request.adults,
                 "children": request.children,
                 "special_requests": request.special_requests,
-                "status": ReservationStatus.DRAFT.value
+                "status": ReservationStatus.DRAFT.value,
             }
 
             reservation = await self.adapter.create_hotel_reservation(erp_data)
@@ -160,7 +163,7 @@ class ReservationService(BaseBusinessService):
                 request.checkin_date,
                 request.checkout_date,
                 request.adults + request.children,
-                request.promotional_code
+                request.promotional_code,
             )
 
             # Update reservation with pricing and confirm
@@ -169,14 +172,10 @@ class ReservationService(BaseBusinessService):
                 "currency": pricing_result["currency"],
                 "rate_per_night": pricing_result["average_rate"],
                 "status": ReservationStatus.CONFIRMED.value,
-                "pricing_details": pricing_result
+                "pricing_details": pricing_result,
             }
 
-            confirmed_reservation = await self.adapter.update(
-                "Hotel Reservation", 
-                reservation["name"], 
-                update_data
-            )
+            confirmed_reservation = await self.adapter.update("Hotel Reservation", reservation["name"], update_data)
 
             return {
                 "reservation": confirmed_reservation,
@@ -184,24 +183,20 @@ class ReservationService(BaseBusinessService):
                 "process_result": process_result,
                 "status": ReservationStatus.CONFIRMED.value,
                 "payment_status": PaymentStatus.PENDING.value,
-                "created_at": datetime.utcnow().isoformat()
+                "created_at": datetime.utcnow().isoformat(),
             }
 
         except Exception as e:
             self.logger.error(f"Failed to create reservation: {str(e)}")
             raise
 
-    async def modify_reservation(
-        self,
-        reservation_id: str,
-        modifications: Dict[str, Any]
-    ) -> Dict[str, Any]:
+    async def modify_reservation(self, reservation_id: str, modifications: Dict[str, Any]) -> Dict[str, Any]:
         """Modify an existing reservation"""
-        
+
         try:
             # Get current reservation
             current = await self.adapter.read("Hotel Reservation", reservation_id)
-            
+
             if not current:
                 raise ValueError(f"Reservation {reservation_id} not found")
 
@@ -213,33 +208,24 @@ class ReservationService(BaseBusinessService):
             modification_data = {
                 "reservation_id": reservation_id,
                 "current_reservation": current,
-                "modifications": modifications
+                "modifications": modifications,
             }
 
-            process_result = await self.execute_business_process(
-                "modify_reservation",
-                modification_data
-            )
+            process_result = await self.execute_business_process("modify_reservation", modification_data)
 
             # If dates or room type changed, recalculate pricing
             if any(key in modifications for key in ["checkin_date", "checkout_date", "room_type"]):
-                new_pricing = await self._recalculate_reservation_pricing(
-                    current, modifications
-                )
+                new_pricing = await self._recalculate_reservation_pricing(current, modifications)
                 modifications.update(new_pricing)
 
             # Update reservation
-            updated_reservation = await self.adapter.update(
-                "Hotel Reservation", 
-                reservation_id, 
-                modifications
-            )
+            updated_reservation = await self.adapter.update("Hotel Reservation", reservation_id, modifications)
 
             return {
                 "reservation": updated_reservation,
                 "modifications": modifications,
                 "process_result": process_result,
-                "updated_at": datetime.utcnow().isoformat()
+                "updated_at": datetime.utcnow().isoformat(),
             }
 
         except Exception as e:
@@ -247,17 +233,14 @@ class ReservationService(BaseBusinessService):
             raise
 
     async def cancel_reservation(
-        self,
-        reservation_id: str,
-        reason: Optional[str] = None,
-        refund_percentage: Optional[float] = None
+        self, reservation_id: str, reason: Optional[str] = None, refund_percentage: Optional[float] = None
     ) -> Dict[str, Any]:
         """Cancel a reservation with policy enforcement"""
-        
+
         try:
             # Get current reservation
             current = await self.adapter.read("Hotel Reservation", reservation_id)
-            
+
             if not current:
                 raise ValueError(f"Reservation {reservation_id} not found")
 
@@ -265,60 +248,47 @@ class ReservationService(BaseBusinessService):
                 raise ValueError("Cannot cancel a checked-out or already cancelled reservation")
 
             # Calculate cancellation charges
-            cancellation_result = await self._calculate_cancellation_charges(
-                current, refund_percentage
-            )
+            cancellation_result = await self._calculate_cancellation_charges(current, refund_percentage)
 
             # Execute cancellation business process
             cancellation_data = {
                 "reservation_id": reservation_id,
                 "reason": reason,
                 "current_reservation": current,
-                "cancellation_charges": cancellation_result
+                "cancellation_charges": cancellation_result,
             }
 
-            process_result = await self.execute_business_process(
-                "cancel_reservation",
-                cancellation_data
-            )
+            process_result = await self.execute_business_process("cancel_reservation", cancellation_data)
 
             # Update reservation status
             update_data = {
                 "status": ReservationStatus.CANCELLED.value,
                 "cancelled_at": datetime.utcnow().isoformat(),
                 "cancellation_reason": reason,
-                "cancellation_charges": cancellation_result
+                "cancellation_charges": cancellation_result,
             }
 
-            cancelled_reservation = await self.adapter.update(
-                "Hotel Reservation", 
-                reservation_id, 
-                update_data
-            )
+            cancelled_reservation = await self.adapter.update("Hotel Reservation", reservation_id, update_data)
 
             return {
                 "reservation": cancelled_reservation,
                 "cancellation_charges": cancellation_result,
                 "refund_amount": cancellation_result.get("refund_amount", 0),
                 "process_result": process_result,
-                "cancelled_at": datetime.utcnow().isoformat()
+                "cancelled_at": datetime.utcnow().isoformat(),
             }
 
         except Exception as e:
             self.logger.error(f"Failed to cancel reservation {reservation_id}: {str(e)}")
             raise
 
-    async def checkin_reservation(
-        self,
-        reservation_id: str,
-        room_number: Optional[str] = None
-    ) -> Dict[str, Any]:
+    async def checkin_reservation(self, reservation_id: str, room_number: Optional[str] = None) -> Dict[str, Any]:
         """Process check-in for a reservation"""
-        
+
         try:
             # Get reservation
             reservation = await self.adapter.read("Hotel Reservation", reservation_id)
-            
+
             if not reservation:
                 raise ValueError(f"Reservation {reservation_id} not found")
 
@@ -326,16 +296,9 @@ class ReservationService(BaseBusinessService):
                 raise ValueError("Only confirmed reservations can be checked in")
 
             # Execute check-in business process
-            checkin_data = {
-                "reservation_id": reservation_id,
-                "room_number": room_number,
-                "reservation": reservation
-            }
+            checkin_data = {"reservation_id": reservation_id, "room_number": room_number, "reservation": reservation}
 
-            process_result = await self.execute_business_process(
-                "checkin_reservation",
-                checkin_data
-            )
+            process_result = await self.execute_business_process("checkin_reservation", checkin_data)
 
             # Process check-in
             checkin_result = await self.adapter.checkin_reservation(reservation_id, room_number)
@@ -344,7 +307,7 @@ class ReservationService(BaseBusinessService):
                 "reservation": checkin_result,
                 "room_number": room_number,
                 "process_result": process_result,
-                "checked_in_at": datetime.utcnow().isoformat()
+                "checked_in_at": datetime.utcnow().isoformat(),
             }
 
         except Exception as e:
@@ -353,11 +316,11 @@ class ReservationService(BaseBusinessService):
 
     async def checkout_reservation(self, reservation_id: str) -> Dict[str, Any]:
         """Process check-out for a reservation"""
-        
+
         try:
             # Get reservation
             reservation = await self.adapter.read("Hotel Reservation", reservation_id)
-            
+
             if not reservation:
                 raise ValueError(f"Reservation {reservation_id} not found")
 
@@ -365,15 +328,9 @@ class ReservationService(BaseBusinessService):
                 raise ValueError("Only checked-in reservations can be checked out")
 
             # Execute checkout business process
-            checkout_data = {
-                "reservation_id": reservation_id,
-                "reservation": reservation
-            }
+            checkout_data = {"reservation_id": reservation_id, "reservation": reservation}
 
-            process_result = await self.execute_business_process(
-                "checkout_reservation",
-                checkout_data
-            )
+            process_result = await self.execute_business_process("checkout_reservation", checkout_data)
 
             # Process checkout
             checkout_result = await self.adapter.checkout_reservation(reservation_id)
@@ -381,7 +338,7 @@ class ReservationService(BaseBusinessService):
             return {
                 "reservation": checkout_result,
                 "process_result": process_result,
-                "checked_out_at": datetime.utcnow().isoformat()
+                "checked_out_at": datetime.utcnow().isoformat(),
             }
 
         except Exception as e:
@@ -400,7 +357,7 @@ class ReservationService(BaseBusinessService):
                 data["data"]["checkin_date"],
                 data["data"]["checkout_date"],
                 data["data"]["adults"] + data["data"].get("children", 0),
-                data["data"].get("promotional_code")
+                data["data"].get("promotional_code"),
             )
         elif step_name == "create_booking":
             return await self.adapter.create_hotel_reservation(data["data"])
@@ -410,8 +367,7 @@ class ReservationService(BaseBusinessService):
             return await self._validate_reservation(data["data"])
         elif step_name == "assign_room":
             return await self.adapter.assign_room_to_reservation(
-                data["data"]["reservation_id"],
-                data["data"]["room_number"]
+                data["data"]["reservation_id"], data["data"]["room_number"]
             )
         elif step_name == "update_status":
             return {"status_updated": True}
@@ -430,20 +386,18 @@ class ReservationService(BaseBusinessService):
         """Validate room availability for the requested dates"""
         try:
             available_rooms = await self.adapter.search_available_rooms(
-                data["checkin_date"],
-                data["checkout_date"],
-                data["room_type"]
+                data["checkin_date"], data["checkout_date"], data["room_type"]
             )
-            
+
             if not available_rooms:
                 raise ValueError(f"No {data['room_type']} rooms available for the selected dates")
-            
+
             return {
                 "available": True,
                 "room_count": len(available_rooms),
-                "available_rooms": available_rooms[:3]  # Show first 3 available rooms
+                "available_rooms": available_rooms[:3],  # Show first 3 available rooms
             }
-            
+
         except Exception as e:
             raise ValueError(f"Availability check failed: {str(e)}")
 
@@ -451,87 +405,75 @@ class ReservationService(BaseBusinessService):
         """Validate reservation for check-in"""
         reservation_id = data["reservation_id"]
         reservation = data.get("reservation")
-        
+
         if not reservation:
             reservation = await self.adapter.read("Hotel Reservation", reservation_id)
-        
+
         # Check check-in date
         checkin_date = datetime.strptime(reservation["from_date"], "%Y-%m-%d")
         if checkin_date.date() != datetime.now().date():
             raise ValueError("Can only check-in on the scheduled date")
-        
+
         return {"valid": True}
 
     async def _validate_checkout(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """Validate reservation for check-out"""
         reservation_id = data["reservation_id"]
         reservation = data.get("reservation")
-        
+
         if not reservation:
             reservation = await self.adapter.read("Hotel Reservation", reservation_id)
-        
+
         return {"valid": True}
 
     async def _calculate_final_bill(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """Calculate final bill for checkout"""
         reservation = data.get("reservation")
-        
+
         # This would integrate with billing/invoicing system
         # For now, return basic calculation
         total_amount = reservation.get("total_amount", 0)
-        
-        return {
-            "base_amount": total_amount,
-            "additional_charges": 0,
-            "discounts": 0,
-            "total_amount": total_amount
-        }
+
+        return {"base_amount": total_amount, "additional_charges": 0, "discounts": 0, "total_amount": total_amount}
 
     async def _is_modification_allowed(self, reservation: Dict[str, Any]) -> bool:
         """Check if reservation modification is allowed"""
         checkin_date = datetime.strptime(reservation["from_date"], "%Y-%m-%d")
         hours_until_checkin = (checkin_date - datetime.now()).total_seconds() / 3600
-        
+
         return hours_until_checkin >= 48  # Allow modification up to 48 hours before check-in
 
     async def _recalculate_reservation_pricing(
-        self,
-        current_reservation: Dict[str, Any],
-        modifications: Dict[str, Any]
+        self, current_reservation: Dict[str, Any], modifications: Dict[str, Any]
     ) -> Dict[str, Any]:
         """Recalculate pricing for modified reservation"""
         room_type = modifications.get("room_type", current_reservation.get("room_type"))
         checkin_date = modifications.get("checkin_date", current_reservation.get("from_date"))
         checkout_date = modifications.get("checkout_date", current_reservation.get("to_date"))
-        
+
         # Get total guests
         adults = modifications.get("adults", current_reservation.get("adults", 2))
         children = modifications.get("children", current_reservation.get("children", 0))
-        
+
         pricing_result = await self.pricing_service.calculate_room_price(
-            room_type,
-            checkin_date,
-            checkout_date,
-            adults + children
+            room_type, checkin_date, checkout_date, adults + children
         )
-        
+
         return {
             "total_amount": pricing_result["total_amount"],
             "currency": pricing_result["currency"],
             "rate_per_night": pricing_result["average_rate"],
-            "pricing_details": pricing_result
+            "pricing_details": pricing_result,
         }
 
     async def _calculate_cancellation_charges(
-        self,
-        reservation: Dict[str, Any],
-        refund_percentage: Optional[float] = None
+        self, reservation: Dict[str, Any], refund_percentage: Optional[float] = None
     ) -> Dict[str, Any]:
         """Calculate cancellation charges based on policy"""
         total_amount = reservation.get("total_amount", 0)
         checkin_date = datetime.strptime(reservation["from_date"], "%Y-%m-%d")
         hours_until_checkin = (checkin_date - datetime.now()).total_seconds() / 3600
-        
+
         if refund_percentage:
             # Custom refund percentage specified
             refund_amount = total_amount * (refund_percentage / 100)
@@ -550,31 +492,19 @@ class ReservationService(BaseBusinessService):
                 # 100% charge for less than 24 hours notice
                 refund_amount = 0
                 cancellation_charge = total_amount
-        
+
         return {
             "total_amount": total_amount,
             "cancellation_charge": cancellation_charge,
             "refund_amount": refund_amount,
             "refund_percentage": (refund_amount / total_amount * 100) if total_amount > 0 else 0,
-            "hours_until_checkin": hours_until_checkin
+            "hours_until_checkin": hours_until_checkin,
         }
 
     def _load_cancellation_policies(self) -> Dict[str, Any]:
         """Load cancellation policies"""
         return {
-            "standard": {
-                "full_refund_hours": 48,
-                "half_refund_hours": 24,
-                "no_refund_hours": 0
-            },
-            "flexible": {
-                "full_refund_hours": 72,
-                "half_refund_hours": 48,
-                "no_refund_hours": 24
-            },
-            "strict": {
-                "full_refund_hours": 24,
-                "half_refund_hours": 0,
-                "no_refund_hours": 0
-            }
+            "standard": {"full_refund_hours": 48, "half_refund_hours": 24, "no_refund_hours": 0},
+            "flexible": {"full_refund_hours": 72, "half_refund_hours": 48, "no_refund_hours": 24},
+            "strict": {"full_refund_hours": 24, "half_refund_hours": 0, "no_refund_hours": 0},
         }

@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 
 class Department(BaseModel):
     """Department entity model"""
+
     id: str = Field(..., description="Unique department identifier")
     name: str = Field(..., min_length=1, max_length=50, description="Department name")
     code: str = Field(..., min_length=2, max_length=10, description="Department code")
@@ -31,7 +32,7 @@ class DepartmentRepository(BaseRepository[Department, str]):
     """
     Repository for Department entities with staff management.
     """
-    
+
     @with_error_handling()
     @with_cache(ttl=300)
     async def find_by_code(self, code: str) -> Optional[Department]:
@@ -40,17 +41,17 @@ class DepartmentRepository(BaseRepository[Department, str]):
             MATCH (d:Department {code: $code})
             RETURN d
         """
-        
+
         async with self._get_session() as session:
             result = await session.run(query, code=code)
             record = await result.single()
-            
+
             if record:
                 dept_data = dict(record["d"])
                 return self._validate_entity(dept_data)
-            
+
             return None
-    
+
     @with_error_handling()
     @with_cache(ttl=180)
     async def get_department_staff(self, department_code: str) -> List[Dict[str, Any]]:
@@ -61,18 +62,20 @@ class DepartmentRepository(BaseRepository[Department, str]):
                    s.role as role, s.status as status
             ORDER BY s.last_name, s.first_name
         """
-        
+
         async with self._get_session() as session:
             result = await session.run(query, department_code=department_code)
             staff = []
-            
+
             async for record in result:
-                staff.append({
-                    "id": record["id"],
-                    "first_name": record["first_name"],
-                    "last_name": record["last_name"],
-                    "role": record["role"],
-                    "status": record["status"]
-                })
-            
+                staff.append(
+                    {
+                        "id": record["id"],
+                        "first_name": record["first_name"],
+                        "last_name": record["last_name"],
+                        "role": record["role"],
+                        "status": record["status"],
+                    }
+                )
+
             return staff

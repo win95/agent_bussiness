@@ -12,11 +12,11 @@ from .risk_assessment import RiskAssessment
 
 __all__ = [
     "confirmation_manager",
-    "ConfirmationStorage", 
+    "ConfirmationStorage",
     "ConfirmationNotificationService",
     "RiskAssessment",
     "ConfirmationRequest",
-    "ConfirmationResponse", 
+    "ConfirmationResponse",
     "VerificationRequest",
     "VerificationResponse",
     "ConfirmationStatus",
@@ -25,5 +25,5 @@ __all__ = [
     "ToolRiskConfig",
     "ConfirmationConfig",
     "VerificationCode",
-    "ConfirmationRecord"
+    "ConfirmationRecord",
 ]

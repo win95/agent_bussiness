@@ -11,7 +11,6 @@ Key features:
 """
 
 import logging
-import asyncio
 from typing import List, Dict, Optional, Any
 from datetime import datetime
 from contextlib import asynccontextmanager
@@ -22,6 +21,7 @@ from neo4j import AsyncGraphDatabase
 try:
     from graphiti_core import Graphiti
     from graphiti_core.driver.neo4j_driver import Neo4jDriver
+
     graphiti_available = True
 except ImportError as e:
     logging.warning(f"graphiti_core not available: {e}")
@@ -32,6 +32,7 @@ except ImportError as e:
 from core.config import settings
 
 logger = logging.getLogger(__name__)
+
 
 class GraphitiManager:
     """
@@ -63,35 +64,30 @@ class GraphitiManager:
             if not graphiti_available:
                 logger.warning("Graphiti not available - knowledge graph features disabled")
                 return
-                
+
             logger.info("Initializing Graphiti knowledge graph connection...")
-            
-            # Disable telemetry
-            import os
-            os.environ['GRAPHITI_TELEMETRY_ENABLED'] = 'false'
-            
+
             # Initialize Neo4j driver
             self._neo4j_driver = AsyncGraphDatabase.driver(
-                settings.NEO4J_URI,
-                auth=(settings.NEO4J_USERNAME, settings.NEO4J_PASSWORD)
+                settings.NEO4J_URI, auth=(settings.NEO4J_USERNAME, settings.NEO4J_PASSWORD)
             )
-            
+
             # Initialize Graphiti with Neo4j driver
             self._driver = Neo4jDriver(
                 uri=settings.NEO4J_URI,
                 user=settings.NEO4J_USERNAME,
                 password=settings.NEO4J_PASSWORD,
-                database=getattr(settings, 'GRAPHITI_DATABASE', 'neo4j')
+                database=getattr(settings, "GRAPHITI_DATABASE", "neo4j"),
             )
-            
+
             self._graphiti = Graphiti(graph_driver=self._driver)
-            
+
             # Build indices and constraints
-            if hasattr(self._graphiti, 'build_indices_and_constraints'):
+            if hasattr(self._graphiti, "build_indices_and_constraints"):
                 await self._graphiti.build_indices_and_constraints()
-            
+
             logger.info("✓ Graphiti initialized successfully with Neo4j")
-            
+
         except Exception as e:
             logger.error(f"Failed to initialize Graphiti: {e}")
             raise
@@ -101,67 +97,60 @@ class GraphitiManager:
         """Context manager for Neo4j sessions"""
         if not self._neo4j_driver:
             raise RuntimeError("Graphiti not initialized")
-        
-        session = self._neo4j_driver.session(database=getattr(settings, 'GRAPHITI_DATABASE', 'neo4j'))
+
+        session = self._neo4j_driver.session(database=getattr(settings, "GRAPHITI_DATABASE", "neo4j"))
         try:
             yield session
         finally:
             await session.close()
 
     async def add_knowledge_episode(
-        self,
-        name: str,
-        episode_body: str,
-        source_description: str = "",
-        reference_time: Optional[datetime] = None
+        self, name: str, episode_body: str, source_description: str = "", reference_time: Optional[datetime] = None
     ) -> bool:
         """
         Add a knowledge episode to the graph.
-        
+
         Args:
             name: Episode name/title
             episode_body: Content to extract knowledge from
             source_description: Source of the knowledge
             reference_time: Timestamp for the episode
-            
+
         Returns:
             True if successfully added, False otherwise
         """
         if not self._graphiti:
             raise RuntimeError("Graphiti not initialized")
-        
+
         try:
             if reference_time is None:
                 reference_time = datetime.utcnow()
-            
+
             await self._graphiti.add_episode(
                 name=name,
                 episode_body=episode_body,
                 reference_time=reference_time,
-                source_description=source_description
+                source_description=source_description,
             )
-            
+
             logger.info(f"✓ Added knowledge episode: {name}")
             return True
-            
+
         except Exception as e:
             logger.error(f"Failed to add knowledge episode '{name}': {e}")
             return False
 
     async def search_knowledge(
-        self,
-        query: str,
-        max_context_length: int = 2000,
-        max_episodes: int = 5
+        self, query: str, max_context_length: int = 2000, max_episodes: int = 5
     ) -> Dict[str, Any]:
         """
         Search the knowledge graph for relevant information.
-        
+
         Args:
             query: Search query/question
             max_context_length: Maximum length of context to return
             max_episodes: Maximum number of episodes to include
-            
+
         Returns:
             Dictionary with search results and context
         """
@@ -174,9 +163,9 @@ class GraphitiManager:
                 "entities": [],
                 "relationships": [],
                 "success": False,
-                "error": "Graphiti not available"
+                "error": "Graphiti not available",
             }
-        
+
         try:
             # Perform knowledge graph search (try different API versions)
             try:
@@ -190,9 +179,9 @@ class GraphitiManager:
                     "entities": [],
                     "relationships": [],
                     "success": False,
-                    "error": str(e)
+                    "error": str(e),
                 }
-            
+
             # Handle different result formats
             if isinstance(search_results, dict):
                 episodes = search_results.get("episodes", [])
@@ -209,18 +198,18 @@ class GraphitiManager:
                 context = ""
                 entities = []
                 relationships = []
-            
+
             logger.debug(f"Knowledge search for '{query}' returned {len(episodes)} results")
-            
+
             return {
                 "query": query,
                 "context": context,
                 "episodes": episodes,
                 "entities": entities,
                 "relationships": relationships,
-                "success": True
+                "success": True,
             }
-            
+
         except Exception as e:
             logger.error(f"Knowledge search failed for query '{query}': {e}")
             return {
@@ -230,7 +219,7 @@ class GraphitiManager:
                 "entities": [],
                 "relationships": [],
                 "success": False,
-                "error": str(e)
+                "error": str(e),
             }
 
     async def get_graph_statistics(self) -> Dict[str, Any]:
@@ -243,28 +232,28 @@ class GraphitiManager:
                 RETURN labels(n) as labels, count(n) as count
                 ORDER BY count DESC
                 """
-                
+
                 # Count relationships by type
                 rel_count_query = """
                 MATCH ()-[r]->()
                 RETURN type(r) as type, count(r) as count
                 ORDER BY count DESC
                 """
-                
+
                 node_results = await session.run(node_count_query)
                 rel_results = await session.run(rel_count_query)
-                
+
                 node_counts = [record.data() async for record in node_results]
                 rel_counts = [record.data() async for record in rel_results]
-                
+
                 return {
                     "total_nodes": sum(record["count"] for record in node_counts),
                     "total_relationships": sum(record["count"] for record in rel_counts),
                     "node_types": node_counts,
                     "relationship_types": rel_counts,
-                    "last_updated": datetime.utcnow().isoformat()
+                    "last_updated": datetime.utcnow().isoformat(),
                 }
-                
+
         except Exception as e:
             logger.error(f"Failed to get graph statistics: {e}")
             return {
@@ -272,7 +261,7 @@ class GraphitiManager:
                 "total_relationships": 0,
                 "node_types": [],
                 "relationship_types": [],
-                "error": str(e)
+                "error": str(e),
             }
 
     async def clear_database(self) -> bool:
@@ -304,10 +293,10 @@ class GraphitiManager:
         guest_id: str,
         guest_info: Dict[str, Any],
         preferences: Optional[List[str]] = None,
-        history: Optional[List[str]] = None
+        history: Optional[List[str]] = None,
     ) -> bool:
         """Add guest information and preferences to knowledge graph"""
-        
+
         episode_body = f"""
         Guest Information:
         - Guest ID: {guest_id}
@@ -319,22 +308,19 @@ class GraphitiManager:
         Preferences: {', '.join(preferences or [])}
         Recent History: {', '.join(history or [])}
         """
-        
+
         return await self.add_knowledge_episode(
             name=f"Guest Profile - {guest_id}",
             episode_body=episode_body,
             source_description="Hotel Management System",
-            reference_time=datetime.utcnow()
+            reference_time=datetime.utcnow(),
         )
 
     async def add_room_knowledge(
-        self,
-        room_number: str,
-        room_info: Dict[str, Any],
-        amenities: Optional[List[str]] = None
+        self, room_number: str, room_info: Dict[str, Any], amenities: Optional[List[str]] = None
     ) -> bool:
         """Add room information to knowledge graph"""
-        
+
         episode_body = f"""
         Room Information:
         - Room Number: {room_number}
@@ -346,22 +332,19 @@ class GraphitiManager:
         Amenities: {', '.join(amenities or [])}
         Special Features: {room_info.get('special_features', 'None')}
         """
-        
+
         return await self.add_knowledge_episode(
             name=f"Room Details - {room_number}",
             episode_body=episode_body,
             source_description="Hotel Property Management System",
-            reference_time=datetime.utcnow()
+            reference_time=datetime.utcnow(),
         )
 
     async def add_service_knowledge(
-        self,
-        service_name: str,
-        service_info: Dict[str, Any],
-        policies: Optional[List[str]] = None
+        self, service_name: str, service_info: Dict[str, Any], policies: Optional[List[str]] = None
     ) -> bool:
         """Add hotel service information to knowledge graph"""
-        
+
         episode_body = f"""
         Service Information:
         - Service: {service_name}
@@ -373,13 +356,14 @@ class GraphitiManager:
         Policies: {', '.join(policies or [])}
         Description: {service_info.get('description', 'No description available')}
         """
-        
+
         return await self.add_knowledge_episode(
             name=f"Service Details - {service_name}",
             episode_body=episode_body,
             source_description="Hotel Services Database",
-            reference_time=datetime.utcnow()
+            reference_time=datetime.utcnow(),
         )
+
 
 # Global singleton instance
 graphiti_manager = GraphitiManager()

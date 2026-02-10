@@ -6,8 +6,14 @@ Machine Learning and Predictive Insights for Hotel Operations
 try:
     # ML Models (being refactored)
     from .ml_models import (
-        BaseMLModel, GuestBehaviorPredictor, DemandForecaster, AnomalyDetector,
-        MLRecommendationEngine, MLFeature, PredictionResult, AnomalyScore
+        BaseMLModel,
+        GuestBehaviorPredictor,
+        DemandForecaster,
+        AnomalyDetector,
+        MLRecommendationEngine,
+        MLFeature,
+        PredictionResult,
+        AnomalyScore,
     )
 except ImportError:
     # Handle missing sklearn gracefully for testing
@@ -28,9 +34,18 @@ except ImportError:
 try:
     # New Modular Architecture
     from .data import (
-        UnifiedDataManager, KnowledgeGraphSource, ExternalAPISource,
-        BaseDataSource, DataSourceType, DataPriority, DataFreshness,
-        DataRecord, DataQuality, GuestSchema, BookingSchema, OperationalSchema
+        UnifiedDataManager,
+        KnowledgeGraphSource,
+        ExternalAPISource,
+        BaseDataSource,
+        DataSourceType,
+        DataPriority,
+        DataFreshness,
+        DataRecord,
+        DataQuality,
+        GuestSchema,
+        BookingSchema,
+        OperationalSchema,
     )
 except ImportError:
     UnifiedDataManager = None
@@ -49,7 +64,7 @@ except ImportError:
 __all__ = [
     # Legacy ML Models (being refactored)
     "BaseMLModel",
-    "GuestBehaviorPredictor", 
+    "GuestBehaviorPredictor",
     "DemandForecaster",
     "AnomalyDetector",
     "MLRecommendationEngine",
@@ -57,20 +72,19 @@ __all__ = [
     "PredictionResult",
     "AnomalyScore",
     "AdvancedAnalyticsEngine",
-    
     # New Modular Architecture
     "UnifiedDataManager",
     "BaseDataSource",
-    "DataSourceType", 
+    "DataSourceType",
     "DataPriority",
     "DataFreshness",
     "DataRecord",
     "DataQuality",
     "GuestSchema",
-    "BookingSchema", 
+    "BookingSchema",
     "OperationalSchema",
     "KnowledgeGraphSource",
-    "ExternalAPISource"
+    "ExternalAPISource",
 ]
 
 __version__ = "2.0.0"

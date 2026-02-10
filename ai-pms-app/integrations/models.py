@@ -8,31 +8,39 @@ from enum import Enum
 from typing import Dict, Any, Optional
 from datetime import datetime
 
+
 class IntegrationPlatform(str, Enum):
     """Integration platform types"""
+
     WHATSAPP = "whatsapp"
     SLACK = "slack"
     EMAIL = "email"
     WEBHOOK = "webhook"
     API = "api"
 
+
 class IntegrationStatus(str, Enum):
     """Integration status types"""
+
     ACTIVE = "active"
     INACTIVE = "inactive"
     ERROR = "error"
     PENDING = "pending"
 
+
 class WebhookStatus(str, Enum):
     """Webhook processing status"""
+
     SUCCESS = "success"
     FAILED = "failed"
     RETRY = "retry"
     PENDING = "pending"
 
+
 # Simplified data classes for integration management
 class Integration:
     """Integration configuration - in-memory representation"""
+
     def __init__(
         self,
         id: str,
@@ -40,7 +48,7 @@ class Integration:
         name: str,
         config: Dict[str, Any],
         status: IntegrationStatus = IntegrationStatus.ACTIVE,
-        created_at: Optional[datetime] = None
+        created_at: Optional[datetime] = None,
     ):
         self.id = id
         self.platform = platform
@@ -49,8 +57,10 @@ class Integration:
         self.status = status
         self.created_at = created_at or datetime.utcnow()
 
+
 class WebhookLog:
     """Webhook event log - in-memory representation"""
+
     def __init__(
         self,
         id: str,
@@ -58,7 +68,7 @@ class WebhookLog:
         event_type: str,
         payload: Dict[str, Any],
         status: WebhookStatus,
-        created_at: Optional[datetime] = None
+        created_at: Optional[datetime] = None,
     ):
         self.id = id
         self.integration_id = integration_id
@@ -67,8 +77,10 @@ class WebhookLog:
         self.status = status
         self.created_at = created_at or datetime.utcnow()
 
+
 class MessageDelivery:
     """Message delivery tracking - in-memory representation"""
+
     def __init__(
         self,
         id: str,
@@ -76,7 +88,7 @@ class MessageDelivery:
         message_id: str,
         external_id: str,
         status: str,
-        created_at: Optional[datetime] = None
+        created_at: Optional[datetime] = None,
     ):
         self.id = id
         self.integration_id = integration_id
@@ -84,6 +96,7 @@ class MessageDelivery:
         self.external_id = external_id
         self.status = status
         self.created_at = created_at or datetime.utcnow()
+
 
 # Note: These are simplified in-memory models for sample integrations
 # For production use, these would be stored in Neo4j with proper graph relationships

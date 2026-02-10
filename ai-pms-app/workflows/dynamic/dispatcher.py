@@ -6,13 +6,14 @@ Analyzes natural language requests and selects appropriate hotel operations task
 
 # Import LLM compatibility layer
 from core.langchain_compat import (
-    LANGCHAIN_AVAILABLE, ChatPromptTemplate, RunnableParallel, 
-    warn_if_unavailable, BaseLLM
+    ChatPromptTemplate,
+    RunnableParallel,
 )
 
 # Try to import actual LLM implementations
 try:
     from langchain_ollama import ChatOllama
+
     OLLAMA_AVAILABLE = True
 except ImportError:
     OLLAMA_AVAILABLE = False
@@ -20,85 +21,245 @@ except ImportError:
 
 try:
     from langchain_openai import ChatOpenAI
+
     OPENAI_AVAILABLE = True
 except ImportError:
     OPENAI_AVAILABLE = False
     ChatOpenAI = None
 
 from pydantic import BaseModel, Field
-from templates.loader import TemplateLoader
-from typing import Literal, Dict, Optional, Any
+from typing import Dict, Optional, Any
 from core.config import settings
-import os
 import logging
 import re
 
 logger = logging.getLogger(__name__)
 
+
 # Configure LLM based on settings
-def get_llm():
-    """Initialize LLM based on configuration"""
+def get_llm(provider: str = None, force_new: bool = False):
+    """
+    Initialize LLM based on configuration with provider selection
+
+    Args:
+        provider: Specific provider to use ('openai', 'ollama', 'auto'). If None, uses settings.LLM_PROVIDER
+        force_new: Force creation of new instance even if cached
+
+    Returns:
+        BaseLLM instance or None if initialization fails
+    """
+    global _cached_llm, _cached_provider
+
+    # Use cached instance if available and not forced to create new
+    if not force_new and _cached_llm and not provider:
+        return _cached_llm
+
     try:
-        # Try OpenAI first if API key is available
-        if os.getenv("OPENAI_API_KEY"):
-            logger.info("Using OpenAI LLM")
-            return ChatOpenAI(
-                model=settings.LLM_MODEL,
-                temperature=settings.LLM_TEMPERATURE,
-                api_key=os.getenv("OPENAI_API_KEY")
-            )
-        
-        # Enhanced Ollama with custom URL support
-        logger.info(f"Using Ollama LLM: {settings.LLM_MODEL} at {settings.OLLAMA_BASE_URL}")
-        return ChatOllama(
-            model=settings.LLM_MODEL,  # Use LLM_MODEL from settings
-            temperature=settings.LLM_TEMPERATURE,
-            base_url=settings.OLLAMA_BASE_URL,  # http://192.168.19.142:11434
-            timeout=settings.OLLAMA_TIMEOUT  # 30s timeout
-        )
-    except Exception as e:
-        logger.error(f"Failed to initialize LLM: {e}")
+        # Determine provider to use
+        if provider:
+            target_provider = provider.lower()
+        else:
+            target_provider = settings.LLM_PROVIDER.lower()
+
+        # Get fallback chain
+        try:
+            from config.llm_config import get_llm_fallback_chain
+
+            fallback_chain = get_llm_fallback_chain() if target_provider == "auto" else [target_provider]
+        except ImportError:
+            # Fallback to basic chain if llm_config not available
+            if target_provider == "auto":
+                fallback_chain = ["openai", "ollama"]
+            else:
+                fallback_chain = [target_provider]
+
+        # Try providers in order
+        for prov in fallback_chain:
+            try:
+                if prov == "openai" and OPENAI_AVAILABLE:
+                    if settings.OPENAI_API_KEY and settings.OPENAI_API_KEY.strip():
+                        logger.info(f"Using OpenAI LLM: {settings.OPENAI_MODEL}")
+                        llm_instance = ChatOpenAI(
+                            model=settings.OPENAI_MODEL,
+                            temperature=settings.OPENAI_TEMPERATURE,
+                            api_key=settings.OPENAI_API_KEY,
+                            base_url=settings.OPENAI_BASE_URL,
+                        )
+                        # Cache if not forced
+                        if not force_new and not provider:
+                            _cached_llm = llm_instance
+                            _cached_provider = "openai"
+                        return llm_instance
+
+                elif prov == "ollama" and OLLAMA_AVAILABLE:
+                    logger.info(f"Using Ollama LLM: {settings.OLLAMA_MODEL} at {settings.OLLAMA_BASE_URL}")
+                    ollama_kwargs = {
+                        "model": settings.OLLAMA_MODEL,
+                        "temperature": settings.LLM_TEMPERATURE,
+                        "base_url": settings.OLLAMA_BASE_URL,
+                    }
+                    # Only add timeout if supported
+                    if (
+                        hasattr(ChatOllama.__init__, "__code__")
+                        and "timeout" in ChatOllama.__init__.__code__.co_varnames
+                    ):
+                        ollama_kwargs["timeout"] = settings.OLLAMA_TIMEOUT
+
+                    llm_instance = ChatOllama(**ollama_kwargs)
+                    # Cache if not forced
+                    if not force_new and not provider:
+                        _cached_llm = llm_instance
+                        _cached_provider = "ollama"
+                    return llm_instance
+
+            except Exception as e:
+                logger.warning(f"Failed to initialize {prov} LLM: {e}")
+                continue  # Try next provider in fallback chain
+
+        # All providers failed
+        logger.error("Failed to initialize any LLM provider")
         return None
+
+    except Exception as e:
+        logger.error(f"Critical error in get_llm(): {e}")
+        return None
+
+
+def get_llm_client(provider: str = None, **kwargs):
+    """
+    Get LLM client with explicit provider selection and custom parameters
+
+    Args:
+        provider: Target provider ('openai', 'ollama')
+        **kwargs: Additional parameters to override defaults
+
+    Returns:
+        BaseLLM instance or None
+    """
+    if not provider:
+        return get_llm()
+
+    try:
+        if provider == "openai" and OPENAI_AVAILABLE:
+            config = {
+                "model": kwargs.get("model", settings.OPENAI_MODEL),
+                "temperature": kwargs.get("temperature", settings.OPENAI_TEMPERATURE),
+                "api_key": kwargs.get("api_key", settings.OPENAI_API_KEY),
+                "base_url": kwargs.get("base_url", settings.OPENAI_BASE_URL),
+            }
+            return ChatOpenAI(**config)
+        elif provider == "ollama" and OLLAMA_AVAILABLE:
+            config = {
+                "model": kwargs.get("model", settings.OLLAMA_MODEL),
+                "temperature": kwargs.get("temperature", settings.LLM_TEMPERATURE),
+                "base_url": kwargs.get("base_url", settings.OLLAMA_BASE_URL),
+            }
+            return ChatOllama(**config)
+        else:
+            logger.error(f"Provider {provider} not available")
+            return None
+
+    except Exception as e:
+        logger.error(f"Failed to create {provider} LLM client: {e}")
+        return None
+
+
+def get_available_providers() -> list:
+    """Get list of currently available LLM providers"""
+    providers = []
+    if OPENAI_AVAILABLE and settings.OPENAI_API_KEY and settings.OPENAI_API_KEY.strip():
+        providers.append("openai")
+    if OLLAMA_AVAILABLE:
+        providers.append("ollama")
+    return providers
+
+
+def get_current_provider() -> str:
+    """Get the currently active LLM provider"""
+    global _cached_provider
+    return _cached_provider or "unknown"
+
+
+def clear_llm_cache():
+    """Clear cached LLM instance"""
+    global _cached_llm, _cached_provider
+    _cached_llm = None
+    _cached_provider = None
+
+
+# Global caching variables
+_cached_llm = None
+_cached_provider = None
 
 llm = get_llm()
 
+
 def detect_property_type_and_duration(request_text: str) -> Dict[str, Any]:
     """Intelligent property type detection and duration extraction"""
-    
+
     # Extended stay keywords
     extended_keywords = [
-        "extended stay", "monthly", "long term", "corporate housing",
-        "relocation", "temporary housing", "project assignment", "few weeks",
-        "several weeks", "a month", "couple months"
+        "extended stay",
+        "monthly",
+        "long term",
+        "corporate housing",
+        "relocation",
+        "temporary housing",
+        "project assignment",
+        "few weeks",
+        "several weeks",
+        "a month",
+        "couple months",
     ]
-    
+
     # Property-specific keywords
     apartment_keywords = [
-        "apartment", "unit", "rent", "lease", "tenant", "rental", 
-        "studio", "bedroom", "move-in", "application", "maintenance",
-        "apply for", "looking for apartment", "searching for unit"
+        "apartment",
+        "unit",
+        "rent",
+        "lease",
+        "tenant",
+        "rental",
+        "studio",
+        "bedroom",
+        "move-in",
+        "application",
+        "maintenance",
+        "apply for",
+        "looking for apartment",
+        "searching for unit",
     ]
-    
+
     hotel_keywords = [
-        "hotel", "room", "reservation", "booking", "guest", 
-        "check-in", "check-out", "stay", "night", "suite",
-        "book a room", "hotel room", "vacation"
+        "hotel",
+        "room",
+        "reservation",
+        "booking",
+        "guest",
+        "check-in",
+        "check-out",
+        "stay",
+        "night",
+        "suite",
+        "book a room",
+        "hotel room",
+        "vacation",
     ]
-    
+
     # Duration extraction patterns
     duration_patterns = [
-        (r'(\d+)\s*nights?', lambda m: int(m.group(1))),
-        (r'(\d+)\s*weeks?', lambda m: int(m.group(1)) * 7),
-        (r'(\d+)\s*months?', lambda m: int(m.group(1)) * 30),
-        (r'for\s+(\d+)\s*weeks?', lambda m: int(m.group(1)) * 7),
-        (r'for\s+(\d+)\s*months?', lambda m: int(m.group(1)) * 30),
-        (r'(\d+)\s+day', lambda m: int(m.group(1))),
-        (r'a\s+week', lambda m: 7),
-        (r'couple\s+weeks?', lambda m: 14),
-        (r'several\s+weeks?', lambda m: 21),
-        (r'(\d+)-(\d+)\s+weeks?', lambda m: (int(m.group(1)) + int(m.group(2))) * 7 // 2),
+        (r"(\d+)\s*nights?", lambda m: int(m.group(1))),
+        (r"(\d+)\s*weeks?", lambda m: int(m.group(1)) * 7),
+        (r"(\d+)\s*months?", lambda m: int(m.group(1)) * 30),
+        (r"for\s+(\d+)\s*weeks?", lambda m: int(m.group(1)) * 7),
+        (r"for\s+(\d+)\s*months?", lambda m: int(m.group(1)) * 30),
+        (r"(\d+)\s+day", lambda m: int(m.group(1))),
+        (r"a\s+week", lambda m: 7),
+        (r"couple\s+weeks?", lambda m: 14),
+        (r"several\s+weeks?", lambda m: 21),
+        (r"(\d+)-(\d+)\s+weeks?", lambda m: (int(m.group(1)) + int(m.group(2))) * 7 // 2),
     ]
-    
+
     # Extract stay duration
     stay_duration = None
     for pattern, processor in duration_patterns:
@@ -109,17 +270,17 @@ def detect_property_type_and_duration(request_text: str) -> Dict[str, Any]:
             except:
                 continue
             break
-    
+
     # Score-based classification
     request_lower = request_text.lower()
     apartment_score = sum(1 for kw in apartment_keywords if kw in request_lower)
     hotel_score = sum(1 for kw in hotel_keywords if kw in request_lower)
     extended_score = sum(1 for kw in extended_keywords if kw in request_lower)
-    
+
     # Determine property type with extended stay priority
     property_type = "hotel"  # default
     extended_stay = False
-    
+
     if extended_score > 0:
         property_type = "apartment"  # Extended stays default to apartment
         extended_stay = True
@@ -128,22 +289,20 @@ def detect_property_type_and_duration(request_text: str) -> Dict[str, Any]:
     elif stay_duration and stay_duration >= 14:
         property_type = "apartment"  # 14+ nights qualifies as extended stay
         extended_stay = True
-    
+
     return {
         "property_type": property_type,
         "extended_stay": extended_stay,
         "stay_duration_days": stay_duration,
-        "scores": {
-            "apartment": apartment_score,
-            "hotel": hotel_score,
-            "extended": extended_score
-        }
+        "scores": {"apartment": apartment_score, "hotel": hotel_score, "extended": extended_score},
     }
+
 
 class InitialAnalysis(BaseModel):
     """Hotel domain request analysis result"""
+
     model_config = {"arbitrary_types_allowed": True}
-    
+
     selected_task_id: str = Field(description="ID of selected hotel task")
     action_params: Dict[str, Any] = Field(default_factory=dict, description="Extracted parameters for task")
     confidence: float = Field(description="Confidence score 0-1", ge=0.0, le=1.0)
@@ -152,11 +311,12 @@ class InitialAnalysis(BaseModel):
     requires_guests: bool = Field(description="Whether this involves guest operations")
     requires_pricing: bool = Field(description="Whether this involves pricing")
     requires_operations: bool = Field(description="Whether this involves operations analytics")
-    
+
     # Property type detection
     property_type: str = Field(description="Detected property type: hotel, apartment, mixed")
     extended_stay: bool = Field(description="Whether this is a long-term stay request")
     stay_duration_days: Optional[int] = Field(description="Estimated stay duration in days")
+
 
 # Enhanced multi-property system prompt
 ENHANCED_SYSTEM_PROMPT = """
@@ -189,38 +349,44 @@ FIRST DETERMINE PROPERTY TYPE, THEN SELECT APPROPRIATE TASK.
 Extended stays (14+ nights) should default to apartment operations for better value.
 """
 
-prompt = ChatPromptTemplate.from_messages([
-    ("system", ENHANCED_SYSTEM_PROMPT),
-    ("human", """
+prompt = ChatPromptTemplate.from_messages(
+    [
+        ("system", ENHANCED_SYSTEM_PROMPT),
+        (
+            "human",
+            """
 Request: {request_text}
 Request Source: {request_source}
 Guest Language: {guest_language}
 
 Analyze this multi-property request and provide structured output.
 First determine if it's hotel or apartment related, then select the appropriate task.
-""")
-])
+""",
+        ),
+    ]
+)
 
 chain = prompt | llm.with_structured_output(InitialAnalysis) if llm else None
+
 
 async def analyze_initial_request(state: dict) -> dict:
     """Analyze initial natural language request with property type detection"""
 
     request_text = state.get("request_text", "")
-    
+
     # First, detect property type and duration
     property_detection = detect_property_type_and_duration(request_text)
-    
+
     if chain is None:
         logger.warning("LLM not available, using mock analysis")
         # Enhanced mock response with property type detection
         request_text = state.get("request_text", "").lower()
-        
+
         # Use property detection results
         property_type = property_detection["property_type"]
         extended_stay = property_detection["extended_stay"]
         stay_duration = property_detection["stay_duration_days"]
-        
+
         # Determine task based on property type
         if property_type == "apartment":
             # Apartment-specific task selection
@@ -288,10 +454,26 @@ async def analyze_initial_request(state: dict) -> dict:
             requires_pricing = selected_task in ["apartment_search", "lease_application"]
             requires_operations = False
         else:
-            requires_rooms = selected_task in ["check_availability", "calculate_pricing", "create_reservation", "modify_reservation"]
-            requires_guests = selected_task in ["create_reservation", "modify_reservation", "check_in_guest", "check_out_guest", "guest_services"]
+            requires_rooms = selected_task in [
+                "check_availability",
+                "calculate_pricing",
+                "create_reservation",
+                "modify_reservation",
+            ]
+            requires_guests = selected_task in [
+                "create_reservation",
+                "modify_reservation",
+                "check_in_guest",
+                "check_out_guest",
+                "guest_services",
+            ]
             requires_pricing = selected_task in ["calculate_pricing", "create_reservation"]
-            requires_operations = selected_task in ["predict_maintenance", "analyze_quality_metrics", "optimize_resources", "analyze_staff_performance"]
+            requires_operations = selected_task in [
+                "predict_maintenance",
+                "analyze_quality_metrics",
+                "optimize_resources",
+                "analyze_staff_performance",
+            ]
 
         analysis_data = {
             "selected_task_id": selected_task,
@@ -304,18 +486,20 @@ async def analyze_initial_request(state: dict) -> dict:
             "requires_operations": requires_operations,
             "property_type": property_type,
             "extended_stay": extended_stay,
-            "stay_duration_days": stay_duration
+            "stay_duration_days": stay_duration,
         }
     else:
         # Real LLM analysis
         logger.info(f"Analyzing request with LLM: {state.get('request_text')}")
         try:
-            analysis = chain.invoke({
-                "request_text": state.get("request_text"),
-                "request_source": state.get("request_source", "client"),
-                "guest_language": state.get("guest_language", "en")
-            })
-            
+            analysis = chain.invoke(
+                {
+                    "request_text": state.get("request_text"),
+                    "request_source": state.get("request_source", "client"),
+                    "guest_language": state.get("guest_language", "en"),
+                }
+            )
+
             analysis_data = {
                 "selected_task_id": analysis.selected_task_id,
                 "action_params": analysis.action_params,
@@ -324,10 +508,10 @@ async def analyze_initial_request(state: dict) -> dict:
                 "requires_rooms": analysis.requires_rooms,
                 "requires_guests": analysis.requires_guests,
                 "requires_pricing": analysis.requires_pricing,
-                "requires_operations": getattr(analysis, 'requires_operations', False),
-                "property_type": getattr(analysis, 'property_type', property_detection["property_type"]),
-                "extended_stay": getattr(analysis, 'extended_stay', property_detection["extended_stay"]),
-                "stay_duration_days": getattr(analysis, 'stay_duration_days', property_detection["stay_duration_days"])
+                "requires_operations": getattr(analysis, "requires_operations", False),
+                "property_type": getattr(analysis, "property_type", property_detection["property_type"]),
+                "extended_stay": getattr(analysis, "extended_stay", property_detection["extended_stay"]),
+                "stay_duration_days": getattr(analysis, "stay_duration_days", property_detection["stay_duration_days"]),
             }
         except Exception as e:
             logger.error(f"LLM analysis failed: {e}")
@@ -343,7 +527,7 @@ async def analyze_initial_request(state: dict) -> dict:
                 "requires_operations": False,
                 "property_type": property_detection["property_type"],
                 "extended_stay": property_detection["extended_stay"],
-                "stay_duration_days": property_detection["stay_duration_days"]
+                "stay_duration_days": property_detection["stay_duration_days"],
             }
 
     # Update state with enhanced property context
@@ -352,44 +536,45 @@ async def analyze_initial_request(state: dict) -> dict:
     state["intent"] = analysis_data["hotel_intent"]
     state["confidence"] = analysis_data["confidence"]
     state["workflow_status"] = "analyzed"
-    
+
     # Add property type detection results
     state["property_type"] = analysis_data["property_type"]
     state["extended_stay"] = analysis_data["extended_stay"]
     state["stay_duration_days"] = analysis_data["stay_duration_days"]
-    
+
     # Add hotel domain metadata (for hotel workflows)
     state["hotel_context"] = {
         "requires_rooms": analysis_data["requires_rooms"],
         "requires_guests": analysis_data["requires_guests"],
         "requires_pricing": analysis_data["requires_pricing"],
         "requires_operations": analysis_data["requires_operations"],
-        "intent_type": analysis_data["hotel_intent"]
+        "intent_type": analysis_data["hotel_intent"],
     }
-    
+
     # Add apartment-specific flags if detected
     if analysis_data["property_type"] == "apartment":
         state["requires_leasing"] = True
         state["workflow_status"] = analysis_data["selected_task_id"].replace("_", "_")
-    
+
     # Add audit message with property type context
     property_icon = "🏨" if analysis_data["property_type"] == "hotel" else "🏢"
-    extended_stay_note = " (Extended Stay)" if analysis_data["extended_stay"] else ""
-    
+    " (Extended Stay)" if analysis_data["extended_stay"] else ""
+
     state["messages"].append(
         f"{property_icon} {analysis_data['property_type'].title()} Analysis{extended_stay}: "
         f"{analysis_data['hotel_intent']} -> {analysis_data['selected_task_id']} "
         f"(confidence: {analysis_data['confidence']:.2f})"
     )
-    
+
     logger.info(f"Analysis complete: {analysis_data['hotel_intent']} -> {analysis_data['selected_task_id']}")
     return state
+
 
 # Parallel execution - dynamically created based on state
 async def create_parallel_runner(state):
     """Create parallel execution runner for hotel tasks"""
     from .execute_task import execute_task
-    
+
     tasks = state.get("parallel_tasks", [])
     runners = {}
     for task in tasks:

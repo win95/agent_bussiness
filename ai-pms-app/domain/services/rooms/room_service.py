@@ -6,7 +6,7 @@ Handles room operations, status tracking, housekeeping coordination, and pricing
 
 import logging
 from datetime import datetime, timedelta
-from typing import Dict, List, Any, Optional, Tuple
+from typing import Dict, List, Any, Optional
 from enum import Enum
 from dataclasses import dataclass
 
@@ -14,6 +14,7 @@ from services.base.base_business_service import BaseBusinessService
 from services.pricing.pricing_service import PricingService
 
 logger = logging.getLogger(__name__)
+
 
 class RoomStatus(Enum):
     AVAILABLE = "available"
@@ -24,6 +25,7 @@ class RoomStatus(Enum):
     RESERVED = "reserved"
     INSPECTION = "inspection"
 
+
 class RoomType(Enum):
     STANDARD = "standard"
     DELUXE = "deluxe"
@@ -32,6 +34,7 @@ class RoomType(Enum):
     EXECUTIVE = "executive"
     PENTHOUSE = "penthouse"
 
+
 class HousekeepingStatus(Enum):
     CLEAN = "clean"
     DIRTY = "dirty"
@@ -39,9 +42,11 @@ class HousekeepingStatus(Enum):
     NEEDS_INSPECTION = "needs_inspection"
     REJECTED = "rejected"
 
+
 @dataclass
 class Room:
     """Room data structure"""
+
     room_number: str
     room_type: str
     floor: int
@@ -54,9 +59,11 @@ class Room:
     last_maintenance: Optional[datetime] = None
     next_maintenance: Optional[datetime] = None
 
+
 @dataclass
 class RoomAvailabilityRequest:
     """Room availability search request"""
+
     checkin_date: str
     checkout_date: str
     room_type: Optional[str] = None
@@ -64,6 +71,7 @@ class RoomAvailabilityRequest:
     min_rooms: int = 1
     max_rooms: int = 10
     prefer_available_only: bool = True
+
 
 class RoomService(BaseBusinessService):
     """Enhanced room service with status management and pricing integration"""
@@ -84,7 +92,7 @@ class RoomService(BaseBusinessService):
             "pricing_integration": True,
             "availability_buffer_hours": 2,
             "cleaning_duration_hours": 2,
-            "inspection_required_after_maintenance": True
+            "inspection_required_after_maintenance": True,
         }
 
     async def validate_business_rules(self, operation: str, data: Dict) -> tuple[bool, Optional[str]]:
@@ -93,14 +101,14 @@ class RoomService(BaseBusinessService):
             new_status = data.get("status")
             if not new_status:
                 return False, "Status is required"
-            
+
             if new_status not in [s.value for s in RoomStatus]:
                 return False, f"Invalid status. Must be one of: {[s.value for s in RoomStatus]}"
 
         elif operation == "assign_room_to_reservation":
             room_number = data.get("room_number")
             reservation_id = data.get("reservation_id")
-            
+
             if not room_number:
                 return False, "Room number is required"
             if not reservation_id:
@@ -109,14 +117,14 @@ class RoomService(BaseBusinessService):
         elif operation == "search_available_rooms":
             checkin_date = data.get("checkin_date")
             checkout_date = data.get("checkout_date")
-            
+
             if not checkin_date or not checkout_date:
                 return False, "Both check-in and check-out dates are required"
-            
+
             try:
                 checkin = datetime.strptime(checkin_date, "%Y-%m-%d")
                 checkout = datetime.strptime(checkout_date, "%Y-%m-%d")
-                
+
                 if checkout <= checkin:
                     return False, "Check-out date must be after check-in date"
             except ValueError:
@@ -124,30 +132,20 @@ class RoomService(BaseBusinessService):
 
         return True, None
 
-    async def search_available_rooms(
-        self,
-        request: RoomAvailabilityRequest
-    ) -> Dict[str, Any]:
+    async def search_available_rooms(self, request: RoomAvailabilityRequest) -> Dict[str, Any]:
         """Search for available rooms with pricing information"""
-        
+
         try:
             # Validate request
             is_valid, error = await self.validate_business_rules(
-                "search_available_rooms",
-                {
-                    "checkin_date": request.checkin_date,
-                    "checkout_date": request.checkout_date
-                }
+                "search_available_rooms", {"checkin_date": request.checkin_date, "checkout_date": request.checkout_date}
             )
             if not is_valid:
                 raise ValueError(error)
 
             # Search rooms in ERP
             available_rooms = await self.adapter.search_available_rooms(
-                request.checkin_date,
-                request.checkout_date,
-                request.room_type,
-                limit=request.max_rooms
+                request.checkin_date, request.checkout_date, request.room_type, limit=request.max_rooms
             )
 
             # Enhance with pricing and additional information
@@ -155,10 +153,7 @@ class RoomService(BaseBusinessService):
             for room in available_rooms:
                 # Get pricing for this room type
                 pricing_info = await self.pricing_service.calculate_room_price(
-                    room.get("room_type", "standard"),
-                    request.checkin_date,
-                    request.checkout_date,
-                    request.occupancy
+                    room.get("room_type", "standard"), request.checkin_date, request.checkout_date, request.occupancy
                 )
 
                 # Get room features
@@ -171,7 +166,7 @@ class RoomService(BaseBusinessService):
                     "amenities": room_features.get("amenities", []),
                     "max_occupancy": room_features.get("max_occupancy", 2),
                     "bed_configuration": room_features.get("bed_configuration", "Queen"),
-                    "room_size": room_features.get("room_size", "Medium")
+                    "room_size": room_features.get("room_size", "Medium"),
                 }
                 enhanced_rooms.append(enhanced_room)
 
@@ -180,11 +175,11 @@ class RoomService(BaseBusinessService):
                     "checkin_date": request.checkin_date,
                     "checkout_date": request.checkout_date,
                     "room_type": request.room_type,
-                    "occupancy": request.occupancy
+                    "occupancy": request.occupancy,
                 },
                 "available_rooms": enhanced_rooms,
                 "total_found": len(enhanced_rooms),
-                "search_timestamp": datetime.utcnow().isoformat()
+                "search_timestamp": datetime.utcnow().isoformat(),
             }
 
         except Exception as e:
@@ -192,14 +187,10 @@ class RoomService(BaseBusinessService):
             raise
 
     async def update_room_status(
-        self,
-        room_number: str,
-        new_status: RoomStatus,
-        reason: Optional[str] = None,
-        notes: Optional[str] = None
+        self, room_number: str, new_status: RoomStatus, reason: Optional[str] = None, notes: Optional[str] = None
     ) -> Dict[str, Any]:
         """Update room status with business process execution"""
-        
+
         try:
             # Execute business process for status change
             status_data = {
@@ -207,13 +198,10 @@ class RoomService(BaseBusinessService):
                 "current_status": await self._get_current_room_status(room_number),
                 "new_status": new_status.value,
                 "reason": reason,
-                "notes": notes
+                "notes": notes,
             }
 
-            process_result = await self.execute_business_process(
-                "update_room_status",
-                status_data
-            )
+            process_result = await self.execute_business_process("update_room_status", status_data)
 
             # Update room status in ERP
             doctype = "Hotel Room" if hasattr(self.adapter, "doctype") else "stock.location"
@@ -221,7 +209,7 @@ class RoomService(BaseBusinessService):
                 "status": new_status.value,
                 "status_updated_at": datetime.utcnow().isoformat(),
                 "status_reason": reason,
-                "status_notes": notes
+                "status_notes": notes,
             }
 
             updated_room = await self.adapter.update(doctype, room_number, update_data)
@@ -237,7 +225,7 @@ class RoomService(BaseBusinessService):
                 "new_status": new_status.value,
                 "previous_status": status_data["current_status"],
                 "process_result": process_result,
-                "updated_at": datetime.utcnow().isoformat()
+                "updated_at": datetime.utcnow().isoformat(),
             }
 
         except Exception as e:
@@ -245,19 +233,14 @@ class RoomService(BaseBusinessService):
             raise
 
     async def assign_room_to_reservation(
-        self,
-        room_number: str,
-        reservation_id: str,
-        auto_upgrade: bool = False
+        self, room_number: str, reservation_id: str, auto_upgrade: bool = False
     ) -> Dict[str, Any]:
         """Assign a specific room to a reservation"""
-        
+
         try:
             # Validate room availability and compatibility
-            validation_result = await self._validate_room_assignment(
-                room_number, reservation_id
-            )
-            
+            validation_result = await self._validate_room_assignment(room_number, reservation_id)
+
             if not validation_result["valid"]:
                 raise ValueError(validation_result["error"])
 
@@ -266,29 +249,23 @@ class RoomService(BaseBusinessService):
                 "room_number": room_number,
                 "reservation_id": reservation_id,
                 "auto_upgrade": auto_upgrade,
-                "validation_result": validation_result
+                "validation_result": validation_result,
             }
 
-            process_result = await self.execute_business_process(
-                "assign_room_to_reservation",
-                assignment_data
-            )
+            process_result = await self.execute_business_process("assign_room_to_reservation", assignment_data)
 
             # Update room status to reserved
-            await self.update_room_status(room_number, RoomStatus.RESERVED, 
-                                        f"Assigned to reservation {reservation_id}")
+            await self.update_room_status(room_number, RoomStatus.RESERVED, f"Assigned to reservation {reservation_id}")
 
             # Assign room in ERP
-            assignment_result = await self.adapter.assign_room_to_reservation(
-                reservation_id, room_number
-            )
+            assignment_result = await self.adapter.assign_room_to_reservation(reservation_id, room_number)
 
             return {
                 "assignment": assignment_result,
                 "room_number": room_number,
                 "reservation_id": reservation_id,
                 "process_result": process_result,
-                "assigned_at": datetime.utcnow().isoformat()
+                "assigned_at": datetime.utcnow().isoformat(),
             }
 
         except Exception as e:
@@ -297,12 +274,12 @@ class RoomService(BaseBusinessService):
 
     async def get_room_details(self, room_number: str) -> Dict[str, Any]:
         """Get comprehensive room details including pricing and features"""
-        
+
         try:
             # Get basic room info from ERP
             doctype = "Hotel Room" if hasattr(self.adapter, "doctype") else "stock.location"
             room = await self.adapter.read(doctype, room_number)
-            
+
             if not room:
                 raise ValueError(f"Room {room_number} not found")
 
@@ -313,10 +290,8 @@ class RoomService(BaseBusinessService):
             # Get current pricing (for today)
             today = datetime.now().strftime("%Y-%m-%d")
             tomorrow = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
-            
-            pricing_info = await self.pricing_service.calculate_room_price(
-                room_type, today, tomorrow, 2
-            )
+
+            pricing_info = await self.pricing_service.calculate_room_price(room_type, today, tomorrow, 2)
 
             # Get maintenance schedule
             maintenance_info = await self._get_maintenance_info(room_number)
@@ -331,10 +306,10 @@ class RoomService(BaseBusinessService):
                 "pricing": {
                     "base_rate": pricing_info["average_rate"],
                     "currency": pricing_info["currency"],
-                    "per_night_rate": pricing_info["average_rate"]
+                    "per_night_rate": pricing_info["average_rate"],
                 },
                 "maintenance": maintenance_info,
-                "last_updated": datetime.utcnow().isoformat()
+                "last_updated": datetime.utcnow().isoformat(),
             }
 
         except Exception as e:
@@ -343,7 +318,7 @@ class RoomService(BaseBusinessService):
 
     async def get_room_status_summary(self) -> Dict[str, Any]:
         """Get summary of room statuses for dashboard"""
-        
+
         try:
             # Get all rooms
             doctype = "Hotel Room" if hasattr(self.adapter, "doctype") else "stock.location"
@@ -352,11 +327,11 @@ class RoomService(BaseBusinessService):
             # Count by status
             status_counts = {}
             room_type_counts = {}
-            
+
             for room in all_rooms:
                 status = room.get("status", "unknown")
                 room_type = room.get("room_type", "unknown")
-                
+
                 status_counts[status] = status_counts.get(status, 0) + 1
                 room_type_counts[room_type] = room_type_counts.get(room_type, 0) + 1
 
@@ -365,7 +340,7 @@ class RoomService(BaseBusinessService):
                 "status_breakdown": status_counts,
                 "room_type_breakdown": room_type_counts,
                 "occupancy_rate": self._calculate_occupancy_rate(status_counts),
-                "summary_timestamp": datetime.utcnow().isoformat()
+                "summary_timestamp": datetime.utcnow().isoformat(),
             }
 
         except Exception as e:
@@ -406,78 +381,71 @@ class RoomService(BaseBusinessService):
         """Validate room status transition"""
         current_status = data.get("current_status", RoomStatus.AVAILABLE.value)
         new_status = data.get("new_status")
-        
+
         # Define valid transitions
         valid_transitions = {
-            RoomStatus.AVAILABLE.value: [RoomStatus.OCCUPIED.value, RoomStatus.RESERVED.value, 
-                                        RoomStatus.MAINTENANCE.value, RoomStatus.CLEANING.value],
-            RoomStatus.OCCUPIED.value: [RoomStatus.AVAILABLE.value, RoomStatus.CLEANING.value,
-                                       RoomStatus.MAINTENANCE.value],
-            RoomStatus.CLEANING.value: [RoomStatus.AVAILABLE.value, RoomStatus.INSPECTION.value,
-                                      RoomStatus.MAINTENANCE.value],
+            RoomStatus.AVAILABLE.value: [
+                RoomStatus.OCCUPIED.value,
+                RoomStatus.RESERVED.value,
+                RoomStatus.MAINTENANCE.value,
+                RoomStatus.CLEANING.value,
+            ],
+            RoomStatus.OCCUPIED.value: [
+                RoomStatus.AVAILABLE.value,
+                RoomStatus.CLEANING.value,
+                RoomStatus.MAINTENANCE.value,
+            ],
+            RoomStatus.CLEANING.value: [
+                RoomStatus.AVAILABLE.value,
+                RoomStatus.INSPECTION.value,
+                RoomStatus.MAINTENANCE.value,
+            ],
             RoomStatus.MAINTENANCE.value: [RoomStatus.AVAILABLE.value, RoomStatus.INSPECTION.value],
             RoomStatus.RESERVED.value: [RoomStatus.OCCUPIED.value, RoomStatus.AVAILABLE.value],
-            RoomStatus.INSPECTION.value: [RoomStatus.AVAILABLE.value, RoomStatus.CLEANING.value]
+            RoomStatus.INSPECTION.value: [RoomStatus.AVAILABLE.value, RoomStatus.CLEANING.value],
         }
-        
+
         if current_status in valid_transitions:
             if new_status in valid_transitions[current_status]:
                 return {"valid": True}
-        
-        return {
-            "valid": False,
-            "error": f"Invalid status transition from {current_status} to {new_status}"
-        }
 
-    async def _validate_room_assignment(
-        self,
-        room_number: str,
-        reservation_id: str
-    ) -> Dict[str, Any]:
+        return {"valid": False, "error": f"Invalid status transition from {current_status} to {new_status}"}
+
+    async def _validate_room_assignment(self, room_number: str, reservation_id: str) -> Dict[str, Any]:
         """Validate room assignment compatibility"""
         try:
             # Get room details
             doctype = "Hotel Room" if hasattr(self.adapter, "doctype") else "stock.location"
             room = await self.adapter.read(doctype, room_number)
-            
+
             # Get reservation details
             reservation = await self.adapter.read("Hotel Reservation", reservation_id)
-            
+
             # Check if room is available
             if room.get("status") not in [RoomStatus.AVAILABLE.value, RoomStatus.CLEANING.value]:
-                return {
-                    "valid": False,
-                    "error": f"Room {room_number} is not available (status: {room.get('status')})"
-                }
-            
+                return {"valid": False, "error": f"Room {room_number} is not available (status: {room.get('status')})"}
+
             # Check if room type matches reservation
             if room.get("room_type") != reservation.get("room_type"):
                 return {
                     "valid": False,
-                    "error": f"Room type mismatch. Requested: {reservation.get('room_type')}, Available: {room.get('room_type')}"
+                    "error": f"Room type mismatch. Requested: {reservation.get('room_type')}, Available: {room.get('room_type')}",
                 }
-            
+
             # Check occupancy compatibility
             total_guests = reservation.get("adults", 0) + reservation.get("children", 0)
             room_max_occupancy = self.room_features.get(room.get("room_type", "standard"), {}).get("max_occupancy", 2)
-            
+
             if total_guests > room_max_occupancy:
                 return {
                     "valid": False,
-                    "error": f"Room capacity exceeded. Guests: {total_guests}, Max: {room_max_occupancy}"
+                    "error": f"Room capacity exceeded. Guests: {total_guests}, Max: {room_max_occupancy}",
                 }
-            
-            return {
-                "valid": True,
-                "room": room,
-                "reservation": reservation
-            }
-            
+
+            return {"valid": True, "room": room, "reservation": reservation}
+
         except Exception as e:
-            return {
-                "valid": False,
-                "error": f"Validation failed: {str(e)}"
-            }
+            return {"valid": False, "error": f"Validation failed: {str(e)}"}
 
     async def _validate_room_assignment_step(self, data: Dict[str, Any]) -> Dict[str, Any]:
         """Validate room assignment during business process"""
@@ -500,7 +468,7 @@ class RoomService(BaseBusinessService):
             "maintenance_scheduled": True,
             "room_number": room_number,
             "scheduled_date": scheduled_date.isoformat(),
-            "reason": reason
+            "reason": reason,
         }
 
     async def _schedule_maintenance_for_step(self, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -525,17 +493,17 @@ class RoomService(BaseBusinessService):
         return {
             "last_maintenance": (datetime.now() - timedelta(days=30)).isoformat(),
             "next_scheduled": (datetime.now() + timedelta(days=30)).isoformat(),
-            "maintenance_type": "routine"
+            "maintenance_type": "routine",
         }
 
     def _calculate_occupancy_rate(self, status_counts: Dict[str, int]) -> float:
         """Calculate occupancy rate from status counts"""
         occupied = status_counts.get(RoomStatus.OCCUPIED.value, 0)
         total_rooms = sum(status_counts.values())
-        
+
         if total_rooms == 0:
             return 0.0
-        
+
         return round((occupied / total_rooms) * 100, 2)
 
     def _load_room_features(self) -> Dict[str, Dict[str, Any]]:
@@ -546,23 +514,31 @@ class RoomService(BaseBusinessService):
                 "bed_configuration": "Queen",
                 "room_size": "Medium",
                 "amenities": ["WiFi", "TV", "Air Conditioning", "Mini Bar"],
-                "features": ["City View", "Work Desk"]
+                "features": ["City View", "Work Desk"],
             },
             "deluxe": {
                 "max_occupancy": 3,
                 "bed_configuration": "King",
                 "room_size": "Large",
                 "amenities": ["WiFi", "TV", "Air Conditioning", "Mini Bar", "Coffee Maker", "Safe"],
-                "features": ["City View", "Balcony", "Work Desk", "Sitting Area"]
+                "features": ["City View", "Balcony", "Work Desk", "Sitting Area"],
             },
             "suite": {
                 "max_occupancy": 4,
                 "bed_configuration": "King + Sofa Bed",
                 "room_size": "Extra Large",
-                "amenities": ["WiFi", "TV", "Air Conditioning", "Mini Bar", "Coffee Maker", 
-                             "Safe", "Kitchenette", "Jacuzzi"],
-                "features": ["Ocean View", "Balcony", "Living Room", "Work Desk", "Separate Bedroom"]
-            }
+                "amenities": [
+                    "WiFi",
+                    "TV",
+                    "Air Conditioning",
+                    "Mini Bar",
+                    "Coffee Maker",
+                    "Safe",
+                    "Kitchenette",
+                    "Jacuzzi",
+                ],
+                "features": ["Ocean View", "Balcony", "Living Room", "Work Desk", "Separate Bedroom"],
+            },
         }
 
     def _load_maintenance_schedule(self) -> Dict[str, Any]:
@@ -571,5 +547,5 @@ class RoomService(BaseBusinessService):
             "routine_interval_days": 30,
             "deep_clean_interval_days": 90,
             "hvac_maintenance_interval_days": 180,
-            "emergency_maintenance_priority": 1
+            "emergency_maintenance_priority": 1,
         }

@@ -13,7 +13,7 @@ from .skill_repository import SkillRepository
 
 __all__ = [
     "BaseRepository",
-    "RepositoryError", 
+    "RepositoryError",
     "ValidationError",
     "OGMError",
     "AgentRepository",

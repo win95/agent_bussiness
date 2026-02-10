@@ -12,6 +12,7 @@ from pydantic import BaseModel, ValidationError
 
 from pydantic import RootModel
 
+
 class MessageTemplatesConfig(RootModel):
     root: dict[str, str]
 
@@ -24,15 +25,19 @@ class MessageTemplatesConfig(RootModel):
     def get(self, item, default=None):
         return self.root.get(item, default)
 
+
 logger = logging.getLogger(__name__)
 
 TEMPLATE_DIR = Path(__file__).parent / "data"
 
+
 class WorkflowTasksConfig(BaseModel):
     tasks: list
 
+
 class PromptsConfig(BaseModel):
     prompts: dict
+
 
 class TemplateLoader:
     """Singleton loader for all templates"""
@@ -53,7 +58,7 @@ class TemplateLoader:
             cls.workflow_tasks = yaml.safe_load(tasks_path.read_text(encoding="utf-8"))
             WorkflowTasksConfig(**cls.workflow_tasks)
             logger.info("Workflow tasks template loaded")
-            
+
             # Load apartment-specific tasks
             apartment_tasks_path = TEMPLATE_DIR / "workflow_tasks_apartment.yaml"
             if apartment_tasks_path.exists():
@@ -133,6 +138,7 @@ class TemplateLoader:
             lines.append(f"- {task['task_id']}: {task_name} ({desc}){chain}")
 
         return "\n".join(lines)
+
 
 # Global instance
 template_loader = TemplateLoader()

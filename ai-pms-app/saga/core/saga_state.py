@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 
 logger = logging.getLogger(__name__)
 
+
 class SagaStatus(Enum):
     PENDING = "pending"
     RUNNING = "running"
@@ -20,6 +21,7 @@ class SagaStatus(Enum):
     COMPENSATING = "compensating"
     COMPENSATED = "compensated"
     ABORTED = "aborted"
+
 
 class StepStatus(Enum):
     PENDING = "pending"
@@ -30,9 +32,11 @@ class StepStatus(Enum):
     COMPENSATED = "compensated"
     SKIPPED = "skipped"
 
+
 @dataclass
 class StepState:
     """State of an individual saga step"""
+
     step_name: str
     status: StepStatus
     started_at: Optional[datetime] = None
@@ -46,9 +50,11 @@ class StepState:
     result: Optional[Dict[str, Any]] = None
     compensation_result: Optional[Dict[str, Any]] = None
 
+
 @dataclass
 class SagaState:
     """Complete state of a saga transaction"""
+
     transaction_id: str
     saga_type: str
     status: SagaStatus
@@ -69,11 +75,11 @@ class SagaState:
         """Update state of a specific step"""
         # Find existing step or create new
         step = next((s for s in self.steps if s.step_name == step_name), None)
-        
+
         if not step:
             step = StepState(step_name=step_name, status=status)
             self.steps.append(step)
-        
+
         # Update step fields
         if status == StepStatus.RUNNING and not step.started_at:
             step.started_at = datetime.utcnow()
@@ -83,13 +89,13 @@ class SagaState:
             step.compensation_started_at = datetime.utcnow()
         elif status == StepStatus.COMPENSATED and not step.compensation_completed_at:
             step.compensation_completed_at = datetime.utcnow()
-        
+
         # Update step attributes
         step.status = status
         for key, value in kwargs.items():
             if hasattr(step, key):
                 setattr(step, key, value)
-        
+
         # Update saga timestamp
         self.updated_at = datetime.utcnow()
 
@@ -125,7 +131,7 @@ class SagaState:
         current_step = self.get_current_step()
         if not current_step:
             return False
-        
+
         # Can proceed if current step is completed
         return current_step.status == StepStatus.COMPLETED
 
@@ -133,7 +139,7 @@ class SagaState:
         """Calculate progress percentage"""
         if self.total_steps == 0:
             return 0.0
-        
+
         completed_steps = len(self.get_completed_steps())
         return (completed_steps / self.total_steps) * 100
 
@@ -152,7 +158,7 @@ class SagaState:
             "updated_at": self.updated_at.isoformat(),
             "duration_seconds": (self.updated_at - self.created_at).total_seconds(),
             "current_step": self.current_step_index,
-            "error_message": self.error_message
+            "error_message": self.error_message,
         }
 
     def to_dict(self) -> Dict[str, Any]:
@@ -170,13 +176,17 @@ class SagaState:
                     "started_at": s.started_at.isoformat() if s.started_at else None,
                     "completed_at": s.completed_at.isoformat() if s.completed_at else None,
                     "compensation_action": s.compensation_action,
-                    "compensation_started_at": s.compensation_started_at.isoformat() if s.compensation_started_at else None,
-                    "compensation_completed_at": s.compensation_completed_at.isoformat() if s.compensation_completed_at else None,
+                    "compensation_started_at": (
+                        s.compensation_started_at.isoformat() if s.compensation_started_at else None
+                    ),
+                    "compensation_completed_at": (
+                        s.compensation_completed_at.isoformat() if s.compensation_completed_at else None
+                    ),
                     "error_message": s.error_message,
                     "retry_count": s.retry_count,
                     "max_retries": s.max_retries,
                     "result": s.result,
-                    "compensation_result": s.compensation_result
+                    "compensation_result": s.compensation_result,
                 }
                 for s in self.steps
             ],
@@ -184,15 +194,19 @@ class SagaState:
             "updated_at": self.updated_at.isoformat(),
             "completed_at": self.completed_at.isoformat() if self.completed_at else None,
             "failed_at": self.failed_at.isoformat() if self.failed_at else None,
-            "compensation_started_at": self.compensation_started_at.isoformat() if self.compensation_started_at else None,
-            "compensation_completed_at": self.compensation_completed_at.isoformat() if self.compensation_completed_at else None,
+            "compensation_started_at": (
+                self.compensation_started_at.isoformat() if self.compensation_started_at else None
+            ),
+            "compensation_completed_at": (
+                self.compensation_completed_at.isoformat() if self.compensation_completed_at else None
+            ),
             "error_message": self.error_message,
             "current_step_index": self.current_step_index,
-            "total_steps": self.total_steps
+            "total_steps": self.total_steps,
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> 'SagaState':
+    def from_dict(cls, data: Dict[str, Any]) -> "SagaState":
         """Create from dictionary (Neo4j retrieval)"""
         saga = cls(
             transaction_id=data["transaction_id"],
@@ -200,9 +214,9 @@ class SagaState:
             status=SagaStatus(data["status"]),
             initial_data=data.get("initial_data", {}),
             context=data.get("context", {}),
-            total_steps=data.get("total_steps", 0)
+            total_steps=data.get("total_steps", 0),
         )
-        
+
         # Restore timestamps
         if data.get("created_at"):
             saga.created_at = datetime.fromisoformat(data["created_at"])
@@ -216,15 +230,12 @@ class SagaState:
             saga.compensation_started_at = datetime.fromisoformat(data["compensation_started_at"])
         if data.get("compensation_completed_at"):
             saga.compensation_completed_at = datetime.fromisoformat(data["compensation_completed_at"])
-        
+
         # Restore steps
         saga.steps = []
         for step_data in data.get("steps", []):
-            step = StepState(
-                step_name=step_data["step_name"],
-                status=StepStatus(step_data["status"])
-            )
-            
+            step = StepState(step_name=step_data["step_name"], status=StepStatus(step_data["status"]))
+
             # Restore step timestamps
             if step_data.get("started_at"):
                 step.started_at = datetime.fromisoformat(step_data["started_at"])
@@ -234,7 +245,7 @@ class SagaState:
                 step.compensation_started_at = datetime.fromisoformat(step_data["compensation_started_at"])
             if step_data.get("compensation_completed_at"):
                 step.compensation_completed_at = datetime.fromisoformat(step_data["compensation_completed_at"])
-            
+
             # Restore other attributes
             step.compensation_action = step_data.get("compensation_action")
             step.error_message = step_data.get("error_message")
@@ -242,11 +253,11 @@ class SagaState:
             step.max_retries = step_data.get("max_retries", 3)
             step.result = step_data.get("result")
             step.compensation_result = step_data.get("compensation_result")
-            
+
             saga.steps.append(step)
-        
+
         # Restore other attributes
         saga.error_message = data.get("error_message")
         saga.current_step_index = data.get("current_step_index", 0)
-        
+
         return saga
