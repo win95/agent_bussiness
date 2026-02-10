@@ -21,7 +21,7 @@ async def execute_task(state: dict) -> dict:
     # Auto assign agent if configured
     if task_config.get("auto_assign_agent", False):
         # Import inside function to avoid circular import
-        from business_tools.agent_tool import AgentTool
+        # from business_tools.agent_tool import AgentTool  # Module was removed - was empty/unused
 
         agent_tool = AgentTool()
         await agent_tool.assign(task_config, state)

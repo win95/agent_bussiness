@@ -7,7 +7,7 @@ Provides insights, metrics, and reporting for residential properties.
 from typing import Dict, List, Any, Optional
 from datetime import datetime
 from core.neo4j_db import neo4j_manager
-from business_tools.apartment_tool import ApartmentTool
+# from business_tools.apartment_tool import ApartmentTool  # Module was removed - was empty/unused
 
 
 class ApartmentAnalytics:
