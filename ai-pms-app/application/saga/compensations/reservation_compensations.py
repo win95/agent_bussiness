@@ -7,7 +7,7 @@ Handles room holds, bookings, payments, and guest communications
 import logging
 from typing import Dict, Any
 from .base_compensation import BaseCompensation, NotificationCompensation
-from core.neo4j_db import neo4j_manager
+from core.neo4j_ogm import neo4j_ogm_manager as neo4j_manager
 
 logger = logging.getLogger(__name__)
 

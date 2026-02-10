@@ -13,7 +13,7 @@ from functools import wraps
 from contextlib import asynccontextmanager
 from pydantic import BaseModel, ValidationError as PydanticValidationError
 
-from core.neo4j_db import neo4j_manager
+from core.neo4j_ogm import neo4j_ogm_manager as neo4j_manager
 
 logger = logging.getLogger(__name__)
 

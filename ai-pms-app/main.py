@@ -21,7 +21,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from core.config import settings
-from core.neo4j_db import neo4j_manager
+from core.neo4j_ogm import neo4j_ogm_manager as neo4j_manager
 from core.redis_manager import redis_manager
 from core.event_bus import event_bus
 

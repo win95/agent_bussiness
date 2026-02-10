@@ -27,7 +27,7 @@ except ImportError as e:
         pyneo4j_ogm_available = False
 
 from core.config import settings
-from core.neo4j_db import neo4j_manager
+# from core.neo4j_db import neo4j_manager  # Removed in Phase 4
 
 logger = logging.getLogger(__name__)
 

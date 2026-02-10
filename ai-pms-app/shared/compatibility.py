@@ -58,13 +58,8 @@ try:
     DatabaseManager = neo4j_ogm_manager
     logger.info("Using Neo4j OGM manager")
 except ImportError:
-    try:
-        from ..core.neo4j_db import neo4j_manager as legacy_database
-        DatabaseManager = legacy_database
-        logger.info("Using legacy database manager")
-    except ImportError:
         DatabaseManager = None
-        logger.error("No database manager available")
+        logger.error("No Neo4j OGM manager available")
 
 # Cache managers - use unified cache if available
 try:

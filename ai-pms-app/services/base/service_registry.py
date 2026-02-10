@@ -14,7 +14,7 @@ from services.pricing.pricing_service import PricingService
 from services.reservations.reservation_service import ReservationService
 from services.rooms.room_service import RoomService
 from saga.core.saga_orchestrator import SagaOrchestrator
-from core.neo4j_db import neo4j_manager
+from core.neo4j_ogm import neo4j_ogm_manager as neo4j_manager
 
 logger = logging.getLogger(__name__)
 

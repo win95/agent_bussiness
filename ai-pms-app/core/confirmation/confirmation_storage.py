@@ -11,7 +11,7 @@ import random
 import string
 
 from .confirmation_types import ConfirmationRecord, ConfirmationStatus, ConfirmationFactor, VerificationCode
-from ..neo4j_db import neo4j_manager
+from ..neo4j_ogm import neo4j_ogm_manager as neo4j_manager
 
 logger = logging.getLogger(__name__)
 

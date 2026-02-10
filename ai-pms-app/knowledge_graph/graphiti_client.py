@@ -8,7 +8,7 @@ from typing import Dict, List, Optional, Any
 from pydantic import BaseModel
 import logging
 
-from core.neo4j_db import Neo4jManager
+from core.neo4j_ogm import Neo4jOGMManager as Neo4jManager
 
 logger = logging.getLogger(__name__)
 

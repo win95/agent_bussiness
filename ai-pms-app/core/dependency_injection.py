@@ -280,7 +280,7 @@ class DIConfig:
     def configure_services(container: DIContainer) -> None:
         """Configure all services in the container"""
         from core.config import Settings
-        from core.neo4j_db import Neo4jManager
+        from core.neo4j_ogm import Neo4jOGMManager as Neo4jManager
         from core.redis_manager import RedisManager
         from tools.tool_registry import ToolRegistry
 

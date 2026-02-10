@@ -11,7 +11,7 @@ from functools import wraps
 
 from pyneo4j_ogm import OGM
 from pydantic import BaseModel
-from core.neo4j_db import neo4j_manager
+from core.neo4j_ogm import neo4j_ogm_manager as neo4j_manager
 
 # Import our models
 from .nodes import Agent, StaffAgent, Group, Department, Skill
