@@ -71,7 +71,6 @@ except ImportError:
     neo4j_ogm_manager = None
 
 try:
-    from core.graphiti_manager import graphiti_manager
     from core.graphiti_cache import graphiti_cache
     from core.neo4j_ogm import neo4j_ogm_manager
     from core.hybrid_graph_service import hybrid_graph_service
@@ -81,7 +80,6 @@ try:
     MANAGERS_AVAILABLE = True
 except ImportError as e:
     MANAGERS_AVAILABLE = False
-    graphiti_manager = None
     graphiti_cache = None
     neo4j_ogm_manager = None
     hybrid_graph_service = None
