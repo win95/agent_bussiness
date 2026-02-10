@@ -7,8 +7,8 @@ Intelligently selects between OGM-based and fallback implementations.
 from typing import Dict, Any, Optional, List
 from datetime import datetime
 
-from ..shared.base_manager import BaseManager
-from ..shared.fallback_manager import unified_fallback_manager
+from shared.base_manager import BaseManager
+from shared.fallback_manager import unified_fallback_manager
 
 
 class UnifiedAgentManager(BaseManager):

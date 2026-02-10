@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 import uuid
 from enum import Enum
 
-from core.neo4j_db import neo4j_manager
+from core.neo4j_ogm import neo4j_ogm_manager as neo4j_manager
 from core.neo4j_schemas import AgentStatus
 
 logger = logging.getLogger(__name__)

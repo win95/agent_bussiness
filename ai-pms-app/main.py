@@ -21,7 +21,7 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from core.config import settings
-from core.neo4j_db import neo4j_manager
+from core.neo4j_ogm import neo4j_ogm_manager as neo4j_manager
 from core.redis_manager import redis_manager
 from core.event_bus import event_bus
 
@@ -54,13 +54,13 @@ except ImportError as e:
 
 # Managers and systems
 try:
-    from agents.agent_manager import agent_manager
+    from agents.unified_agent_manager import agent_manager
 
     AGENT_MANAGER_AVAILABLE = True
 except ImportError as e:
     AGENT_MANAGER_AVAILABLE = False
     agent_manager = None
-    print(f"⚠️ Agent manager not available: {e}")
+    print(f"⚠️ Unified agent manager not available: {e}")
 
 from shared.graphiti_manager import graphiti_manager
 from core.graphiti_cache import graphiti_cache
@@ -71,7 +71,6 @@ except ImportError:
     neo4j_ogm_manager = None
 
 try:
-    from core.graphiti_manager import graphiti_manager
     from core.graphiti_cache import graphiti_cache
     from core.neo4j_ogm import neo4j_ogm_manager
     from core.hybrid_graph_service import hybrid_graph_service
@@ -81,7 +80,6 @@ try:
     MANAGERS_AVAILABLE = True
 except ImportError as e:
     MANAGERS_AVAILABLE = False
-    graphiti_manager = None
     graphiti_cache = None
     neo4j_ogm_manager = None
     hybrid_graph_service = None

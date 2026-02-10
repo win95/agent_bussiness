@@ -16,7 +16,7 @@ from .models import (
     StaffAgentRequest, StaffAgentResponse, StaffAgentDefinition,
     DepartmentCoordinationRequest, StaffCoordinationResult
 )
-from agents.staff_agent_manager import StaffAgentManager
+from agents.unified_agent_manager import UnifiedAgentManager as StaffAgentManager
 from workflows.dynamic.staff_workflow_state import StaffWorkflowState, create_default_staff_state
 from workflows.dynamic.staff_nodes import (
     staff_agent_detection_node, cross_department_coordination_node,

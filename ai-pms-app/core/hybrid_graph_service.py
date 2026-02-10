@@ -15,7 +15,7 @@ except ImportError:
     PYNEO4J_OGM_AVAILABLE = False
     OGM = None
     print("Warning: pyneo4j_ogm not available, using fallback mode")
-from core.neo4j_db import neo4j_manager
+# from core.neo4j_db import neo4j_manager  # Removed in Phase 4
 from core.neo4j_ogm import neo4j_ogm_manager
 
 try:

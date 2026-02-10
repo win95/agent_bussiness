@@ -3,6 +3,22 @@
 Agents package - Neo4j-based management for Hotel AI.
 """
 
-from .agent_manager import agent_manager
+# Agent managers are available but not auto-instantiated
+# Import on demand to avoid circular dependencies
 
-__all__ = ["agent_manager"]
+def get_agent_manager():
+    """Get the unified agent manager instance"""
+    from .unified_agent_manager import UnifiedAgentManager
+    return UnifiedAgentManager()
+
+def get_unified_agent_manager():
+    """Get the unified agent manager class"""
+    from .unified_agent_manager import UnifiedAgentManager
+    return UnifiedAgentManager()
+
+# Maintain backward compatibility
+def agent_manager():
+    """Backward compatibility function"""
+    return get_agent_manager()
+
+__all__ = ["get_agent_manager", "get_unified_agent_manager", "agent_manager"]

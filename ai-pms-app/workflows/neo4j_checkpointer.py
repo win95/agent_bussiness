@@ -50,7 +50,7 @@ except ImportError:
                 setattr(self, k, v)
 
 
-from core.neo4j_db import neo4j_manager
+from core.neo4j_ogm import neo4j_ogm_manager as neo4j_manager
 import logging
 
 logger = logging.getLogger(__name__)

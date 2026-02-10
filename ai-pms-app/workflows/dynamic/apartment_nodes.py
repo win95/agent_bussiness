@@ -11,7 +11,7 @@ from core.langchain_compat import SystemMessage, AIMessage
 
 from workflows.dynamic.state import DynamicWorkflowState
 
-from agents.agent_manager import agent_manager
+from agents.unified_agent_manager import agent_manager
 
 
 # Apartment request detection and analysis
