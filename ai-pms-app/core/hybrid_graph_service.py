@@ -57,6 +57,8 @@ class HybridGraphService:
 
     def __init__(self):
         self.ogm = None
+        from core.neo4j_ogm import neo4j_manager
+        from core.neo4j_ogm import neo4j_ogm_manager
         self.neo4j_manager = neo4j_manager
         self.ogm_manager = neo4j_ogm_manager
 

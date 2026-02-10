@@ -27,9 +27,7 @@ from core.event_bus import event_bus
 
 # Models
 from models.api.dynamic import DynamicRequest, OpenAIRequest, OpenAIResponse
-from models.api.openai_v1 import (
-    ChatCompletionRequest,
-)
+# V1 models removed - using Dynamic models instead
 
 # Tools and workflows
 try:
@@ -42,9 +40,9 @@ except ImportError as e:
     print(f"Warning: Dynamic workflows not available: {e}")
 from workflows.neo4j_checkpointer import neo4j_checkpointer
 
-# Import unified tools system (NEW)
+# Import unified tools system (NEW) - migrated from v1
 try:
-    from api.v1.tools.registry import get_tools_registry
+    from api.tools.registry import get_tools_registry
 
     TOOLS_REGISTRY_AVAILABLE = True
 except ImportError as e:
@@ -102,22 +100,30 @@ app = FastAPI(
 # Configure logging
 logger = logging.getLogger(__name__)
 
-# API routes
-try:
-    from api.v1 import v1_router  # Consolidated OpenAI v1 API
+# API routes - Modern APIs (Integration API temporarily disabled)
+# Integration API has async initialization issues - can be re-enabled later
+print("ℹ️ Integration API temporarily disabled due to initialization issues")
 
-    app.include_router(v1_router)
-    print("✅ V1 API router loaded successfully")
+try:
+    from agent_skills.api_integration import router as agent_skills_router  # Agent Skills API
+    app.include_router(agent_skills_router)
+    print("✅ Agent Skills API router loaded successfully")
 except ImportError as e:
-    print(f"⚠️ V1 API router not available: {e}")
+    print(f"⚠️ Agent Skills API router not available: {e}")
 
 try:
-    from api.v1.tools.api import tools_router  # Unified Tools API
-
-    app.include_router(tools_router, prefix="/v1")
+    from api.tools.api import tools_router  # Unified Tools API (migrated from v1)
+    app.include_router(tools_router)
     print("✅ Tools API router loaded successfully")
 except ImportError as e:
     print(f"⚠️ Tools API router not available: {e}")
+
+try:
+    from api.chat.chat_router import chat_router  # Lean Chat API with Department Agents
+    app.include_router(chat_router)
+    print("✅ Lean Chat API router loaded successfully")
+except ImportError as e:
+    print(f"⚠️ Lean Chat API router not available: {e}")
 
 # Unified tools system replaces legacy dynamic router
 
@@ -165,7 +171,7 @@ async def lifespan(app: FastAPI):
 
     # Initialize unified tools system
     try:
-        from api.v1.tools.registry import initialize_tool_system
+        from api.tools.registry import initialize_tool_system
 
         await initialize_tool_system()
 
@@ -273,7 +279,7 @@ async def lifespan(app: FastAPI):
 
     # Initialize unified tools system
     try:
-        from api.v1.tools.standalone import initialize_tools_system
+        from api.tools.standalone import initialize_tools_system
 
         success = initialize_tools_system()
 
@@ -398,34 +404,7 @@ def convert_hotel_to_openai_response(hotel_response: Dict[str, Any], openai_requ
     )
 
 
-# V1 to existing format conversion functions
-def convert_v1_to_existing_openai_request(v1_request: ChatCompletionRequest) -> OpenAIRequest:
-    """Convert OpenAI v1 ChatCompletionRequest to existing OpenAIRequest format"""
-
-    # Convert v1 messages to existing format
-    converted_messages = []
-    for msg in v1_request.messages:
-        content = ""
-        if isinstance(msg.content, str):
-            content = msg.content
-        elif isinstance(msg.content, list):
-            # Handle complex content (like arrays of text/image objects)
-            content = " ".join(
-                [item.get("text", "") for item in msg.content if isinstance(item, dict) and "text" in item]
-            )
-
-        converted_messages.append(OpenAIMessage(role=msg.role, content=content))
-
-    return OpenAIRequest(
-        model=v1_request.model,
-        messages=converted_messages,
-        temperature=v1_request.temperature,
-        max_tokens=v1_request.max_tokens,
-        stream=v1_request.stream,
-        thread_id=v1_request.thread_id,
-        tools=[tool.dict() for tool in v1_request.tools] if v1_request.tools else None,
-        tool_choice=v1_request.tool_choice,
-    )
+# V1 conversion functions removed - v1 API has been removed
 
 
 async def dynamic_invoke_with_workflow(request: OpenAIRequest):
@@ -530,10 +509,12 @@ async def root():
             "Graphiti Knowledge Graph",
             "LangGraph Workflows",
             "Real-time Agent Management",
-            "OpenAI Compatibility",
             "Dynamic Workflow Engine",
+            "Integration API",
+            "Agent Skills Management",
+            "Lean Department Chat Interface",
         ],
-        "endpoints": {"api": "/api", "docs": "/docs", "openai_compatible": "/api/dynamic/invoke", "health": "/health"},
+        "endpoints": {"api": "/api", "docs": "/docs", "integration": "/api/integration", "agent-skills": "/agent-skills", "tools": "/tools", "chat": "/api/chat", "health": "/health"},
     }
 
 
@@ -601,44 +582,15 @@ async def health_check():
 #         )
 
 
-@app.get("/v1/models")
-async def list_models():
-    """List available models in OpenAI-compatible format"""
-    return {
-        "object": "list",
-        "data": [{"id": "pms-agent", "object": "model", "created": int(time.time()), "owned_by": "pms-agent-system"}],
-    }
-
-
-@app.get("/v1/tools")
-async def v1_get_available_tools():
-    """
-    Get available hotel tools in OpenAI function format - fallback implementation.
-    Now uses the unified tools system instead of legacy dynamic API.
-    """
-    try:
-        # Import from the new unified tools system
-        from api.v1.tools.standalone import get_legacy_bridge_functions
-
-        hotel_and_apartment_tools_func, hotel_tools_func = get_legacy_bridge_functions()
-        tools_data = hotel_and_apartment_tools_func() if callable(hotel_and_apartment_tools_func) else []
-        return {
-            "object": "list",
-            "data": tools_data,
-            "model": "pms-agent",
-            "description": "Hotel AI business tools for reservations, room management, and apartment operations",
-        }
-
-    except Exception as e:
-        logger.error(f"Failed to get tools from legacy bridge: {e}")
-        return {"object": "list", "data": [], "model": "pms-agent", "description": f"Error loading tools: {str(e)}"}
+# V1 endpoints removed - API now uses modern endpoints
+# Tools are available at /tools via the unified tools router
     """
     Get available hotel tools in OpenAI function format.
     Now uses the unified tools system instead of the legacy dynamic API.
     """
     try:
         # Import from the new unified tools system
-        from api.v1.tools.standalone import get_legacy_bridge_functions
+        from api.tools.standalone import get_legacy_bridge_functions
 
         hotel_and_apartment_tools_func, hotel_tools_func = get_legacy_bridge_functions()
         tools_data = hotel_and_apartment_tools_func() if callable(hotel_and_apartment_tools_func) else []
