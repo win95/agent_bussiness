@@ -1,0 +1,250 @@
+# ai-pms-app/workflows/dynamic/rules/config/workflow_rules.yaml
+"""
+External workflow rule configuration
+Defines rules that can be modified without code changes
+"""
+
+rule_categories:
+  staff_coordination:
+    description: "Rules for staff coordination and workload management"
+    enabled: true
+    priority_threshold: 0.5
+  
+  guest_service:
+    description: "Rules for guest service optimization and satisfaction"
+    enabled: true
+    priority_threshold: 0.5
+  
+  room_management:
+    description: "Rules for room allocation and status management"
+    enabled: true
+    priority_threshold: 0.5
+  
+  reservation:
+    description: "Rules for reservation validation and processing"
+    enabled: true
+    priority_threshold: 0.6
+
+rule_definitions:
+  # Staff Coordination Rules
+  staff_skill_matching:
+    name: "Staff Skill Matching"
+    category: "staff_coordination"
+    enabled: true
+    priority: 1
+    confidence: 0.9
+    conditions:
+      - predicate: "requires_skill"
+        operator: "exists"
+      - subject: "service_request"
+        operator: "equals"
+      - object:
+        operator: "and"
+        conditions:
+          - skill_type:
+              operator: "exists"
+          - proficiency:
+              operator: "greater_than"
+              value: 0.7
+    actions:
+      - type: "assign_staff"
+        data:
+          selection_criteria: "skill_match"
+          min_proficiency: 0.7
+      - type: "update_state"
+        data:
+          staff_assignment_method: "skill_matching"
+          coordination_confidence: 0.85
+
+  staff_load_balancing:
+    name: "Staff Load Balancing"
+    category: "staff_coordination"
+    enabled: true
+    priority: 2
+    confidence: 0.7
+    conditions:
+      - predicate: "has_current_assignments"
+        operator: "greater_than"
+        value: 3
+      - subject: "staff_*"
+        operator: "pattern"
+      - predicate: "has_available_capacity"
+        operator: "equals"
+        value: true
+    actions:
+      - type: "assign_staff"
+        data:
+          selection_criteria: "load_balance"
+          prefer_underutilized: true
+      - type: "update_state"
+        data:
+          staff_assignment_method: "load_balancing"
+          workload_optimized: true
+
+  # Guest Service Rules
+  vip_guest_priority:
+    name: "VIP Guest Priority"
+    category: "guest_service"
+    enabled: true
+    priority: 1
+    confidence: 0.9
+    conditions:
+      - predicate: "is_vip_guest"
+        operator: "equals"
+        value: true
+      - subject: "guest"
+        operator: "equals"
+      - predicate: "has_service_request"
+        operator: "exists"
+    actions:
+      - type: "set_priority"
+        data:
+          priority: 1
+          reason: "vip_guest"
+      - type: "route_request"
+        data:
+          department: "FD"
+          priority_handling: "vip_protocol"
+      - type: "update_state"
+        data:
+          vip_service_active: true
+          enhanced_service_level: true
+
+  emergency_service:
+    name: "Emergency Service Protocol"
+    category: "guest_service"
+    enabled: true
+    priority: 1
+    confidence: 0.95
+    conditions:
+      - predicate: "is_emergency_type"
+        operator: "equals"
+        subject: "service_request"
+      - object:
+          operator: "in_list"
+          value: 
+            - "medical"
+            - "safety" 
+            - "security"
+            - "maintenance_critical"
+    actions:
+      - type: "set_priority"
+        data:
+          priority: 1
+          reason: "emergency_service"
+      - type: "route_request"
+        data:
+          department: "SEC"
+          priority: "emergency"
+          escalation_immediate: true
+      - type: "assign_staff"
+        data:
+          selection_criteria: "emergency_qualified"
+          response_time_target: 2
+
+  # Room Management Rules
+  optimal_room_allocation:
+    name: "Optimal Room Allocation"
+    category: "room_management"
+    enabled: true
+    priority: 2
+    confidence: 0.8
+    conditions:
+      - predicate: "has_room_preferences"
+        operator: "exists"
+      - subject: "guest_profile"
+        operator: "equals"
+      - predicate: "has_available_rooms"
+        operator: "greater_than"
+        value: 0
+        subject: "hotel"
+    actions:
+      - type: "route_request"
+        data:
+          department: "FD"
+          action: "allocate_optimal_room"
+      - type: "update_state"
+        data:
+          room_allocation_method: "preference_based"
+          optimization_applied: true
+
+  room_maintenance_priority:
+    name: "Room Maintenance Priority"
+    category: "room_management"
+    enabled: true
+    priority: 1
+    confidence: 0.9
+    conditions:
+      - predicate: "requires_maintenance"
+        operator: "equals"
+        value: true
+        subject: "room_*"
+      - predicate: "has_maintenance_priority"
+        operator: "greater_than"
+        value: 2
+        subject: "room_*"
+    actions:
+      - type: "route_request"
+        data:
+          department: "MT"
+          action: "schedule_maintenance"
+          priority: "high"
+      - type: "update_state"
+        data:
+          maintenance_scheduled: true
+          room_status: "maintenance_pending"
+
+  # Reservation Rules
+  date_validation:
+    name: "Reservation Date Validation"
+    category: "reservation"
+    enabled: true
+    priority: 1
+    confidence: 0.95
+    conditions:
+      - predicate: "has_checkin_date"
+        operator: "exists"
+      - predicate: "has_checkout_date"
+        operator: "exists"
+    actions:
+      - type: "validate_constraint"
+        data:
+          constraint_type: "date_range"
+          validation_method: "business_rules"
+          max_stay_days: 30
+          max_advance_days: 365
+          no_past_dates: true
+
+  guest_count_validation:
+    name: "Guest Count Validation"
+    category: "reservation"
+    enabled: true
+    priority: 2
+    confidence: 0.9
+    conditions:
+      - predicate: "has_guest_count"
+        operator: "exists"
+    actions:
+      - type: "validate_constraint"
+        data:
+          constraint_type: "guest_count"
+          max_allowed: 10
+          min_required: 1
+
+conflict_resolution:
+  strategy: "confidence_based"
+  enable_explanations: true
+  resolution_timeout_ms: 5000
+
+performance_monitoring:
+  enable_metrics: true
+  log_failed_rules: true
+  max_evaluation_time_ms: 10000
+  track_confidence_thresholds: true
+
+rule_engine_config:
+  max_inference_depth: 50
+  enable_parallel_evaluation: true
+  cache_rule_results: true
+  cache_expiry_seconds: 300
+  log_evaluation_steps: true
