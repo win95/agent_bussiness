@@ -95,3 +95,4 @@ pyproject.toml
 /langsmith-local/
 .env
 .env.backend
+/ai-pms-app/test_env/

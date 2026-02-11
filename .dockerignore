@@ -150,7 +150,7 @@ temp/
 # Scripts and tools (not needed in container)
 scripts/
 tools/
-mock-data-generator/
+rules/
 
 # Development only files
 docker-compose-dev.yml
