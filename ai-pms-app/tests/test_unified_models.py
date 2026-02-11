@@ -19,8 +19,8 @@ from models.core.staff import (
 from models.core.guest import Guest, GuestType
 from models.core.room import Room, RoomType
 
-# Test API models
-from models.api.dynamic import DynamicRequest, OpenAIRequest
+# Test API models (OpenAI compatibility removed)
+from models.api.dynamic import ResumeRequest
 
 # Test integration models
 from models.integration.platforms import Integration, IntegrationPlatform, IntegrationStatus
@@ -103,21 +103,7 @@ class TestUnifiedModels:
         assert room.max_occupancy == 2
         assert room.base_rate == 150.0
 
-    def test_api_dynamic_request(self):
-        """Test DynamicRequest model creation"""
-        request = DynamicRequest(request_text="Book a room for 2 guests", request_source="client", guest_language="en")
-
-        assert request.request_text == "Book a room for 2 guests"
-        assert request.request_source == "client"
-        assert request.guest_language == "en"
-
-    def test_openai_request_model(self):
-        """Test OpenAIRequest model creation"""
-        request = OpenAIRequest(messages=[{"role": "user", "content": "Hello"}], temperature=0.1, max_tokens=100)
-
-        assert len(request.messages) == 1
-        assert request.temperature == 0.1
-        assert request.max_tokens == 100
+    # OpenAI compatibility tests removed - models no longer exist
 
     def test_integration_model_creation(self):
         """Test Integration model creation"""

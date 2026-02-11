@@ -21,10 +21,7 @@ from .core.room import Room
 
 # API models
 from .api.dynamic import (
-    DynamicRequest,
     ResumeRequest,
-    OpenAIRequest,
-    OpenAIResponse,
 )
 
 # Integration models temporarily disabled
@@ -53,9 +50,6 @@ __all__ = [
     "Reservation",
     "Room",
     # API models
-    "DynamicRequest",
-    "OpenAIRequest",
-    "OpenAIResponse",
     "ResumeRequest",
     "IntegrationCreateRequest",
     "MessageSendRequest",
