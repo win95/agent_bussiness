@@ -47,7 +47,6 @@ The Hotel AI System has been completely refactored to remove ERP dependencies an
 
 ### Prerequisites
 - Docker & Docker Compose
-- Node.js 18+ (for frontend development)
 - Python 3.12+ (backend)
 
 ### Setup Steps
@@ -62,7 +61,6 @@ docker-compose -f docker-compose-dev.yml up --build
 # 3. Wait for services to initialize (≈30 seconds)
 # 4. Access the application
 # API: http://localhost:8000
-# Frontend: http://localhost:3000
 # Neo4j Browser: http://localhost:7474
 ```
 
@@ -94,8 +92,7 @@ curl http://localhost:8000/health/neo4j
 - **ReDoc**: http://localhost:8000/redoc (alternative format)
 - **Integration API**: `/api/integration/` endpoints for system integration
 
-### Frontend Documentation
-- **[Frontend Guide](frontend/README.md)**: React dashboard development and features
+
 
 ---
 
@@ -113,14 +110,12 @@ hotel-ai-system/
 │   ├── workflows/                   # LangGraph workflow definitions
 │   ├── core/                        # Core services (config, database, etc.)
 │   └── models/                      # Data models and schemas
-├── frontend/                        # React dashboard
 ├── docs/                           # Comprehensive documentation
 └── docker-compose-dev.yml            # Development services
 ```
 
 ### Key Technologies
 - **Backend**: FastAPI, LangGraph, Neo4j, Redis, Pydantic
-- **Frontend**: React 18, Vite, Tailwind CSS, TypeScript
 - **Database**: Neo4j 5.x with pyneo4j-ogm
 - **Infrastructure**: Docker, Docker Compose, Python 3.12
 
@@ -201,11 +196,11 @@ curl http://localhost:8000/health/detailed
 - API response times and error rates
 
 ### Monitoring Dashboard
-Access the React frontend at http://localhost:3000 for:
-- Real-time agent status visualization
-- Workflow execution monitoring
-- System performance graphs
-- Service health indicators
+Access the API endpoints for:
+- Real-time agent status via `/api/agents/status`
+- Workflow execution monitoring via `/api/workflows`
+- System performance metrics via `/api/analytics`
+- Service health indicators via `/health`
 
 ---
 

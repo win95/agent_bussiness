@@ -10,7 +10,6 @@ This guide will help you get the Hotel AI System running locally with the new po
 
 ### Required Software
 - **Docker** & **Docker Compose** (for service orchestration)
-- **Node.js** 18+ (for frontend development)
 - **Python** 3.12+ (backend development)
 - **Git** (for source code management)
 
@@ -80,8 +79,7 @@ open http://localhost:8000/docs
 # Verify Neo4j connection
 curl http://localhost:8000/health/neo4j
 
-# Check frontend (if running)
-curl http://localhost:3000
+
 ```
 
 ---
@@ -92,7 +90,6 @@ curl http://localhost:3000
 - [ ] **API Server**: http://localhost:8000 responds to health check
 - [ ] **Neo4j Database**: Connected and accepting queries
 - [ ] **Redis Cache**: Connected and operational
-- [ ] **Frontend**: http://localhost:3000 loads successfully
 
 ### API Documentation
 - [ ] **Interactive Docs**: http://localhost:8000/docs accessible
@@ -259,26 +256,7 @@ echo "URI: $NEO4J_URI"
 - Check credentials in `.env`
 - Wait for Neo4j to fully initialize (30-60 seconds)
 
-#### Frontend Build Issues
-**Problem**: React frontend doesn't load
-```bash
-# Check Node.js version
-node --version
 
-# Clear frontend cache
-rm -rf frontend/node_modules frontend/dist
-
-# Reinstall dependencies
-cd frontend && npm install
-
-# Rebuild
-npm run build
-```
-
-**Solutions:**
-- Use Node.js 18+ (recommended for Vite)
-- Clear Docker build cache: `docker-compose build --no-cache`
-- Check environment variables for frontend
 
 ### Getting Help
 

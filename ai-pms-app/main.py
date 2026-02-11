@@ -125,13 +125,7 @@ except ImportError as e:
 
 # Unified tools system replaces legacy dynamic router
 
-# Mount static files for frontend (in production)
-# Only mount if frontend build exists
-import os
 
-if os.path.exists("/app/frontend/dist"):
-    app.mount("/static", StaticFiles(directory="frontend/dist/static"), name="static")
-    logger.info("Static files mounted from /app/frontend/dist/static")
 
 
 # OpenAI-compatible request/response models
@@ -388,30 +382,7 @@ async def health_check():
         return {"status": "unhealthy", "error": str(e), "timestamp": time.time()}
 
 
-# SPA catch-all route for frontend (in production)
-# Temporarily disabled to test API endpoints
-# @app.get("/{full_path:path}")
-# async def serve_frontend(full_path: str):
-#     """Serve React SPA for all non-API routes"""
-#     # Check if this is an API route first
-#     if (full_path.startswith("api/") or
-#         full_path.startswith("docs") or
-#         full_path.startswith("redoc") or
-#         full_path.startswith("openapi.json") or
-#         full_path.startswith("v1/") or
-#         full_path == "health"):
-#         # Let FastAPI handle these routes normally
-#         raise HTTPException(status_code=404, detail="Route not found")
-#
-#     # Only serve frontend if built
-#     if os.path.exists("/app/frontend/dist/index.html"):
-#         # Serve index.html for SPA routing
-#         return FileResponse("/app/frontend/dist/index.html")
-#     else:
-#         raise HTTPException(
-#             status_code=404,
-#             detail="Frontend not built. Access /docs for API documentation."
-#         )
+
 
 
 # V1 endpoints removed - API now uses modern endpoints

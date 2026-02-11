@@ -51,11 +51,7 @@ secrets/
 *.key
 *.crt
 
-# Node.js (for React frontend)
-node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
+
 
 # Testing
 .coverage

@@ -1,21 +1,5 @@
 # Dockerfile - Production Build
-# Multi-stage build: Node.js frontend build + Python backend
-
-# Stage 1: Node.js - Build Frontend
-FROM node:18-alpine AS frontend-build
-WORKDIR /app/frontend
-
-# Copy frontend package files
-COPY frontend/package*.json ./
-
-# Install frontend dependencies
-RUN npm ci --only=production
-
-# Copy frontend source code
-COPY frontend/ ./
-
-# Build frontend
-RUN npm run build
+# Backend-only build
 
 # Stage 2: Python base
 FROM python:3.12-slim AS base
@@ -55,8 +39,7 @@ COPY --from=deps /usr/local/bin /usr/local/bin
 # Copy backend application code
 COPY --chown=appuser:appuser ai-pms-app /app/ai-pms-app
 
-# Copy built frontend from frontend-build stage
-COPY --from=frontend-build --chown=appuser:appuser /app/frontend/dist /app/frontend/dist
+
 
 # Create logs directory
 RUN mkdir -p /app/logs && chown appuser:appuser /app/logs
