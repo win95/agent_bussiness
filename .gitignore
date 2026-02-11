@@ -95,3 +95,7 @@ pms-agent-env/
 *-env/
 venv.*/
 pyproject.toml
+/.opencode/
+/langsmith-local/
+.env
+.env.backend
