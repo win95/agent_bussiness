@@ -66,11 +66,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Frontend build artifacts
-frontend/dist/
-frontend/build/
-frontend/.cache/
-frontend/.vite/
+
 
 # IDE and editor files
 .vscode/

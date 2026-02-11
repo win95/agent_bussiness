@@ -76,9 +76,6 @@
 # Start development tools
 ./docker-dev.sh tools
 
-# Start frontend dev server
-./docker-dev.sh frontend
-
 # System monitoring
 ./docker-dev.sh monitor
 
@@ -100,8 +97,7 @@ docker-compose up -d --build
 # Start with development tools
 docker-compose --profile tools up -d
 
-# Start frontend development server
-docker-compose --profile frontend-dev up -d
+
 
 # View logs
 docker-compose logs -f ai-app
@@ -248,12 +244,7 @@ docker-compose --profile tools up -d
 
 ### Frontend Development
 ```bash
-# Start frontend dev server
-./docker-dev.sh frontend
-# or
-docker-compose --profile frontend-dev up -d
 
-# Access: http://localhost:3000
 ```
 
 ### Performance Monitoring
@@ -379,7 +370,7 @@ LOG_LEVEL=DEBUG
 ./docker-dev.sh start
 
 # Work with hot reload
-# Edit files in ai-pms-app/ and frontend/
+# Edit files in ai-pms-app/
 
 # Monitor as needed
 ./docker-dev.sh monitor

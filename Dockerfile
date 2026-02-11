@@ -1,21 +1,5 @@
-# Dockerfile - pms-agent-app (FastAPI + LangGraph AI Workflow System + React Frontend)
-# Multi-stage build: Node.js frontend build + Python backend
-
-# Stage 1: Node.js - Build Frontend
-FROM node:18-alpine AS frontend-build
-WORKDIR /app/frontend
-
-# Copy frontend package files
-COPY frontend/package*.json ./
-
-# Install frontend dependencies
-RUN npm ci --only=production
-
-# Copy frontend source code
-COPY frontend/ ./
-
-# Build the frontend
-RUN npm run build
+# Dockerfile - pms-agent-app (FastAPI + LangGraph AI Workflow System)
+# Backend-only build
 
 # Stage 2: Python base
 FROM python:3.12-slim AS base
@@ -54,8 +38,7 @@ COPY --from=deps /usr/local/bin /usr/local/bin
 # Copy backend application code with correct ownership
 COPY --chown=appuser:appuser ai-pms-app /app
 
-# Copy built frontend from frontend-build stage
-COPY --from=frontend-build --chown=appuser:appuser /app/frontend/dist /app/frontend/dist
+
 
 # Switch to non-root user
 USER appuser

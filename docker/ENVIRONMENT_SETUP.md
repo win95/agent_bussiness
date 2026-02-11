@@ -130,13 +130,13 @@ ollama serve
 .env.example           # Template with all variables
 .env.production         # Production-specific overrides
 .env.backend          # Backend-specific variables
-.env.frontend         # Frontend-specific variables
+
 
 # Docker configuration
 docker/
 ├── docker-compose.yml           # Production services
 ├── docker-compose.dev.yml      # Development services
-├── docker-compose-frontend.yml # Frontend development
+
 ├── Dockerfile                  # Production build
 ├── Dockerfile.dev             # Development build
 └── nginx/nginx.conf           # Nginx configuration
@@ -444,20 +444,7 @@ curl -X POST http://localhost:8000/dynamic/invoke \
   -d '{"request": {"text": "Create a test agent"}}'
 ```
 
-### Frontend Testing
-```bash
-# Start frontend (if not already running)
-cd docker
-docker-compose -f docker-compose-frontend.yml up -d
 
-# Access frontend
-open http://localhost:3000
-
-# Test frontend-backend communication
-# - Navigate to Agents page
-# - Check if agents load correctly
-# - Create a test agent
-# - Verify agent appears in list
 ```
 
 ### Load Testing (Optional)

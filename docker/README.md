@@ -8,7 +8,7 @@ This directory contains all the Docker configuration files and deployment script
 docker/
 ├── docker-compose.yml           # Production deployment
 ├── docker-compose.dev.yml      # Development deployment  
-├── docker-compose-frontend.yml # Frontend-only development
+
 ├── Dockerfile                 # Production multi-stage build
 ├── Dockerfile.dev             # Development build
 ├── Dockerfile.prod             # Production optimized build
