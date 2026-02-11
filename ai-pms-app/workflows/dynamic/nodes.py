@@ -1,6 +1,6 @@
 # app/workflows/dynamic/nodes.py
 from tools.proteus_wrapper import AsyncProteusWrapper
-from workflows.templates.loader import get_workflow_by_name
+from templates.loader import TemplateLoader
 from tools.agent_status_tool import AgentStatusTool
 from core.langchain_compat import SystemMessage
 from workflows.base.nodes import notification_service
@@ -39,7 +39,15 @@ async def find_ready_agent_node(state: dict) -> dict:
         state["escalate_to_manager"] = True
         return state
 
-    wf_def = get_workflow_by_name(state["selected_workflow"])
+    try:
+        task_config = TemplateLoader.get_task_config(state["selected_workflow"])
+        wf_def = {
+            "assigned_group": task_config["agent_group"],
+            "required_roles": ["agent"],
+            "task_id": task_config["task_id"]
+        }
+    except ValueError:
+        wf_def = None
     if not wf_def:
         state["workflow_status"] = "invalid"
         return state

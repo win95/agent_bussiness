@@ -1,8 +1,7 @@
 """
 Template Configuration Models
-Consolidated from multiple locations:
+Single source of truth for template validation:
 - templates/loader.py
-- infrastructure/templates/loader.py
 """
 
 from pydantic import BaseModel, RootModel, Field

@@ -1,0 +1,75 @@
+# Tool Confirmation Configuration
+# Defines risk levels and confirmation requirements for different tool actions
+
+enabled: true
+max_attempts: 3
+code_length: 6
+
+# High Risk Tools - Require multiple factor authentication
+high_risk_tools:
+  - tool_name: "delete_user"
+    actions: ["delete", "remove", "purge"]
+    risk_level: "high"
+    required_factors: ["email", "sms"]
+    timeout_seconds: 600
+  - tool_name: "payment_tool"
+    actions: ["process_payment", "refund", "charge"]
+    risk_level: "high"
+    required_factors: ["email", "in_app"]
+    timeout_seconds: 900
+  - tool_name: "admin_tool"
+    actions: ["elevate_privileges", "system_settings", "delete_data"]
+    risk_level: "high"
+    required_factors: ["email", "sms", "in_app"]
+    timeout_seconds: 1200
+  - tool_name: "apartment_tool"
+    actions: ["terminate_lease", "evict_tenant", "bulk_pricing"]
+    risk_level: "high"
+    required_factors: ["email", "in_app"]
+    timeout_seconds: 600
+
+# Medium Risk Tools - Require email confirmation
+medium_risk_tools:
+  - tool_name: "apartment_tool"
+    actions: ["update_pricing", "modify_lease_terms", "assign_tenant"]
+    risk_level: "medium"
+    required_factors: ["email"]
+    timeout_seconds: 300
+  - tool_name: "hotel_tool"
+    actions: ["bulk_cancellation", "modify_booking", "upgrade_room"]
+    risk_level: "medium"
+    required_factors: ["email"]
+    timeout_seconds: 300
+  - tool_name: "maintenance_tool"
+    actions: ["emergency_repair", "vendor_payment", "bulk_requests"]
+    risk_level: "medium"
+    required_factors: ["email"]
+    timeout_seconds: 300
+  - tool_name: "notification_tool"
+    actions: ["bulk_email", "sms_campaign", "emergency_alert"]
+    risk_level: "medium"
+    required_factors: ["email"]
+    timeout_seconds: 300
+
+# Low Risk Tools - In-app confirmation only
+low_risk_tools:
+  - tool_name: "apartment_tool"
+    actions: ["search", "schedule_tour", "check_availability"]
+    risk_level: "low"
+    required_factors: ["in_app"]
+    timeout_seconds: 60
+  - tool_name: "hotel_tool"
+    actions: ["search_rooms", "check_availability", "get_pricing"]
+    risk_level: "low"
+    required_factors: ["in_app"]
+    timeout_seconds: 60
+  - tool_name: "maintenance_tool"
+    actions: ["create_request", "update_status", "view_history"]
+    risk_level: "low"
+    required_factors: ["in_app"]
+    timeout_seconds: 60
+  - tool_name: "analytics_tool"
+    actions: ["generate_report", "view_metrics", "export_data"]
+    risk_level: "low"
+    required_factors: ["in_app"]
+    timeout_seconds: 60
