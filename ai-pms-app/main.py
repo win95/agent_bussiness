@@ -25,6 +25,12 @@ from core.neo4j_ogm import neo4j_ogm_manager as neo4j_manager
 from core.redis_manager import redis_manager
 from core.event_bus import event_bus
 
+# Admin System Components
+from core.admin_config_manager import admin_config_manager
+from core.advanced_admin_auth import advanced_admin_auth
+from core.admin_monitoring import admin_monitoring
+from agents.admin_agent_controller import admin_agent_controller
+
 # Models - OpenAI compatibility removed
 
 # Tools and workflows
@@ -86,6 +92,26 @@ except ImportError as e:
 # Templates and integrations
 from templates.loader import TemplateLoader
 
+# Admin system import
+try:
+    from api.admin.admin_router import router as admin_router
+    ADMIN_API_AVAILABLE = True
+    print("✅ Admin API router loaded successfully")
+except ImportError as e:
+    ADMIN_API_AVAILABLE = False
+    admin_router = None
+    print(f"⚠️ Admin API router not available: {e}")
+
+# Admin system initialization
+try:
+    from agents.admin_initializer import initialize_admin_system_on_startup
+    ADMIN_INITIALIZER_AVAILABLE = True
+    print("✅ Admin initializer loaded successfully")
+except ImportError as e:
+    ADMIN_INITIALIZER_AVAILABLE = False
+    initialize_admin_system_on_startup = None
+    print(f"⚠️ Admin initializer not available: {e}")
+
 # Initialize FastAPI app
 app = FastAPI(
     title="Hotel AI System",
@@ -122,6 +148,27 @@ try:
     print("✅ Lean Chat API router loaded successfully")
 except ImportError as e:
     print(f"⚠️ Lean Chat API router not available: {e}")
+
+# Admin API router (NEW)
+if ADMIN_API_AVAILABLE and admin_router:
+    app.include_router(admin_router)
+    print("✅ Admin API router registered successfully")
+
+# Enhanced Tools API router (NEW)
+try:
+    from api.tools.enhanced_router import router as enhanced_tools_router
+    app.include_router(enhanced_tools_router)
+    print("✅ Enhanced Tools API router registered successfully")
+except ImportError as e:
+    print(f"⚠️ Enhanced Tools API router not available: {e}")
+
+# Agent Swap API router (NEW)
+try:
+    from api.admin.agent_swap_router import router as agent_swap_router
+    app.include_router(agent_swap_router, prefix="/admin/agents/swap")
+    print("✅ Agent Swap API router registered successfully")
+except ImportError as e:
+    print(f"⚠️ Agent Swap API router not available: {e}")
 
 # Unified tools system replaces legacy dynamic router
 
@@ -206,6 +253,27 @@ async def lifespan(app: FastAPI):
         logger.error(f"Failed to initialize Neo4j: {e}")
         raise
 
+    # Initialize Admin System Components
+    try:
+        # Initialize admin configuration manager
+        await admin_config_manager.initialize()
+        logger.info("✅ Admin configuration manager initialized")
+        
+        # Initialize advanced authentication system
+        await advanced_admin_auth.initialize()
+        logger.info("✅ Advanced admin authentication initialized")
+        
+        # Initialize monitoring system
+        await admin_monitoring.initialize()
+        logger.info("✅ Admin monitoring system initialized")
+        
+        # Log admin system status
+        await admin_monitoring.increment_counter("admin.system startups", 1, "system")
+        
+    except Exception as e:
+        logger.error(f"❌ Failed to initialize admin system: {e}")
+        # Don't fail startup completely for admin system issues
+
     # Initialize Graphiti
     try:
         if (
@@ -282,6 +350,22 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to initialize unified tools system: {e}")
 
+    # Initialize admin system (NEW)
+    # Initialize admin system (NEW)
+    try:
+        if ADMIN_INITIALIZER_AVAILABLE and initialize_admin_system_on_startup:
+            admin_init_result = await initialize_admin_system_on_startup()
+            if admin_init_result["success"]:
+                logger.info("✅ Admin system initialized successfully")
+                logger.info(f"✅ Default admin agent created: {admin_init_result.get('admin_agent_id', 'N/A')}")
+                logger.info(f"✅ Total admin agents: {admin_init_result.get('existing_admins', 0)}")
+            else:
+                logger.warning(f"⚠️ Admin system initialization issue: {admin_init_result.get('message')}")
+        else:
+            logger.info("ℹ️ Admin initializer not available - skipping admin system initialization")
+    except Exception as e:
+        logger.error(f"Failed to initialize admin system: {e}")
+
     logger.info("Hotel AI System started successfully")
 
     yield
@@ -339,8 +423,9 @@ async def root():
             "Integration API",
             "Agent Skills Management",
             "Lean Department Chat Interface",
+            "Admin Agent Controller",
         ],
-        "endpoints": {"api": "/api", "docs": "/docs", "integration": "/api/integration", "agent-skills": "/agent-skills", "tools": "/tools", "chat": "/api/chat", "health": "/health"},
+        "endpoints": {"api": "/api", "docs": "/docs", "integration": "/api/integration", "agent-skills": "/agent-skills", "tools": "/tools", "chat": "/api/chat", "admin": "/admin/agents", "health": "/health"},
     }
 
 
