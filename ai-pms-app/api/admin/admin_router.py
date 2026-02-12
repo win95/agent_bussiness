@@ -55,7 +55,7 @@ async def create_agent(
         result = await admin_agent_controller.create_agent(
             name=name,
             department_codes=department_codes,
-            permissions=permissions,
+            permissions=permissions or [],
             staff_details=staff_details,
             skills=skills
         )
@@ -130,7 +130,7 @@ async def update_agent(
         result = await admin_agent_controller.update_agent(
             agent_id=agent_id,
             name=name,
-            permissions=permissions,
+            permissions=permissions or [],
             status=status,
             metadata=metadata
         )
@@ -446,26 +446,9 @@ async def create_default_admin_agent(
 
 # ==================== ERROR HANDLERS ====================
 
-@router.exception_handler(HTTPException)
-async def http_exception_handler(request, exc):
-    """HTTP exception handler for admin router"""
-    return {
-        "success": False,
-        "error": exc.detail,
-        "status_code": exc.status_code,
-        "path": str(request.url),
-        "timestamp": datetime.utcnow().isoformat()
-    }
+# Exception handlers should be added to the main FastAPI app, not router
+# This will be handled at the application level
 
 
-@router.exception_handler(Exception)
-async def general_exception_handler(request, exc):
-    """General exception handler for admin router"""
-    logger.error(f"Unhandled exception in admin router: {exc}")
-    return {
-        "success": False,
-        "error": "Internal server error",
-        "details": str(exc),
-        "path": str(request.url),
-        "timestamp": datetime.utcnow().isoformat()
-    }
+# Exception handlers should be added to the main FastAPI app, not router
+# This will be handled at the application level

@@ -18,7 +18,7 @@ from .department_codes import (
     get_all_department_codes
 )
 from .chat_service import lean_chat_service
-from agents import get_agent_manager
+from agents.unified_agent_manager import unified_agent_manager
 
 logger = logging.getLogger(__name__)
 
@@ -140,9 +140,8 @@ async def get_available_agents(
             )
         
         # Get agents through unified manager
-        agent_manager = get_agent_manager()
-        agents = await agent_manager.find_ready_agents(
-            group_names=[dept_type.value],
+        agents = await unified_agent_manager.find_ready_agents(
+            group=dept_type.value,
             limit=20
         )
         
@@ -396,8 +395,7 @@ def get_human_response_estimate(priority: int) -> str:
 async def check_agent_manager_health() -> str:
     """Check agent manager health"""
     try:
-        agent_manager = get_agent_manager()
-        agents = await agent_manager.find_ready_agents(limit=1)
+        agents = await unified_agent_manager.find_ready_agents(group="FD", limit=1)
         return "healthy" if agents is not None else "degraded"
     except:
         return "unhealthy"

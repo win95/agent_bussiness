@@ -200,3 +200,4 @@ class UnifiedAgentManager(BaseManager):
 
 # Global unified instance for backward compatibility
 unified_agent_manager = UnifiedAgentManager()
+agent_manager = unified_agent_manager  # Backward compatibility alias

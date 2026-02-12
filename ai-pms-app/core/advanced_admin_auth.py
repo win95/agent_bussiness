@@ -12,8 +12,10 @@ import uuid
 import jwt
 import hashlib
 import secrets
+import json
 from fastapi import HTTPException, Depends, Request
 from starlette.status import HTTP_401_UNAUTHORIZED, HTTP_403_FORBIDDEN
+from pydantic import BaseModel
 
 from .config import settings
 from .redis_manager import redis_manager

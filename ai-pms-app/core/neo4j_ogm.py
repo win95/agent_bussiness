@@ -47,9 +47,9 @@ class Neo4jOGMManager:
 
         try:
             # Get existing driver or create new one
-            if hasattr(neo4j_manager, "_driver") and neo4j_manager._driver:
-                self._driver = neo4j_manager._driver
-                logger.info("Using existing Neo4j driver from neo4j_manager")
+            if hasattr(self, "_driver") and self._driver:
+                self._driver = self._driver
+                logger.info("Using existing Neo4j driver")
             else:
                 self._driver = AsyncGraphDatabase.driver(
                     settings.NEO4J_URI,
