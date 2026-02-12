@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 from datetime import datetime
 import logging
+import html
 
 logger = logging.getLogger(__name__)
 
@@ -62,8 +63,9 @@ async def send_chat_message(request: SimpleChatRequest) -> SimpleChatResponse:
         
         department_name = DEPARTMENTS.get(department.upper(), "General") if department else "General"
         
-        # Generate response
-        response_text = f"Your message about '{request.message}' has been received by the {department_name} department. I'm processing this request now."
+        # Generate response with HTML sanitization to prevent XSS
+        safe_message = html.escape(request.message)
+        response_text = f"Your message about '{safe_message}' has been received by the {department_name} department. I'm processing this request now."
         
         logger.info(f"Chat message processed - Department: {department}, Message: {request.message[:50]}...")
         
