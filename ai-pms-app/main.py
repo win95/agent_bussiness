@@ -169,13 +169,6 @@ try:
 except ImportError as e:
     print(f"⚠️ Tools API router not available: {e}")
 
-try:
-    from api.chat.simple_chat_router import chat_router  # Simple Chat API for testing
-    app.include_router(chat_router)
-    print("✅ Simple Chat API router loaded successfully")
-except ImportError as e:
-    print(f"⚠️ Simple Chat API router not available: {e}")
-
 # Admin API router (NEW)
 if ADMIN_API_AVAILABLE and admin_router:
     app.include_router(admin_router)
