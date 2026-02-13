@@ -196,4 +196,4 @@ MONITORING_CHECKS = {
 
 ---
 
-*These integration tests ensure the Lean Chat API works seamlessly with all existing systems and can handle complex multi-department scenarios while maintaining performance and reliability.*
+*These integration tests ensure the Chat API works seamlessly with all existing systems and can handle complex multi-department scenarios while maintaining performance and reliability.*

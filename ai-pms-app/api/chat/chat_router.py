@@ -1,7 +1,7 @@
 """
 Chat API Router
 RESTful endpoints for department-aware chat system
-Integrates with lean chat service and agent management
+Integrates with chat service and agent management
 """
 
 import logging
@@ -17,13 +17,13 @@ from .department_codes import (
     map_department_code, get_department_name, is_valid_department_code,
     get_all_department_codes
 )
-from .chat_service import lean_chat_service
-from agents import get_agent_manager
+from .chat_service import chat_service
+from agents.unified_agent_manager import unified_agent_manager
 
 logger = logging.getLogger(__name__)
 
 # Create router
-chat_router = APIRouter(prefix="/api/chat", tags=["Lean Chat"])
+chat_router = APIRouter(prefix="/api/chat", tags=["Chat"])
 
 
 @chat_router.post("/message", response_model=ChatResponse, summary="Send chat message")
@@ -73,8 +73,8 @@ async def send_chat_message(
                 detail=f"Invalid department code: {request.department_hint}. Valid codes: {list(get_all_department_codes().keys())}"
             )
         
-        # Process through lean chat service
-        response = await lean_chat_service.process_chat_message(request)
+        # Process through chat service
+        response = await chat_service.process_chat_message(request)
         
         # Log interaction for analytics
         background_tasks.add_task(
@@ -140,9 +140,8 @@ async def get_available_agents(
             )
         
         # Get agents through unified manager
-        agent_manager = get_agent_manager()
-        agents = await agent_manager.find_ready_agents(
-            group_names=[dept_type.value],
+        agents = await unified_agent_manager.find_ready_agents(
+            group=dept_type.value,
             limit=20
         )
         
@@ -396,8 +395,7 @@ def get_human_response_estimate(priority: int) -> str:
 async def check_agent_manager_health() -> str:
     """Check agent manager health"""
     try:
-        agent_manager = get_agent_manager()
-        agents = await agent_manager.find_ready_agents(limit=1)
+        agents = await unified_agent_manager.find_ready_agents(group="FD", limit=1)
         return "healthy" if agents is not None else "degraded"
     except:
         return "unhealthy"

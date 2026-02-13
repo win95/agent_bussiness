@@ -154,11 +154,11 @@ PERFORMANCE_TARGETS = {
 # Test integration with chat service
 def test_chat_service_integration():
     from api.chat.department_codes import map_department_code
-    from api.chat.chat_service import lean_chat_service
+    from api.chat.chat_service import chat_service
     
     # Test that chat service can use department codes
     assert map_department_code("HK") == "HOUSEKEEPING"
-    assert lean_chat_service.department_selector != None
+    assert chat_service.department_selector != None
 ```
 
 ---

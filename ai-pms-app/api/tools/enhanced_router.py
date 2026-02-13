@@ -281,13 +281,13 @@ async def get_tool_metrics(
         logger.error(f"Failed to get tool metrics: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@router.post("/{tool_id}/swap", response_model=Dict[str, Any])
-async def swap_tool_capabilities(
-    tool_id: str,
-    swap_request: ToolSwapRequest = Body(...),
-    background_tasks: BackgroundTasks,
-    auth: dict = Depends(require_permission("tools_swap"))
-):
+# @router.post("/{tool_id}/swap", response_model=Dict[str, Any])
+# async def swap_tool_capabilities(
+#     tool_id: str,
+#     swap_request: ToolSwapRequest = Body(...),
+#     background_tasks: BackgroundTasks = BackgroundTasks(),
+#     auth: dict = Depends(require_permission("tools_swap"))
+# ):
     """Swap tool capabilities between agents or systems"""
     try:
         registry = get_tools_registry()
@@ -438,13 +438,13 @@ async def get_tool_marketplace(
         logger.error(f"Failed to get marketplace tools: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-@router.post("/marketplace/{tool_id}/install", response_model=Dict[str, Any])
-async def install_marketplace_tool(
-    tool_id: str,
-    target_agent_id: Optional[str] = Body(None, description="Target agent for tool installation"),
-    background_tasks: BackgroundTasks,
-    auth: dict = Depends(require_permission("tools_install"))
-):
+# @router.post("/marketplace/{tool_id}/install", response_model=Dict[str, Any])
+# async def install_marketplace_tool(
+#     tool_id: str,
+#     target_agent_id: Optional[str] = Body(None, description="Target agent for tool installation"),
+#     background_tasks: BackgroundTasks = BackgroundTasks(),
+#     auth: dict = Depends(require_permission("tools_install"))
+# ):
     """Install tool from marketplace"""
     try:
         # Mock marketplace tool lookup

@@ -56,16 +56,43 @@ except ImportError as e:
 
 # Managers and systems
 try:
-    from agents.unified_agent_manager import agent_manager
-
+    from agents.unified_agent_manager import unified_agent_manager
+    
     AGENT_MANAGER_AVAILABLE = True
+    agent_manager = unified_agent_manager
 except ImportError as e:
     AGENT_MANAGER_AVAILABLE = False
     agent_manager = None
     print(f"⚠️ Unified agent manager not available: {e}")
 
-from shared.graphiti_manager import graphiti_manager
-from core.graphiti_cache import graphiti_cache
+# Graphiti (RAG) disabled as not needed for current use case
+# from shared.graphiti_manager import graphiti_manager
+# from core.graphiti_cache import graphiti_cache
+
+# Create mock graphiti manager for compatibility
+class MockGraphitiManager:
+    """Mock Graphiti Manager for compatibility"""
+    def __init__(self):
+        self.available = False
+    
+    async def initialize(self):
+        pass
+    
+    def __getattr__(self, name):
+        if name == 'available':
+            return self.available
+        return None
+
+graphiti_manager = MockGraphitiManager()
+graphiti_cache = None
+
+# Mock hybrid graph service for compatibility
+class MockHybridGraphService:
+    """Mock hybrid graph service"""
+    async def initialize(self):
+        pass
+
+hybrid_graph_service = MockHybridGraphService()
 
 try:
     from core.neo4j_ogm import neo4j_ogm_manager
@@ -73,11 +100,11 @@ except ImportError:
     neo4j_ogm_manager = None
 
 try:
-    from core.graphiti_cache import graphiti_cache
-    from core.neo4j_ogm import neo4j_ogm_manager
-    from core.hybrid_graph_service import hybrid_graph_service
-    from core.graphiti_index_manager import GraphitiIndexManager
-    from core.graphiti_monitoring import graphiti_monitor
+    # from core.graphiti_cache import graphiti_cache
+    # from core.neo4j_ogm import neo4j_ogm_manager
+    # from core.hybrid_graph_service import hybrid_graph_service
+    # from core.graphiti_index_manager import GraphitiIndexManager
+    # from core.graphiti_monitoring import graphiti_monitor
 
     MANAGERS_AVAILABLE = True
 except ImportError as e:
@@ -142,13 +169,6 @@ try:
 except ImportError as e:
     print(f"⚠️ Tools API router not available: {e}")
 
-try:
-    from api.chat.chat_router import chat_router  # Lean Chat API with Department Agents
-    app.include_router(chat_router)
-    print("✅ Lean Chat API router loaded successfully")
-except ImportError as e:
-    print(f"⚠️ Lean Chat API router not available: {e}")
-
 # Admin API router (NEW)
 if ADMIN_API_AVAILABLE and admin_router:
     app.include_router(admin_router)
@@ -162,13 +182,14 @@ try:
 except ImportError as e:
     print(f"⚠️ Enhanced Tools API router not available: {e}")
 
-# Agent Swap API router (NEW)
-try:
-    from api.admin.agent_swap_router import router as agent_swap_router
-    app.include_router(agent_swap_router, prefix="/admin/agents/swap")
-    print("✅ Agent Swap API router registered successfully")
-except ImportError as e:
-    print(f"⚠️ Agent Swap API router not available: {e}")
+# Agent Swap API router (NEW) - Temporarily disabled
+# try:
+#     from api.admin.agent_swap_router import router as agent_swap_router
+#     app.include_router(agent_swap_router, prefix="/admin/agents/swap")
+#     print("✅ Agent Swap API router registered successfully")
+# except ImportError as e:
+#     print(f"⚠️ Agent Swap API router not available: {e}")
+print("ℹ️ Agent Swap API router temporarily disabled")
 
 # Unified tools system replaces legacy dynamic router
 
@@ -234,17 +255,20 @@ async def lifespan(app: FastAPI):
 
     # Initialize Neo4j database
     try:
-        await neo4j_manager.connect()
+        if hasattr(neo4j_manager, 'connect'):
+            await neo4j_manager.connect()
         logger.info("Neo4j database initialized")
 
         # Initialize Neo4j OGM system (if available)
         if MANAGERS_AVAILABLE and neo4j_ogm_manager:
-            await neo4j_ogm_manager.initialize()
+            if neo4j_ogm_manager:
+                await neo4j_ogm_manager.initialize()
+                logger.info("✅ Neo4j OGM system initialized successfully")
         if MANAGERS_AVAILABLE and hybrid_graph_service:
-            await hybrid_graph_service.initialize()
+            if hybrid_graph_service:
+                await hybrid_graph_service.initialize()
         if AGENT_MANAGER_AVAILABLE and agent_manager:
             await agent_manager.initialize()
-            logger.info("✅ Neo4j OGM system initialized successfully")
         else:
             logger.warning("⚠️ Neo4j OGM system not available - running in fallback mode")
 

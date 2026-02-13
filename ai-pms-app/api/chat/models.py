@@ -1,12 +1,12 @@
 """
-Lean Chat API Models
+Chat API Models
 Comprehensive chat request/response models for department-aware AI agent system
 Integrates with dynamic workflow and agent manager systems
 """
 
 from datetime import datetime
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel, Field, validator
+from pydantic import BaseModel, Field, field_validator
 from enum import Enum
 from uuid import uuid4
 

@@ -1,6 +1,6 @@
-# Lean Chat API Test Suite
+# Chat API Test Suite
 
-This directory contains comprehensive test cases for all Lean Chat API endpoints.
+This directory contains comprehensive test cases for all Chat API endpoints.
 Each test file covers specific functionality and edge cases.
 
 ## Test Structure

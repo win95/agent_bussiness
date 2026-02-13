@@ -18,7 +18,7 @@ from .department_codes import (
     map_department_code, get_department_code, get_department_name,
     is_valid_department_code, get_department_priority
 )
-from agents import get_agent_manager
+from agents.unified_agent_manager import unified_agent_manager
 from agent_skills import agent_skills_manager
 from workflows.dynamic.graph import dynamic_app
 from workflows.dynamic.state import create_default_state
@@ -31,7 +31,7 @@ class DepartmentAgentSelector:
     """Intelligent agent selection for chat routing"""
     
     def __init__(self):
-        self.agent_manager = get_agent_manager()
+        self.agent_manager = unified_agent_manager
         self.skills_manager = agent_skills_manager
     
     async def select_best_agent(
@@ -226,14 +226,14 @@ class WorkflowChatIntegration:
             }
 
 
-class LeanChatService:
+class ChatService:
     """
-    Lean chat service integrating dynamic workflow with department agents
+    Chat service integrating dynamic workflow with department agents
     Primary chat processing engine for department-aware AI agent system
     """
     
     def __init__(self):
-        self.agent_manager = get_agent_manager()
+        self.agent_manager = unified_agent_manager
         self.skills_manager = agent_skills_manager
         self.agent_selector = DepartmentAgentSelector()
         self.workflow_integration = WorkflowChatIntegration()
@@ -589,4 +589,4 @@ class LeanChatService:
 
 
 # Global chat service instance
-lean_chat_service = LeanChatService()
+chat_service = ChatService()
