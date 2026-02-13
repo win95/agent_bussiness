@@ -4,7 +4,7 @@ A comprehensive AI-powered hotel management system built with FastAPI, LangGraph
 
 ---
 
-## 🎯 Overview
+## Overview
 
 The Hotel AI System has been completely refactored to remove ERP dependencies and implement a streamlined, graph-based architecture. The system now uses:
 
@@ -15,35 +15,34 @@ The Hotel AI System has been completely refactored to remove ERP dependencies an
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ### Core Components
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│                 FastAPI Application Layer          │
+│                 FastAPI Application Layer                    │
 ├─────────────────────────────────────────────────────────────┤
-│  API Routes  │  Workflows  │  Agent Manager  │
-│             │             │                 │
+│  API Routes  │  Workflows  │  Agent Manager  │  Admin       │
 ├─────────────────────────────────────────────────────────────┤
-│        Hybrid Graph Service (Neo4j + OGM)           │
+│        Hybrid Graph Service (Neo4j + OGM)                  │
 ├─────────────────────────────────────────────────────────────┤
-│              Neo4j Graph Database                  │
-│     • Agent Nodes    • Task Relationships       │
-│     • Group Nodes     • Permission Edges        │
+│              Neo4j Graph Database                          │
+│     • Agent Nodes    • Task Relationships                  │
+│     • Group Nodes    • Permission Edges                    │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 ### Key Features
-- **🤖 Intelligent Agents**: AI-powered agents with capabilities and permissions
-- **🔄 Dynamic Workflows**: Automated hotel operation workflows (reservations, check-in/out, etc.)
-- **📊 Graph Database**: Neo4j with OGM for complex relationship queries
-- **⚡ Performance**: Redis caching, connection pooling, and query optimization
-- **🔐 Security**: JWT authentication, role-based access control
-- **📈 Monitoring**: Real-time system health and performance metrics
+- **Intelligent Agents**: AI-powered agents with capabilities and permissions
+- **Dynamic Workflows**: Automated hotel operation workflows (reservations, check-in/out, etc.)
+- **Graph Database**: Neo4j with OGM for complex relationship queries
+- **Performance**: Redis caching, connection pooling, and query optimization
+- **Security**: JWT authentication, role-based access control
+- **Monitoring**: Real-time system health and performance metrics
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 - Docker & Docker Compose
@@ -78,7 +77,7 @@ curl http://localhost:8000/health/neo4j
 
 ---
 
-## 📚 Documentation
+## Documentation
 
 ### Core Documentation
 - **[Agent Development Guide](docs/AGENTS.md)**: Complete agent system overview and development
@@ -92,46 +91,63 @@ curl http://localhost:8000/health/neo4j
 - **ReDoc**: http://localhost:8000/redoc (alternative format)
 - **Integration API**: `/api/integration/` endpoints for system integration
 
-
-
 ---
 
-## 🔧 Development
+## Development
 
 ### Project Structure
 ```
 hotel-ai-system/
 ├── ai-pms-app/                    # Main FastAPI application
 │   ├── main.py                    # Application entry point
-│   ├── api/tools/                # Tools system API
-│   ├── integration/               # Integration API routes
-│   ├── agent_skills/             # Agent skills management
-│   ├── agents/                     # Agent management system
-│   ├── workflows/                   # LangGraph workflow definitions
-│   ├── core/                        # Core services (config, database, etc.)
-│   └── models/                      # Data models and schemas
-├── docs/                           # Comprehensive documentation
-└── docker-compose-dev.yml            # Development services
+│   ├── core/                      # Core services
+│   │   ├── config.py              # Configuration management
+│   │   ├── neo4j_ogm.py           # Neo4j OGM implementation
+│   │   ├── redis_manager.py       # Redis caching
+│   │   ├── event_bus.py           # Event-driven architecture
+│   │   ├── admin_auth.py          # Admin authentication
+│   │   ├── advanced_admin_auth.py # JWT authentication
+│   │   ├── admin_config_manager.py# Configuration management
+│   │   └── admin_monitoring.py    # System monitoring
+│   ├── agents/                    # Agent management system
+│   │   ├── unified_agent_manager.py
+│   │   ├── admin_agent_controller.py
+│   │   └── admin_initializer.py
+│   ├── workflows/                 # LangGraph workflow definitions
+│   │   ├── dynamic/               # Dynamic workflow system
+│   │   └── neo4j_checkpointer.py
+│   ├── api/                       # API endpoints
+│   │   ├── v1/                    # API v1 routes
+│   │   ├── chat/                  # Chat API
+│   │   ├── admin/                 # Admin API
+│   │   └── tools/                 # Tools registry
+│   ├── models/                    # Data models
+│   ├── services/                  # Business logic services
+│   ├── repositories/              # Data access layer
+│   ├── tests/                     # Test suite
+│   └── requirements.txt           # Python dependencies
+├── docs/                          # Documentation
+└── docker/                        # Docker configuration
 ```
 
 ### Key Technologies
 - **Backend**: FastAPI, LangGraph, Neo4j, Redis, Pydantic
-- **Database**: Neo4j 5.x with pyneo4j-ogm
+- **Database**: Neo4j 5.x with custom OGM
 - **Infrastructure**: Docker, Docker Compose, Python 3.12
 
 ### Agent Management
 ```python
-from agents.agent_manager import create_agent, find_ready_agents
+from agents.unified_agent_manager import unified_agent_manager
 
 # Create a new agent
-agent_id = await create_agent(
+agent_id = await unified_agent_manager.create_agent(
     name="Housekeeping Agent",
     group_names=["housekeeping"],
     permissions=["room:read", "room:update"]
 )
 
 # Find available agents
-agents = await find_ready_agents(
+agents = await unified_agent_manager.find_ready_agents(
     group="housekeeping", 
     limit=5
 )
@@ -139,23 +155,20 @@ agents = await find_ready_agents(
 
 ### Workflow Integration
 ```python
-from workflows.dynamic.execute import execute_workflow
+from workflows.dynamic.graph import dynamic_app
 
-# Execute reservation workflow
-result = await execute_workflow(
-    workflow_name="create_reservation",
-    input_data={
-        "guest_id": "guest-123",
-        "room_type": "deluxe",
-        "check_in": "2024-12-15",
-        "check_out": "2024-12-18"
+# Execute dynamic workflow
+result = await dynamic_app.ainvoke(
+    {
+        "messages": [{"role": "user", "content": "Create reservation for guest John"}],
+        "request_text": "Create reservation for guest John"
     }
 )
 ```
 
 ---
 
-## 🔍 System Features
+## System Features
 
 ### Agent Capabilities
 - **Multi-skill Support**: Agents can have multiple skills and permissions
@@ -177,7 +190,7 @@ result = await execute_workflow(
 
 ---
 
-## 📊 Performance & Monitoring
+## Performance & Monitoring
 
 ### System Health
 ```bash
@@ -204,7 +217,7 @@ Access the API endpoints for:
 
 ---
 
-## 🔒 Security
+## Security
 
 ### Authentication
 - JWT token-based authentication
@@ -220,7 +233,7 @@ Access the API endpoints for:
 
 ---
 
-## 🛠️ Configuration
+## Configuration
 
 ### Environment Variables
 Key configuration options in `.env`:
@@ -246,20 +259,20 @@ LOG_LEVEL=INFO
 
 ---
 
-## 🧪 Testing
+## Testing
 
 ### Test Suite
 ```bash
 # Run all tests
-pytest tests/ -v
+pytest ai-pms-app/tests/ -v
 
 # Run specific test categories
-pytest tests/test_agents.py -v          # Agent management tests
-pytest tests/test_workflows.py -v         # Workflow tests
-pytest tests/test_integration.py -v         # End-to-end tests
+pytest ai-pms-app/tests/integration/ -v       # Integration tests
+pytest ai-pms-app/tests/unit/ -v              # Unit tests
+pytest ai-pms-app/tests/security/ -v          # Security tests
 
-# Performance tests
-pytest tests/test_performance.py -v --benchmark
+# Run with coverage
+pytest ai-pms-app/tests/ --cov=ai-pms-app --cov-report=html
 ```
 
 ### Test Coverage
@@ -271,7 +284,7 @@ pytest tests/test_performance.py -v --benchmark
 
 ---
 
-## 🚀 Deployment
+## Deployment
 
 ### Development Environment
 ```bash
@@ -280,7 +293,6 @@ docker-compose -f docker-compose-dev.yml up --build
 
 # Access services
 # API: http://localhost:8000
-# Frontend: http://localhost:3000
 # Neo4j Browser: http://localhost:7474
 # Redis Commander: http://localhost:8081
 ```
@@ -294,7 +306,7 @@ docker-compose -f docker-compose-dev.yml up --build
 
 ---
 
-## 📈 Migration Notes
+## Migration Notes
 
 ### Recent Changes (v2.0)
 - **ERP Removal**: Complete elimination of ERP system dependencies
@@ -311,7 +323,7 @@ docker-compose -f docker-compose-dev.yml up --build
 
 ---
 
-## 🤝 Contributing
+## Contributing
 
 ### Development Workflow
 1. Fork the repository
@@ -333,13 +345,13 @@ docker-compose -f docker-compose-dev.yml up --build
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the [MIT License](LICENSE).
 
 ---
 
-## 🔗 Related Resources
+## Related Resources
 
 - **[Agent Architecture](docs/AGENT_ARCHITECTURE.md)**: Detailed system documentation
 - **[Database Schema](docs/DATABASE_SCHEMA.md)**: Neo4j graph structure and queries
@@ -349,5 +361,5 @@ This project is licensed under the [MIT License](LICENSE).
 ---
 
 **Version**: 2.0.0 (Post-ERP Architecture)  
-**Last Updated**: December 2025  
-**Status**: Production Ready ✅
+**Last Updated**: February 2026  
+**Status**: Production Ready
