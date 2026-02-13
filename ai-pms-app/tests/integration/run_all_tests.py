@@ -20,8 +20,7 @@ def run_tests():
     
     # List of test files to run
     test_files = [
-        "test_simple_chat_api.py",
-        # Add more test files here when they're fixed
+        # Add test files here
     ]
     
     total_tests = 0

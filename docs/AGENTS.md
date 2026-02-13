@@ -9,10 +9,17 @@ Hotel AI is a FastAPI + LangGraph dynamic workflow system for hotel operations. 
 ## Agent Architecture Overview
 
 ### Core Components
-- **AgentManager** (`agents/agent_manager.py`): OGM-based agent lifecycle management
-- **Hybrid Graph Service** (`core/hybrid_graph_service.py`): Neo4j + OGM integration layer
+- **UnifiedAgentManager** (`agents/unified_agent_manager.py`): Central agent lifecycle management
+- **AdminAgentController** (`agents/admin_agent_controller.py`): Agent CRUD operations and task assignment
+- **AdminInitializer** (`agents/admin_initializer.py`): Agent initialization and setup
+- **HybridGraphService** (`core/hybrid_graph_service.py`): Neo4j + OGM integration layer
 - **Neo4j OGM** (`core/neo4j_ogm.py`): Object-Graph-Mapper for database operations
-- **Event Bus**: Agent state change notifications and task assignment events
+- **EventBus**: Agent state change notifications and task assignment events
+
+### Admin System Components
+- **AdvancedAdminAuth** (`core/advanced_admin_auth.py`): JWT authentication and authorization
+- **AdminConfigManager** (`core/admin_config_manager.py`): Configuration management
+- **AdminMonitoring** (`core/admin_monitoring.py`): System health and metrics
 
 ### Agent Data Model
 ```python
@@ -54,7 +61,7 @@ cd ai-pms-app
 pip install -r requirements.txt
 
 # Run FastAPI development server
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn main:app --reload --host 0.0.0.0 --port 8000
 
 # Database initialization (Neo4j)
 # Neo4j handles schema automatically via Neo4jCheckpointSaver and Neo4jAgentManager
@@ -63,117 +70,114 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ### Testing
 ```bash
-# Run Phase 3 Adaptive Reasoning Tests
-python test_phase3_final.py
+# Run all tests
+pytest ai-pms-app/tests/ -v
 
-# Run Redis cache integration tests
-python test_cache_integration.py
+# Run specific test directories
+pytest ai-pms-app/tests/integration/ -v
+pytest ai-pms-app/tests/unit/ -v
+pytest ai-pms-app/tests/security/ -v
 
-# Run Graphiti knowledge graph tests  
-python run_graphiti_tests.py
-
-# Run multi-source data tests
-python run_multi_source_tests.py
-
-# Run specific tests when implemented:
-pytest tests/ -v
-pytest tests/test_phase3.py::test_uncertainty -v  # Single test
-pytest tests/test_adaptive_reasoning.py::test_ensemble -v
+# Run with coverage
+pytest ai-pms-app/tests/ --cov=ai-pms-app --cov-report=html
 ```
 
-### Linting & Formatting
+### Linting & Code Quality
 ```bash
-# Phase 3 Adaptive Reasoning System Linting
-# Install required packages first
-pip install black isort flake8 mypy pylint
+# Install linting tools
+pip install ruff black isort mypy
 
-# Check Python syntax and imports
-python -m py_compile app/shared/reasoning/*.py
+# Run ruff (linter + formatter)
+ruff check ai-pms-app/
+ruff format ai-pms-app/
 
-# Format code with black
-black app/shared/reasoning/ app/analytics/ensemble_manager.py
+# Sort imports
+isort ai-pms-app/
 
-# Sort imports with isort
-isort app/shared/reasoning/ app/analytics/ --profile black
-
-# Run type checking
-mypy app/shared/reasoning/ --ignore-missing-imports
-mypy app/analytics/ensemble_manager.py --ignore-missing-imports
-
-# Run comprehensive linting
-flake8 app/shared/reasoning/ --max-line-length=100
-pylint app/shared/reasoning/ --disable=R0801,C0114,C0115
-
-# Check for security issues
-bandit -r app/shared/reasoning/ app/analytics/
-
-# Test imports specifically
-python -c "
-import sys; sys.path.insert(0, 'ai-pms-app')
-try:
-    from app.shared.reasoning.uncertainty_quantifier import UncertaintyQuantifier
-    from app.analytics.ensemble_manager import AdaptiveEnsembleManager  
-    print('✅ All imports working')
-except ImportError as e:
-    print(f'❌ Import error: {e}')
-"
-```
-
-### Single Test Commands
-```bash
-# Run individual Phase 3 component tests
-python -c "
-import sys; sys.path.insert(0, 'ai-pms-app')
-from app.shared.reasoning.uncertainty_quantifier import UncertaintyQuantifier
-print('✅ Uncertainty quantifier imports working')
-"
-
-# Test ensemble manager only
-python -c "
-import sys; sys.path.insert(0, 'ai-pms-app')
-from app.analytics.ensemble_manager import AdaptiveEnsembleManager
-print('✅ Ensemble manager imports working')
-"
-
-# Test production reasoning engine
-python -c "
-import sys; sys.path.insert(0, 'ai-pms-app')
-from app.shared.reasoning.production_reasoning_engine import get_production_reasoning_engine
-print('✅ Production reasoning engine imports working')
-"
-
-# Run adaptive reasoning system validation
-python test_phase3_final.py 2>&1 | grep -E "(✅|❌|PHASE 3)"
+# Type checking
+mypy ai-pms-app/ --ignore-missing-imports
 ```
 
 ## Code Architecture
 
 ### Core Structure
 ```
-ai-pms-app/app/
-├── main.py                 # FastAPI app entry point
+ai-pms-app/
+├── main.py                      # FastAPI application entry point
 ├── core/
-│   ├── config.py          # Pydantic settings management
-│   ├── security.py        # Authentication/security utilities
-│   └── neo4j_db.py        # Neo4j graph database connection
+│   ├── config.py               # Pydantic settings management
+│   ├── security.py             # Authentication utilities
+│   ├── neo4j_ogm.py            # Neo4j OGM implementation
+│   ├── redis_manager.py        # Redis caching & pub/sub
+│   ├── event_bus.py            # Event-driven architecture
+│   ├── admin_auth.py           # Basic admin authentication
+│   ├── advanced_admin_auth.py  # JWT authentication
+│   ├── admin_config_manager.py # Configuration management
+│   ├── admin_monitoring.py     # System monitoring
+│   ├── hybrid_graph_service.py # Neo4j integration layer
+│   ├── api_key_manager.py      # API key management
+│   ├── vault_client.py         # Secrets management
+│   ├── audit.py                # Audit logging
+│   ├── websocket_manager.py    # WebSocket connections
+│   ├── graphiti_*.py           # Graphiti (RAG) components
+│   ├── confirmation/           # Confirmation system
+│   └── neo4j_db/               # Neo4j database layer
 ├── agents/
-│   └── neo4j_agent_manager.py   # Neo4j-based agent management
+│   ├── unified_agent_manager.py   # Central agent management
+│   ├── admin_agent_controller.py  # Agent CRUD operations
+│   ├── admin_initializer.py       # Agent initialization
+│   └── __init__.py
 ├── workflows/
-│   ├── neo4j_checkpointer.py  # LangGraph Neo4j checkpointer
-│   └── dynamic/           # Dynamic workflow system
-│       ├── graph.py       # Main LangGraph definition
-│       ├── state.py       # TypedDict state definition
-│       ├── dispatcher.py  # Request analysis & parallel execution
-│       ├── execute_task.py # Task execution logic
-│       └── validate.py    # Input validation
-├── api/routes/
-│   ├── router.py          # Main API router
-│   └── dynamic.py         # Dynamic workflow endpoints
-├── tools/
-│   └── tool_registry.py   # Business tool registration
-└── templates/
-    ├── loader.py          # YAML template loading system
-    └── data/              # YAML files for prompts, tasks, messages
+│   ├── dynamic/
+│   │   ├── graph.py            # Main LangGraph definition
+│   │   ├── state.py            # TypedDict state definition
+│   │   ├── dispatcher.py       # Request analysis & parallel execution
+│   │   ├── execute_task.py     # Task execution logic
+│   │   ├── nodes.py            # Workflow nodes
+│   │   ├── validate.py         # Input validation
+│   │   └── rules/              # Rule-based workflows
+│   ├── neo4j_checkpointer.py   # LangGraph Neo4j checkpointer
+│   └── knowledge_graph_workflow.py
+├── api/
+│   ├── v1/
+│   │   ├── staff/             # Staff API endpoints
+│   │   └── tools/              # Tools API endpoints
+│   ├── chat/                  # Chat API endpoints
+│   ├── admin/                 # Admin API endpoints
+│   ├── tools/                 # Tools registry
+│   ├── middleware/            # API middleware
+│   └── streaming/             # SSE streaming
+├── models/
+│   ├── domain/
+│   │   ├── agent.py           # Agent domain model
+│   │   ├── staff_agent.py     # Staff agent model
+│   │   └── admin_agent.py     # Admin agent model
+│   ├── core/
+│   │   ├── guest/             # Guest models
+│   │   ├── room/              # Room models
+│   │   └── staff/             # Staff models
+│   ├── configuration/         # Configuration models
+│   ├── workflow/              # Workflow models
+│   └── analytics/             # Analytics models
+├── services/
+│   ├── reservations/           # Reservation services
+│   ├── rooms/                 # Room management services
+│   ├── pricing/               # Pricing services
+│   ├── inventory/             # Inventory services
+│   └── base/                  # Base service classes
+├── repositories/              # Data access layer
+├── shared/                    # Shared utilities
+├── guest/                     # Guest journey & analytics
+├── saga/                      # Saga pattern implementation
+├── knowledge/                 # Knowledge base
+├── knowledge_graph/           # Knowledge graph utilities
+├── tests/
+│   ├── integration/           # Integration tests
+│   ├── unit/                  # Unit tests
+│   ├── security/              # Security tests
+│   ├── performance/           # Performance tests
+│   └── chat/                  # Chat tests
+└── templates/                 # YAML templates
 ```
 
 ## Code Style Guidelines
@@ -184,16 +188,18 @@ ai-pms-app/app/
 import os
 from datetime import datetime
 from typing import List, Dict, Optional
+from uuid import uuid4
 
 # Third-party imports
 from fastapi import FastAPI
-from sqlalchemy import Column, Integer, String
+from pydantic import BaseModel
 from langgraph.graph import StateGraph, START, END
+from neo4j import AsyncGraphDatabase
 
-# Local imports - use absolute imports from app root
-from app.core.config import settings
-from app.agents.database import AIAgent
-from app.workflows.dynamic.state import DynamicWorkflowState
+# Local imports - use absolute imports from ai-pms-app root
+from core.config import settings
+from agents.unified_agent_manager import unified_agent_manager
+from workflows.dynamic.state import DynamicWorkflowState
 ```
 
 ### Type Hints
@@ -229,7 +235,6 @@ logger = logging.getLogger(__name__)
 
 async def assign_agent(self, agent_id: str) -> bool:
     try:
-        # Business logic here
         await self.set_agent_status(agent_id, "busy")
         return True
     except ValueError as e:
@@ -247,10 +252,13 @@ async def assign_agent(self, agent_id: str) -> bool:
 
 ```python
 async def find_ready_agents(self, group: str, limit: int = 5) -> List[Dict]:
-    async with AsyncSessionLocal() as session:
-        stmt = select(AIAgent).where(AIAgent.status == "ready")
-        result = await session.execute(stmt)
-        return result.scalars().all()
+    async with neo4j_driver.session() as session:
+        result = await session.run("""
+            MATCH (a:Agent {status: 'ready'})
+            WHERE $group IN a.group_names
+            RETURN a LIMIT $limit
+        """, group=group, limit=limit)
+        return [dict(record) async for record in result]
 ```
 
 ### Configuration Management
@@ -265,10 +273,8 @@ from pydantic import Field
 class Settings(BaseSettings):
     APP_NAME: str = "Hotel AI System"
     DEBUG: bool = False
-    # PostgreSQL URL removed - using Neo4j exclusively
-    # AI_POSTGRES_URL: str = Field(
-    #     "postgresql+asyncpg://postgres:postgres@localhost:5432/hotel_ai_db"
-    # )
+    NEO4J_URI: str = "bolt://localhost:7687"
+    NEO4J_DATABASE: str = "neo4j"
     
     class Config:
         env_file = ".env"
@@ -277,48 +283,37 @@ class Settings(BaseSettings):
 
 ## Database Patterns
 
-### SQLAlchemy Models
-- Use `AsyncAttrs` and `DeclarativeBase` for async models
-- Include proper column types and constraints
-- Add `__repr__` methods for debugging
-
-```python
-from sqlalchemy.ext.asyncio import AsyncAttrs
-from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy import Column, Integer, String, DateTime, JSON
-
-class Base(AsyncAttrs, DeclarativeBase):
-    pass
-
-class Agent(NodeModel):
-    """Neo4j-based Agent node with OGM"""
-    
-    id: str = Field(index=True, unique=True, description="Unique agent identifier")
-    name: Optional[str] = Field(None, description="Agent display name")
-    status: str = Field(index=True, description="Agent status: ready, busy, offline")
-    group_names: List[str] = Field(default_factory=list, index=True, description="List of group memberships")
-    permissions: List[str] = Field(default_factory=list, description="Agent permissions list")
-    current_task_id: Optional[str] = Field(None, index=True, description="Currently assigned task ID")
-    
-    def __repr__(self):
-        return f"<Agent {self.name} ({self.status})>"
-```
-
-### Database Sessions
-- Use OGM manager from `agents.agent_manager`
+### Neo4j OGM Usage
+- Use OGM manager from `core.neo4j_ogm`
 - Access through hybrid graph service for optimal performance
 
 ```python
-from agents.agent_manager import agent_manager
+from core.neo4j_ogm import neo4j_ogm_manager as neo4j_manager
 from core.hybrid_graph_service import hybrid_graph_service
 
 async def update_agent_status(agent_id: str, status: str):
     async with neo4j_manager.get_session() as session:
-        # Neo4j operations here
         await session.run("""
             MATCH (a:Agent {id: $agent_id})
             SET a.status = $status, a.updated_at = datetime()
         """, agent_id=agent_id, status=status)
+```
+
+### Node Models
+```python
+from typing import List, Optional
+from pydantic import BaseModel
+
+class Agent(BaseModel):
+    id: str
+    name: Optional[str] = None
+    status: str = "ready"
+    group_names: List[str] = []
+    permissions: List[str] = []
+    current_task_id: Optional[str] = None
+    
+    class Config:
+        from_attributes = True
 ```
 
 ## LangGraph Workflow Patterns
@@ -338,7 +333,6 @@ async def execute_task(state: DynamicWorkflowState) -> DynamicWorkflowState:
     """Execute the assigned task and update state"""
     logger.info(f"Executing task for thread {state['thread_id']}")
     
-    # Task execution logic
     state["workflow_status"] = "executing"
     state["updated_at"] = datetime.utcnow().isoformat()
     
@@ -361,7 +355,6 @@ router = APIRouter()
 @router.post("/dynamic/request")
 async def create_dynamic_request(request_data: Dict[str, Any]) -> Dict[str, Any]:
     try:
-        # Process request
         result = await process_dynamic_request(request_data)
         return {"status": "success", "data": result}
     except Exception as e:
@@ -376,38 +369,29 @@ async def create_dynamic_request(request_data: Dict[str, Any]) -> Dict[str, Any]
 - `NEO4J_USERNAME`: Neo4j username (default: neo4j)
 - `NEO4J_PASSWORD`: Neo4j password (must be set)
 - `NEO4J_DATABASE`: Neo4j database name (default: neo4j)
-- `LANGCHAIN_API_KEY`: LangSmith tracing key
 - `REDIS_URL`: Redis connection string
 
 ### Optional Configuration
-- `NEO4J_OGM_ENABLED`: Enable OGM optimizations (default: true)
-- `HYBRID_GRAPH_SERVICE`: Enable hybrid service layer (default: true)
-
-### Optional Variables
 - `DEBUG`: Enable debug mode (default: False)
 - `LLM_MODEL`: LLM model name (default: "llama3")
 - `LLM_TEMPERATURE`: LLM temperature (default: 0.1)
+- `LANGCHAIN_API_KEY`: LangSmith tracing key
 
 ## Development Workflow
 
-### Phase 3 Adaptive Reasoning System Development
-1. **Uncertainty Components**: Add to `app/shared/reasoning/uncertainty_quantifier.py`
-2. **Explanation System**: Update `app/shared/reasoning/explanation_generator.py`
-3. **Ensemble Methods**: Enhance `app/analytics/ensemble_manager.py`
-4. **Production Engine**: Extend `app/shared/reasoning/production_reasoning_engine.py`
-
-### Phase 4 Integration (Next Steps)
-1. **WebSocket Management**: Create `app/infrastructure/websocket_manager.py`
-2. **Admin Interface**: Build `app/admin/` dashboard for monitoring
-3. **Security Implementation**: Add authentication and authorization
-4. **Real-time APIs**: Extend `app/api/` with WebSocket endpoints
-
 ### General Workflow
-1. **Database Changes**: Update models, run migrations
+1. **Database Changes**: Update models in `models/`
 2. **New Workflow Nodes**: Add to `workflows/dynamic/`, update graph.py
-3. **API Endpoints**: Add to appropriate route file
-4. **Business Tools**: Register in `tool_registry.py`
-5. **Templates**: Add YAML files to `templates/data/`
+3. **API Endpoints**: Add to appropriate route file in `api/`
+4. **Business Tools**: Register in `api/tools/registry.py`
+5. **Agent Logic**: Update in `agents/`
+
+### Adding New Features
+1. Create domain model in `models/domain/`
+2. Add repository methods in `repositories/`
+3. Implement service logic in `services/`
+4. Create API endpoints in `api/`
+5. Add tests in `tests/`
 
 ## Key Dependencies
 
@@ -418,18 +402,15 @@ async def create_dynamic_request(request_data: Dict[str, Any]) -> Dict[str, Any]
 - **Neo4j**: Graph database for agents and workflows
 - **Redis**: Caching/sessions
 
-### Phase 3 Adaptive Reasoning Dependencies
-- **scikit-learn**: Machine learning models and uncertainty quantification
-- **joblib**: Model persistence and parallel processing
-- **graphiti-core**: Knowledge graph integration and semantic processing
-- **numpy/pandas**: Data manipulation and analysis
-- **asyncio**: Asynchronous processing coordination
+### AI/ML
+- **LangChain**: LLM integration
+- **LangChain OpenAI**: OpenAI API
+- **LangChain Ollama**: Local LLM support
 
-### Phase 4 Dependencies (Next Phase)
-- **websockets**: Real-time WebSocket communication
-- **psutil**: System monitoring and performance metrics
+### Testing & Development
 - **pytest**: Testing framework
-- **black/isort/flake8**: Code quality and formatting tools
+- **pytest-asyncio**: Async test support
+- **ruff**: Linting and formatting
 
 ## Security Notes
 
@@ -439,40 +420,31 @@ async def create_dynamic_request(request_data: Dict[str, Any]) -> Dict[str, Any]
 - Implement proper authentication in production
 - Validate all user inputs
 
-### Phase 3 Adaptive Reasoning Security
-- **Uncertainty Estimates**: Validate confidence intervals before exposing to users
-- **Model Explainability**: Ensure explanations don't reveal sensitive training data
-- **Ensemble Predictions**: Sanitize model outputs before returning to clients
-- **Production Reasoning**: Add request rate limiting and input validation
-- **Knowledge Graph**: Implement proper access controls for Graphiti integration
+### Authentication
+- Use JWT tokens via `core/advanced_admin_auth.py`
+- Implement role-based access control
+- Use API key management for service-to-service auth
 
 ### Data Protection
-- Encrypt sensitive ML model weights at rest
-- Use secure model storage for production deployments
-- Implement audit trails for reasoning engine decisions
-- Validate all explanation outputs for data leakage prevention
+- Use Vault for secrets management
+- Implement audit trails for sensitive operations
+- Encrypt sensitive data at rest
 
 ## Performance Considerations
 
 ### Async/Await Patterns
-- Use async/await throughout all Phase 3 reasoning components
+- Use async/await throughout all components
 - Implement proper async context managers for resource management
-- Use asyncio.gather() for parallel uncertainty calculations
-
-### Phase 3 Specific Optimizations
-- **Uncertainty Quantification**: Cache model predictions for Monte Carlo sampling
-- **Ensemble Methods**: Pre-compute model weights and update incrementally
-- **Explanation Generation**: Cache feature importance calculations
-- **Production Reasoning Engine**: Use request batching for improved throughput
+- Use `asyncio.gather()` for parallel operations
 
 ### Database & Caching
-- Implement proper database indexing for faster ML model retrieval
-- Use Redis for caching uncertainty estimates and explanations
-- Monitor reasoning engine performance metrics
+- Implement proper database indexing
+- Use Redis for caching frequently accessed data
+- Monitor query performance
 - Use connection pooling for all database operations
 
 ### Monitoring & Observability
-- Track prediction latency vs. accuracy trade-offs
-- Monitor ensemble weight convergence over time
-- Log explanation generation performance
-- Track memory usage during uncertainty quantification
+- Track API latency metrics
+- Monitor agent status distribution
+- Log workflow execution times
+- Track memory usage
