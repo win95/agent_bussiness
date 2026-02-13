@@ -1,5 +1,5 @@
 """
-Lean Chat API Models
+Chat API Models
 Comprehensive chat request/response models for department-aware AI agent system
 Integrates with dynamic workflow and agent manager systems
 """

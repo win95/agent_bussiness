@@ -218,13 +218,13 @@ pytest tests/agent_selection/ --cov=api.chat.chat_service --cov-report=html
 # Test with mock agent manager
 def test_with_mock_agents():
     from unittest.mock import Mock
-    from api.chat.chat_service import lean_chat_service
+    from api.chat.chat_service import chat_service
     
     # Mock agent manager responses
     with Mock() as mock_manager:
-        lean_chat_service.agent_manager = mock_manager
+        chat_service.agent_manager = mock_manager
         # Test selection logic
-        result = lean_chat_service.process_chat_message(test_request)
+        result = chat_service.process_chat_message(test_request)
         assert result.responding_agent is not None
 ```
 

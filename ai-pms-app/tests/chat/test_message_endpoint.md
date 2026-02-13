@@ -214,4 +214,4 @@ pytest tests/integration/test_chat_workflow_integration.py -v
 
 ---
 
-*This test suite ensures the Lean Chat API meets all functional, performance, and security requirements before production deployment.*
+*This test suite ensures the Chat API meets all functional, performance, and security requirements before production deployment.*

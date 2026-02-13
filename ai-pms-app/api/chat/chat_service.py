@@ -226,9 +226,9 @@ class WorkflowChatIntegration:
             }
 
 
-class LeanChatService:
+class ChatService:
     """
-    Lean chat service integrating dynamic workflow with department agents
+    Chat service integrating dynamic workflow with department agents
     Primary chat processing engine for department-aware AI agent system
     """
     
@@ -589,4 +589,4 @@ class LeanChatService:
 
 
 # Global chat service instance
-lean_chat_service = LeanChatService()
+chat_service = ChatService()

@@ -1,4 +1,4 @@
-# Security Test Suite for Lean Chat API
+# Security Test Suite for Chat API
 
 ## Test Categories
 
@@ -193,4 +193,4 @@ SECURITY_MONITORING = {
 
 ---
 
-*This security test suite ensures the Lean Chat API is protected against common web vulnerabilities and maintains the highest security standards for handling sensitive customer data and hotel operations.*
+*This security test suite ensures the Chat API is protected against common web vulnerabilities and maintains the highest security standards for handling sensitive customer data and hotel operations.*

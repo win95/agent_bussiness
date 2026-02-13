@@ -1,4 +1,4 @@
-# Performance Test Suite for Lean Chat API
+# Performance Test Suite for Chat API
 
 ## Test Categories
 
@@ -150,4 +150,4 @@ MONITORING_METRICS = {
 
 ---
 
-*This performance test suite ensures the Lean Chat API can handle enterprise-level loads while maintaining response times and reliability standards.*
+*This performance test suite ensures the Chat API can handle enterprise-level loads while maintaining response times and reliability standards.*

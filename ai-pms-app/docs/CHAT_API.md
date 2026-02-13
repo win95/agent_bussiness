@@ -1,8 +1,8 @@
-# Lean Chat API Documentation
+# Chat API Documentation
 
 ## Overview
 
-The Lean Chat API is a modern, department-aware AI agent system that provides intelligent routing between user requests and specialized hotel staff agents. It replaces the legacy OpenAI v1 compatibility layer with a clean RESTful API design that integrates seamlessly with the existing dynamic workflow system.
+The Chat API is a modern, department-aware AI agent system that provides intelligent routing between user requests and specialized hotel staff agents. It replaces the legacy OpenAI v1 compatibility layer with a clean RESTful API design that integrates seamlessly with the existing dynamic workflow system.
 
 ## Architecture
 
@@ -20,7 +20,7 @@ The Lean Chat API is a modern, department-aware AI agent system that provides in
    - Support for both core hotel and extended operations departments
 
 3. **Core Chat Service** (`api/chat/chat_service.py`)
-   - `LeanChatService`: Main chat processing engine
+   - `ChatService`: Main chat processing engine
    - `DepartmentAgentSelector`: Intelligent agent selection algorithm
    - `WorkflowChatIntegration`: Dynamic workflow execution adapter
    - Multi-factor scoring: skills, workload, performance, priority
@@ -573,7 +573,7 @@ User Request → Chat API → Department Detection → Agent Selection → Workf
 ## Version History
 
 ### v1.0.0 (2026-02-10)
-- Initial implementation of Lean Chat API
+- Initial implementation of Chat API
 - Complete department-aware routing (FD, HK, MT, FB, etc.)
 - Integration with existing dynamic workflow system
 - 5 REST endpoints with comprehensive functionality
@@ -582,4 +582,4 @@ User Request → Chat API → Department Detection → Agent Selection → Workf
 
 ---
 
-*This documentation provides comprehensive guidance for using the Lean Chat API effectively in production environments.*
+*This documentation provides comprehensive guidance for using the Chat API effectively in production environments.*
