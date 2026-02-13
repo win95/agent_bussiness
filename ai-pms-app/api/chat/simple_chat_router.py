@@ -9,6 +9,8 @@ from typing import Optional, List, Dict, Any
 from datetime import datetime
 import logging
 import html
+from core.agent_action_logger import agent_logger
+from core.llm_interaction_logger import llm_logger
 
 logger = logging.getLogger(__name__)
 
