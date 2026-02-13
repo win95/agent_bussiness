@@ -66,6 +66,7 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 # Database initialization (Neo4j)
 # Neo4j handles schema automatically via Neo4jCheckpointSaver and Neo4jAgentManager
 # No manual migrations needed
+# Note: startup_validation module was removed during cleanup
 ```
 
 ### Testing
@@ -116,12 +117,9 @@ ai-pms-app/
 │   ├── admin_monitoring.py     # System monitoring
 │   ├── hybrid_graph_service.py # Neo4j integration layer
 │   ├── api_key_manager.py      # API key management
-│   ├── vault_client.py         # Secrets management
 │   ├── audit.py                # Audit logging
-│   ├── websocket_manager.py    # WebSocket connections
-│   ├── graphiti_*.py           # Graphiti (RAG) components
-│   ├── confirmation/           # Confirmation system
-│   └── neo4j_db/               # Neo4j database layer
+│   ├── websocket_manager.py    # WebSocket connections (stub)
+│   └── confirmation/           # Confirmation system
 ├── agents/
 │   ├── unified_agent_manager.py   # Central agent management
 │   ├── admin_agent_controller.py  # Agent CRUD operations
@@ -169,8 +167,6 @@ ai-pms-app/
 ├── shared/                    # Shared utilities
 ├── guest/                     # Guest journey & analytics
 ├── saga/                      # Saga pattern implementation
-├── knowledge/                 # Knowledge base
-├── knowledge_graph/           # Knowledge graph utilities
 ├── tests/
 │   ├── integration/           # Integration tests
 │   ├── unit/                  # Unit tests
@@ -424,9 +420,9 @@ async def create_dynamic_request(request_data: Dict[str, Any]) -> Dict[str, Any]
 - Use JWT tokens via `core/advanced_admin_auth.py`
 - Implement role-based access control
 - Use API key management for service-to-service auth
+- Use environment variables for sensitive data
 
 ### Data Protection
-- Use Vault for secrets management
 - Implement audit trails for sensitive operations
 - Encrypt sensitive data at rest
 
