@@ -297,13 +297,12 @@ class IntegrationRouter:
 # Create global integration router instance
 async def create_integration_router():
     """Create and initialize integration router."""
-    # Import here to avoid circular imports
-    from ..core.websocket_manager import websocket_manager
-    from ..core.redis_manager_simple import get_redis_manager
+    from core.websocket_manager import websocket_manager
+    from core.redis_manager import redis_manager
 
-    redis_manager = None
+    redis_manager_inst = None
     try:
-        redis_manager = await get_redis_manager()
+        redis_manager_inst = redis_manager
     except Exception as e:
         logger.warning(f"Redis manager not available: {e}")
 

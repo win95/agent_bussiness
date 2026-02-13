@@ -209,11 +209,7 @@ async def lifespan(app: FastAPI):
     logger.info("Starting Hotel AI System...")
 
     # Run startup validation
-    from core.startup_validation import validate_at_startup
-
-    if not validate_at_startup():
-        logger.error("❌ Startup validation failed. Some features may be limited.")
-        # Continue startup with fallbacks - don't fail completely
+    # Note: startup_validation module removed - validation disabled
 
     # Setup LangSmith tracing
     if settings.LANGCHAIN_TRACING_V2:

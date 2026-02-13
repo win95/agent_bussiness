@@ -11,11 +11,7 @@ from datetime import datetime
 from dataclasses import dataclass
 from enum import Enum
 
-try:
-    from core.redis_manager import redis_manager
-except ImportError:
-    # Fallback to simple Redis manager
-    from core.redis_manager_simple import simple_redis_manager as redis_manager
+from core.redis_manager import redis_manager
 from core.websocket_manager import websocket_manager
 
 # from api.routes.sse import sse_manager  # Module not available - commented out

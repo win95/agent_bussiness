@@ -364,5 +364,5 @@ async def shutdown_event():
 
 
 # Import required modules
-from ..core.websocket_manager import websocket_manager
+from core.websocket_manager import websocket_manager
 import asyncio
