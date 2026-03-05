@@ -25,10 +25,9 @@
 | **AI Application API** | http://localhost:8000 | FastAPI + LangGraph backend |
 | **API Documentation** | http://localhost:8000/docs | Interactive API docs |
 | **OpenAI-Compatible API** | http://localhost:8000/dynamic/invoke | OpenAI-compatible endpoint |
-| **Neo4j Browser** | http://localhost:7474 | Graph database interface |
+| **FalkorDB** | localhost:6379 | Graph database (Redis protocol) |
 | **Redis** | localhost:6379 | Caching and queuing |
 | **Development Tools** | http://localhost:8081 | Redis Commander (with --profile tools) |
-| **Hop Workflow** | http://localhost:8080 | Data workflow GUI (with --profile tools) |
 
 ## 🛠️ Optimized Development Commands
 

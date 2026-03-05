@@ -15,12 +15,12 @@ This guide provides comprehensive instructions for deploying the Hotel AI Manage
 ### Software Requirements
 - **Operating System**: Ubuntu 20.04+ / CentOS 8+ / RHEL 8+
 - **Python**: 3.9+ (3.11+ recommended)
-- **Database**: Neo4j 5.15+
+- **Database**: FalkorDB (Redis-based graph database)
 - **Cache**: Redis 7.0+
 - **Container**: Docker 20.10+ (optional)
 
 ### External Dependencies
-- **Neo4j Database**: Graph database for agent and workflow data
+- **FalkorDB Database**: Graph database for agent and workflow data
 - **Redis Server**: Caching and session storage
 - **SMTP Server**: For email notifications (optional)
 - **SSL Certificate**: For HTTPS termination
@@ -38,11 +38,11 @@ DEBUG=false
 LOG_LEVEL=INFO
 APP_VERSION=2.0.0
 
-# Database Configuration
-NEO4J_URI=bolt://neo4j:password@localhost:7687
-NEO4J_USER=neo4j
-NEO4J_PASSWORD=secure-password
-NEO4J_DATABASE=hotel_ai_db
+# Database Configuration (FalkorDB)
+FALKORDB_HOST=localhost
+FALKORDB_PORT=6379
+FALKORDB_DATABASE=hotel_ai
+FALKORDB_PASSWORD=
 
 # Redis Configuration
 REDIS_URL=redis://localhost:6379/0

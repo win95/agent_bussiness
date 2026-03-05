@@ -4,7 +4,7 @@ This file contains essential information for agentic coding agents working in th
 
 ## Project Overview
 
-Hotel AI is a FastAPI + LangGraph dynamic workflow system for hotel operations. It features Neo4j-based agent management with event-driven architecture and provides AI-powered task automation, agent lifecycle management, and real-time workflow execution.
+Hotel AI is a FastAPI + LangGraph dynamic workflow system for hotel operations. It features **FalkorDB-based agent management** (graph database built on Redis) with event-driven architecture and provides AI-powered task automation, agent lifecycle management, and real-time workflow execution.
 
 ## Agent Architecture Overview
 
@@ -35,7 +35,7 @@ Hotel AI is a FastAPI + LangGraph dynamic workflow system for hotel operations. 
 ### Key Improvements
 - **Removed ERP coupling**: Agents identified by internal UUID only
 - **Simplified creation**: No ERP parameters needed
-- **Cleaner queries**: Direct Neo4j OGM operations
+- **Cleaner queries**: Direct FalkorDB/OpenCypher operations
 - **Better performance**: Optimized indexes and caching
 
 ## Build & Development Commands
