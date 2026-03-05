@@ -1,29 +1,11 @@
 """
-Mock neo4j_db.neo4j_manager module
-Fallback implementation when the real module is not available
+neo4j_db package - DEPRECATED
+Import from core.falkordb_ogm instead
 """
 
-from typing import Any, Dict, Optional, List
+from core.falkordb_ogm import falkordb_manager
 
-class MockNeo4jManager:
-    """Mock Neo4j Manager"""
-    
-    def __init__(self):
-        self.is_connected = False
-        self.mock_data = {}
-    
-    async def connect(self):
-        """Mock connection"""
-        self.is_connected = True
-        return True
-    
-    async def close(self):
-        """Mock close"""
-        self.is_connected = False
-    
-    async def run(self, query: str, parameters: Dict[str, Any] = None):
-        """Mock query execution"""
-        return {"mock": "result"}
+# Backward compatibility
+neo4j_manager = falkordb_manager
 
-# Create mock instance
-neo4j_manager = MockNeo4jManager()
+__all__ = ["neo4j_manager", "falkordb_manager"]

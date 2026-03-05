@@ -1,19 +1,19 @@
 # app/repositories/base.py
 """
-Base repository pattern for Neo4j OGM with comprehensive error handling,
+Base repository pattern for FalkorDB with comprehensive error handling,
 performance optimizations, and testing interfaces.
 """
 
 from abc import ABC
 from typing import TypeVar, Generic, Dict, Any, List, Optional, Callable
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 import logging
 from functools import wraps
 from contextlib import asynccontextmanager
 from pydantic import BaseModel, ValidationError as PydanticValidationError
 
-from core.neo4j_ogm import neo4j_ogm_manager as neo4j_manager
+from core.falkordb_ogm import falkordb_manager
 
 logger = logging.getLogger(__name__)
 
@@ -144,7 +144,7 @@ class BaseRepository(Generic[T, ID], ABC):
         self._cache = cache if enable_caching else None
         self._enable_caching = enable_caching
         self._connection_pool_size = connection_pool_size
-        self._neo4j_manager = neo4j_manager
+        self._neo4j_manager = falkordb_manager
 
         # Performance metrics
         self._query_count = 0
@@ -154,24 +154,21 @@ class BaseRepository(Generic[T, ID], ABC):
 
     @asynccontextmanager
     async def _get_session(self):
-        """Get Neo4j session with connection pooling"""
-        async with self._neo4j_manager.get_session() as session:
-            yield session
+        """Get FalkorDB graph for queries"""
+        graph = falkordb_manager.get_graph()
+        if graph is None:
+            raise RuntimeError("FalkorDB not initialized")
+        yield graph
 
     async def _execute_cypher_fallback(self, query: str, *args, **kwargs) -> Any:
         """
-        Execute Cypher query as fallback when OGM fails.
+        Execute OpenCypher query as fallback when primary fails.
         """
-        async with self._get_session() as session:
-            result = await session.run(query, *args, **kwargs)
-            return await self._parse_cypher_result(result)
+        return falkordb_manager.execute_query_sync(query, *args, **kwargs)
 
-    async def _parse_cypher_result(self, result) -> List[Dict[str, Any]]:
-        """Parse Cypher result into list of dictionaries"""
-        records = []
-        async for record in result:
-            records.append(dict(record))
-        return records
+    async def _parse_cypher_result(self, result: list) -> list[dict[str, Any]]:
+        """Parse FalkorDB result into list of dictionaries"""
+        return [dict(record) for record in result]
 
     def _validate_entity(self, entity_data: Dict[str, Any]) -> T:
         """Validate entity data using Pydantic model"""

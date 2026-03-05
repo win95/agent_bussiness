@@ -8,7 +8,7 @@ import json
 import asyncio
 import logging
 from typing import Dict, List, Optional, Any, Callable
-from datetime import datetime
+from datetime import datetime, timezone
 from dataclasses import dataclass
 
 # Handle aioredis import issue
@@ -150,7 +150,7 @@ class RedisManager:
                 logger.error("Redis not available for publishing")
                 return False
 
-            message = {"data": data, "timestamp": datetime.utcnow().isoformat(), "channel": channel}
+            message = {"data": data, "timestamp": datetime.now(timezone.utc).isoformat(), "channel": channel}
 
             await self.redis.publish(channel, json.dumps(message))
             return True
@@ -398,10 +398,10 @@ class RedisManager:
                     "keyspace_misses": info.get("keyspace_misses", 0),
                     "subscribers": len(self.subscribers),
                     "channels": len(self.subscribers.keys()),
-                    "timestamp": datetime.utcnow().isoformat(),
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
                 }
             else:
-                return {"connected": False, "error": "Redis not available", "timestamp": datetime.utcnow().isoformat()}
+                return {"connected": False, "error": "Redis not available", "timestamp": datetime.now(timezone.utc).isoformat()}
 
         except Exception as e:
             logger.error(f"Failed to get Redis stats: {e}")

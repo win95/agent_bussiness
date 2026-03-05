@@ -1,4 +1,3 @@
-# shared/base_manager.py
 """
 Base abstractions for all service managers in Hotel AI PMS.
 Provides consistent interface, initialization patterns, and error handling.
@@ -6,7 +5,9 @@ Provides consistent interface, initialization patterns, and error handling.
 
 import logging
 from abc import ABC, abstractmethod
-from typing import Dict, Any, Optional
+from typing import Any, Callable, Coroutine, TypeVar
+
+T = TypeVar("T")
 
 
 class BaseManager(ABC):
@@ -15,7 +16,11 @@ class BaseManager(ABC):
     Provides consistent initialization, health checking, and error handling patterns.
     """
 
-    def __init__(self):
+    _initialized: bool
+    _available: bool
+    logger: logging.Logger
+
+    def __init__(self) -> None:
         self._initialized = False
         self._available = False
         self.logger = logging.getLogger(self.__class__.__name__)
@@ -30,7 +35,7 @@ class BaseManager(ABC):
         """
 
     @abstractmethod
-    async def health_check(self) -> Dict[str, Any]:
+    async def health_check(self) -> dict[str, Any]:
         """
         Check the health and availability of the manager.
 
@@ -44,7 +49,7 @@ class BaseManager(ABC):
         Gracefully shutdown the manager and clean up resources.
         """
 
-    def _ensure_initialized(self):
+    def _ensure_initialized(self) -> None:
         """Ensure the manager is properly initialized before operations"""
         if not self._initialized:
             raise RuntimeError(f"{self.__class__.__name__} not initialized. Call initialize() first.")
@@ -66,12 +71,22 @@ class FallbackManager(BaseManager):
     Provides automatic fallback operation when primary services are unavailable.
     """
 
-    def __init__(self):
+    _fallback_enabled: bool
+    _fallback_reason: str | None
+
+    def __init__(self) -> None:
         super().__init__()
         self._fallback_enabled = True
         self._fallback_reason = None
 
-    async def fallback_operation(self, operation_name: str, primary_result=None, fallback_func=None, *args, **kwargs):
+    async def fallback_operation(
+        self,
+        operation_name: str,
+        primary_result: T | None = None,
+        fallback_func: Callable[..., Coroutine[Any, Any, T]] | None = None,
+        *args: Any,
+        **kwargs: Any,
+    ) -> T:
         """
         Execute operation with automatic fallback.
 
@@ -79,10 +94,14 @@ class FallbackManager(BaseManager):
             operation_name: Name of the operation being performed
             primary_result: Result from primary operation (if any)
             fallback_func: Fallback function to call if primary fails
-            *args, **kwargs: Arguments to pass to operation
+            *args: Positional arguments to pass to operation
+            **kwargs: Keyword arguments to pass to operation
 
         Returns:
             Result from primary or fallback operation
+
+        Raises:
+            RuntimeError: If operation fails and no fallback is available
         """
         if self._available and primary_result is not None:
             return primary_result
@@ -99,11 +118,11 @@ class FallbackManager(BaseManager):
             self.logger.error(f"Fallback operation {operation_name} also failed: {e}")
             raise
 
-    def enable_fallback(self, enabled: bool, reason: Optional[str] = None):
+    def enable_fallback(self, enabled: bool, reason: str | None = None) -> None:
         """Enable or disable fallback capabilities"""
         self._fallback_enabled = enabled
         self._fallback_reason = reason
 
-    def set_fallback_reason(self, reason: str):
+    def set_fallback_reason(self, reason: str) -> None:
         """Set the reason for fallback activation"""
         self._fallback_reason = reason

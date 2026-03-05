@@ -19,7 +19,8 @@ langgraph>=0.2.6,<2.0.0
 langsmith>=0.1.17,<2.0.0
 
 # Database & Cache
-neo4j==5.15.0
+# neo4j==5.15.0  # DEPRECATED - replaced with FalkorDB
+falkordb>=2.0.0
 redis==5.0.1
 # pyneo4j-ogm>=0.3.0  # Package not available - using mock implementation
 aioredis>=2.0.0

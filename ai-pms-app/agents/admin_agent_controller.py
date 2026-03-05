@@ -6,7 +6,7 @@ Comprehensive agent lifecycle management with admin capabilities
 
 import logging
 from typing import Dict, List, Any, Optional
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import uuid
 
 from models.domain.agent import Agent, AgentCreate, AgentUpdate, AgentStatus, AgentPermission
@@ -49,7 +49,7 @@ class AdminAgentController:
         """
         try:
             admin_id = str(uuid.uuid4())
-            now = datetime.utcnow()
+            now = datetime.now(timezone.utc)
 
             # Prepare admin metadata
             admin_metadata = metadata or {}
@@ -116,7 +116,7 @@ class AdminAgentController:
         """
         try:
             agent_id = str(uuid.uuid4())
-            now = datetime.utcnow()
+            now = datetime.now(timezone.utc)
 
             # Default permissions for agents
             if permissions is None:
@@ -221,7 +221,7 @@ class AdminAgentController:
                 "agent_id": agent_id,
                 "updated_fields": list(update_data.keys()),
                 "agent": updated_agent.model_dump(),
-                "updated_at": datetime.utcnow().isoformat(),
+                "updated_at": datetime.now(timezone.utc).isoformat(),
             }
 
         except Exception as e:
@@ -262,7 +262,7 @@ class AdminAgentController:
                         skill_id=skill_id,
                         level=level,
                         certified=True,  # Admin grants certification
-                        valid_until=datetime.utcnow() + timedelta(days=365 * 10)  # 10 years
+                        valid_until=datetime.now(timezone.utc) + timedelta(days=365 * 10)  # 10 years
                     )
                     if result["success"]:
                         assigned_skills.append(skill_id)
@@ -281,7 +281,7 @@ class AdminAgentController:
                 "errors": errors,
                 "skill_level": level.value,
                 "certified": True,
-                "valid_until": (datetime.utcnow() + timedelta(days=365 * 10)).isoformat(),
+                "valid_until": (datetime.now(timezone.utc) + timedelta(days=365 * 10)).isoformat(),
             }
 
         except Exception as e:
@@ -336,7 +336,7 @@ class AdminAgentController:
                 "failed_count": len(errors),
                 "created_agents": created_agents,
                 "errors": errors,
-                "completed_at": datetime.utcnow().isoformat(),
+                "completed_at": datetime.now(timezone.utc).isoformat(),
             }
 
         except Exception as e:
@@ -383,7 +383,7 @@ class AdminAgentController:
                 "failed_count": len(errors),
                 "updated_agents": updated_agents,
                 "errors": errors,
-                "completed_at": datetime.utcnow().isoformat(),
+                "completed_at": datetime.now(timezone.utc).isoformat(),
             }
 
         except Exception as e:
@@ -475,7 +475,7 @@ class AdminAgentController:
                 skill_id=skill_id,
                 level=SkillLevel.EXPERT,
                 certified=True,
-                valid_until=datetime.utcnow() + timedelta(days=365 * 20)  # 20 years
+                valid_until=datetime.now(timezone.utc) + timedelta(days=365 * 20)  # 20 years
             )
 
     async def _create_admin_profile(self, agent_id: str, email: Optional[str] = None) -> None:
@@ -501,7 +501,7 @@ class AdminAgentController:
                     access_level="full_system_admin",
                     emergency_override=True,
                     system_config_access=True,
-                    created_at=datetime.utcnow(),
+                    created_at=datetime.now(timezone.utc),
                 )
         except Exception as e:
             logger.error(f"Failed to create admin profile for {agent_id}: {e}")

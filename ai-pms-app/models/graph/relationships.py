@@ -1,139 +1,131 @@
 """
-Relationship Models for pyneo4j-ogm
-Defines relationships between node models with properties
+Relationship Models for FalkorDB
+Defines relationships between node models with properties (OpenCypher compatible)
 """
 
-from datetime import datetime
-from typing import Optional
-from pyneo4j_ogm import RelationshipModel
-from pydantic import Field
+from datetime import datetime, timezone
+from typing import Any
+from pydantic import BaseModel, Field
 
 
-class MemberOf(RelationshipModel):
+class Relationship(BaseModel):
+    """Base relationship model"""
+
+    relation_type: str
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    class Config:
+        from_attributes = True
+
+
+class MemberOf(Relationship):
     """Agent to Group relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "MEMBER_OF"
-    created_at: Optional[datetime] = Field(None, description="When relationship was created")
-    role: Optional[str] = Field(None, description="Agent role in group")
-    permissions: Optional[list] = Field(default_factory=list, description="Additional permissions")
+    role: str | None = Field(default=None, description="Agent role in group")
+    permissions: list[str] = Field(default_factory=list, description="Additional permissions")
 
 
-class HasSkill(RelationshipModel):
+class HasSkill(Relationship):
     """Agent/Staff to Skill relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "HAS_SKILL"
-    proficiency_level: Optional[str] = Field(None, description="Skill proficiency level")
-    certified_at: Optional[datetime] = Field(None, description="Certification date")
-    certification_valid_until: Optional[datetime] = Field(None, description="Certification expiry")
-    years_experience: Optional[int] = Field(None, description="Years of experience")
-    last_used: Optional[datetime] = Field(None, description="Last time skill was used")
+    proficiency_level: str | None = Field(default=None, description="Skill proficiency level")
+    certified_at: datetime | None = Field(default=None, description="Certification date")
+    certification_valid_until: datetime | None = Field(default=None, description="Certification expiry")
+    years_experience: int | None = Field(default=None, description="Years of experience")
+    last_used: datetime | None = Field(default=None, description="Last time skill was used")
 
 
-class BelongsTo(RelationshipModel):
+class BelongsTo(Relationship):
     """StaffAgent to Department relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "BELONGS_TO"
-    joined_at: datetime = Field(default_factory=datetime.utcnow, description="Join date")
-    position: Optional[str] = Field(None, description="Position in department")
-    reports_to: Optional[str] = Field(None, description="Manager ID")
+    joined_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), description="Join date")
+    position: str | None = Field(default=None, description="Position in department")
+    reports_to: str | None = Field(default=None, description="Manager ID")
     is_primary: bool = Field(default=True, description="Primary department assignment")
 
 
-class MemberOfTeam(RelationshipModel):
+class MemberOfTeam(Relationship):
     """Agent/Staff to Team relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "MEMBER_OF"
-    joined_at: datetime = Field(default_factory=datetime.utcnow, description="Team join date")
-    role: Optional[str] = Field(None, description="Team role")
+    joined_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), description="Team join date")
+    role: str | None = Field(default=None, description="Team role")
     is_lead: bool = Field(default=False, description="Team lead status")
 
 
-class HasCheckpoint(RelationshipModel):
+class HasCheckpoint(Relationship):
     """Thread to Checkpoint relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "HAS_CHECKPOINT"
 
 
-class NextVersion(RelationshipModel):
+class NextVersion(Relationship):
     """Checkpoint versioning relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "NEXT_VERSION"
 
 
-class HasWrite(RelationshipModel):
+class HasWrite(Relationship):
     """Checkpoint to CheckpointWrite relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "HAS_WRITE"
 
 
-class HasUnit(RelationshipModel):
+class HasUnit(Relationship):
     """Property to Unit relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "HAS_UNIT"
 
 
-class CurrentLease(RelationshipModel):
+class CurrentLease(Relationship):
     """Unit to Lease relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "CURRENT_LEASE"
 
 
-class LeasedTo(RelationshipModel):
+class LeasedTo(Relationship):
     """Lease to Tenant relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "LEASED_TO"
 
 
-class Submitted(RelationshipModel):
+class Submitted(Relationship):
     """Tenant to MaintenanceRequest relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "SUBMITTED"
 
 
-class HasReview(RelationshipModel):
+class HasReview(Relationship):
     """Tenant to Review relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "HAS_REVIEW"
 
 
-class HasMaintenance(RelationshipModel):
+class HasMaintenance(Relationship):
     """Unit to MaintenanceRequest relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "HAS_MAINTENANCE"
 
 
-class AssignedTo(RelationshipModel):
+class AssignedTo(Relationship):
     """Task/Maintenance to Agent relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "ASSIGNED_TO"
 
 
-class ReportsTo(RelationshipModel):
+class ReportsTo(Relationship):
     """Staff reporting relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "REPORTS_TO"
 
 
-class CollaboratesWith(RelationshipModel):
+class CollaboratesWith(Relationship):
     """Staff collaboration relationship"""
 
-    direction: str = "OUT"
     relation_type: str = "COLLABORATES_WITH"
     collaboration_type: str = Field(description="Type of collaboration")
-    project: Optional[str] = Field(None, description="Project name")
-    since: datetime = Field(default_factory=datetime.utcnow, description="Collaboration start")
+    project: str | None = Field(default=None, description="Project name")
+    since: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), description="Collaboration start")

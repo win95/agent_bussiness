@@ -13,17 +13,15 @@ from datetime import datetime
 import json
 
 from httpx import AsyncClient
-from neo4j import GraphDatabase
-import redis
 
 # Test configuration
 TEST_CONFIG = {
     "base_url": "http://localhost:8000",
     "admin_api_key": "test-admin-key-12345",
     "timeout": 30,
-    "neo4j_uri": "bolt://localhost:7687",
-    "neo4j_user": "neo4j",
-    "neo4j_password": "test-password",
+    "falkordb_host": "localhost",
+    "falkordb_port": 6379,
+    "falkordb_database": "test_hotel_ai",
     "redis_url": "redis://localhost:6379/0"
 }
 
@@ -36,36 +34,33 @@ def event_loop():
 
 @pytest.fixture(scope="session")
 async def test_database():
-    """Test database fixture with temporary Neo4j database"""
-    # Create temporary database name
+    """Test database fixture - uses FalkorDB or in-memory fallback"""
     test_db_name = f"test_hotel_ai_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}"
     
-    # Connect to Neo4j
-    driver = GraphDatabase.driver(
-        TEST_CONFIG["neo4j_uri"],
-        auth=(TEST_CONFIG["neo4j_user"], TEST_CONFIG["neo4j_password"])
-    )
-    
-    session = driver.session()
-    
+    # Try to connect to FalkorDB, otherwise use mock
     try:
-        # Create test database
-        session.run(f"CREATE DATABASE {test_db_name}")
-        session.run(f"USE {test_db_name}")
+        import falkordb
+        client = falkordb.Client(
+            host=TEST_CONFIG["falkordb_host"],
+            port=TEST_CONFIG["falkordb_port"]
+        )
+        graph = client.graph(test_db_name)
         
         yield {
-            "session": session,
-            "driver": driver,
-            "database_name": test_db_name
+            "client": client,
+            "graph": graph,
+            "database_name": test_db_name,
+            "type": "falkordb"
         }
-    finally:
-        # Cleanup
-        try:
-            session.run(f"DROP DATABASE IF EXISTS {test_db_name}")
-        except Exception:
-            pass
-        session.close()
-        driver.close()
+    except Exception as e:
+        # Fallback to mock
+        yield {
+            "client": None,
+            "graph": None,
+            "database_name": test_db_name,
+            "type": "mock",
+            "error": str(e)
+        }
 
 @pytest.fixture(scope="session")
 async def test_redis():
@@ -109,13 +104,17 @@ async def mock_services():
         async def stop(self):
             pass
     
-    # Mock neo4j manager
-    class MockNeo4jManager:
+    # Mock FalkorDB manager (sync queries like FalkorDB)
+    class MockFalkorDBManager:
         def __init__(self):
             self.data = {}
+            self.graph = MockGraph()
         
-        async def get_session(self):
-            return MockSession()
+        def get_graph(self):
+            return self.graph
+        
+        def execute_query_sync(self, query, params=None):
+            return []
         
         async def initialize(self):
             pass
@@ -123,39 +122,46 @@ async def mock_services():
         async def close(self):
             pass
     
-    # Mock session
-    class MockSession:
+    # Mock FalkorDB Graph (sync queries)
+    class MockGraph:
         def __init__(self):
             self.queries = []
+            self.data = {}
         
-        async def run(self, query, **kwargs):
+        def query(self, query_str, params=None):
             self.queries.append({
-                "query": query,
-                "params": kwargs,
+                "query": query_str,
+                "params": params or {},
                 "timestamp": datetime.utcnow()
             })
-            # Return mock data
-            return MockResult()
-        
-        async def __aenter__(self):
-            return self
-        
-        async def __aexit__(self, exc_type, exc_val, exc_tb):
-            pass
+            return [MockResultRecord({"id": "test-agent-123", "name": "Test Agent"})]
     
-    class MockResult:
-        def __init__(self):
-            self.data = {"id": "test-agent-123", "name": "Test Agent"}
+    class MockResultRecord:
+        def __init__(self, data):
+            self._data = data
         
-        async def single(self):
-            return {"data": self.data}
+        def __getitem__(self, key):
+            return self._data.get(key)
         
-        def __aiter__(self):
-            return iter([self])
+        def __iter__(self):
+            return iter(self._data.keys())
+        
+        def keys(self):
+            return self._data.keys()
+        
+        def values(self):
+            return self._data.values()
+        
+        def items(self):
+            return self._data.items()
+        
+        def get(self, key, default=None):
+            return self._data.get(key, default)
     
     return {
         "event_bus": MockEventBus(),
-        "neo4j_manager": MockNeo4jManager()
+        "falkordb_manager": MockFalkorDBManager(),
+        "neo4j_manager": MockFalkorDBManager()  # Backward compatibility alias
     }
 
 @pytest.fixture
@@ -332,7 +338,9 @@ def temp_config_file():
     config = {
         "ENVIRONMENT": "testing",
         "DEBUG": "true",
-        "DATABASE_URL": "bolt://localhost:7687",
+        "FALKORDB_HOST": "localhost",
+        "FALKORDB_PORT": 6379,
+        "FALKORDB_DATABASE": "test_hotel_ai",
         "REDIS_URL": "redis://localhost:6379/0",
         "ADMIN_API_KEY": "test-admin-key-12345",
         "LOG_LEVEL": "DEBUG"

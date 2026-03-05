@@ -66,55 +66,19 @@ except ImportError as e:
     print(f"⚠️ Unified agent manager not available: {e}")
 
 # Graphiti (RAG) disabled as not needed for current use case
-# from shared.graphiti_manager import graphiti_manager
-# from core.graphiti_cache import graphiti_cache
-
-# Create mock graphiti manager for compatibility
-class MockGraphitiManager:
-    """Mock Graphiti Manager for compatibility"""
-    def __init__(self):
-        self.available = False
-    
-    async def initialize(self):
-        pass
-    
-    def __getattr__(self, name):
-        if name == 'available':
-            return self.available
-        return None
-
-graphiti_manager = MockGraphitiManager()
-graphiti_cache = None
-
-# Mock hybrid graph service for compatibility
-class MockHybridGraphService:
-    """Mock hybrid graph service"""
-    async def initialize(self):
-        pass
-
-hybrid_graph_service = MockHybridGraphService()
 
 try:
-    from core.neo4j_ogm import neo4j_ogm_manager
+    from core.falkordb_ogm import falkordb_manager as neo4j_ogm_manager
 except ImportError:
     neo4j_ogm_manager = None
 
-try:
-    # from core.graphiti_cache import graphiti_cache
-    # from core.neo4j_ogm import neo4j_ogm_manager
-    # from core.hybrid_graph_service import hybrid_graph_service
-    # from core.graphiti_index_manager import GraphitiIndexManager
-    # from core.graphiti_monitoring import graphiti_monitor
-
-    MANAGERS_AVAILABLE = True
-except ImportError as e:
-    MANAGERS_AVAILABLE = False
-    graphiti_cache = None
-    neo4j_ogm_manager = None
-    hybrid_graph_service = None
-    GraphitiIndexManager = None
-    graphiti_monitor = None
-    print(f"⚠️ Core managers not available: {e}")
+# Legacy compatibility - set to None since Graphiti is disabled
+graphiti_cache = None
+hybrid_graph_service = None
+graphiti_manager = None
+GraphitiIndexManager = None
+graphiti_monitor = None
+MANAGERS_AVAILABLE = neo4j_ogm_manager is not None
 
 # Templates and integrations
 from templates.loader import TemplateLoader

@@ -24,11 +24,18 @@ class Settings(BaseSettings):
         default="development", description="Environment type"
     )
 
-    # Neo4j Graph Database Configuration
-    NEO4J_URI: str = Field(default="bolt://localhost:7687", description="Neo4j connection URI for graph database")
-    NEO4J_USERNAME: str = Field(default="neo4j", description="Neo4j username")
-    NEO4J_PASSWORD: str = Field(default="hotel_ai_password_2024", description="Neo4j password")
-    NEO4J_DATABASE: str = Field(default="neo4j", description="Neo4j database name")
+    # Neo4j Graph Database Configuration (DEPRECATED - use FalkorDB)
+    # NEO4J_URI: str = Field(default="bolt://localhost:7687", description="Neo4j connection URI")
+    # NEO4J_USERNAME: str = Field(default="neo4j", description="Neo4j username")
+    # NEO4J_PASSWORD: str = Field(default="hotel_ai_password_2024", description="Neo4j password")
+    # NEO4J_DATABASE: str = Field(default="neo4j", description="Neo4j database name")
+
+    # FalkorDB Graph Database Configuration (replaces Neo4j)
+    FALKORDB_HOST: str = Field(default="localhost", description="FalkorDB host")
+    FALKORDB_PORT: int = Field(default=6379, description="FalkorDB port (Redis protocol)")
+    FALKORDB_PASSWORD: str = Field(default="", description="FalkorDB password (optional)")
+    FALKORDB_DATABASE: str = Field(default="hotel_ai", description="Graph name in FalkorDB")
+    FALKORDB_USE_SSL: bool = Field(default=False, description="Use SSL connection")
 
     # Redis Configuration
     REDIS_URL: str = Field(default="redis://localhost:6379/0", description="Redis connection URL")
@@ -205,9 +212,9 @@ setup_logging()
 # Global function for compatibility
 def get_current_timestamp() -> str:
     """Get current timestamp as ISO string."""
-    from datetime import datetime
+    from datetime import datetime, timezone
 
-    return datetime.utcnow().isoformat()
+    return datetime.now(timezone.utc).isoformat()
 
 
 # Legacy compatibility

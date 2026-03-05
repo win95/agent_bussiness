@@ -8,7 +8,7 @@ import json
 import asyncio
 import logging
 from typing import Dict, List, Set, Optional, Any
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from fastapi import WebSocket
 
 logger = logging.getLogger(__name__)
@@ -30,8 +30,8 @@ class ConnectionInfo:
         self.role = role
         self.agent_id = agent_id
         self.groups = groups or []
-        self.connected_at = datetime.utcnow()
-        self.last_ping = datetime.utcnow()
+        self.connected_at = datetime.now(timezone.utc)
+        self.last_ping = datetime.now(timezone.utc)
 
 
 class WebSocketManager:
@@ -242,7 +242,7 @@ class WebSocketManager:
         Returns:
             Number of connections that received ping
         """
-        ping_message = {"type": "ping", "timestamp": datetime.utcnow().isoformat()}
+        ping_message = {"type": "ping", "timestamp": datetime.now(timezone.utc).isoformat()}
         sent_count = 0
 
         async with self._lock:
@@ -251,7 +251,7 @@ class WebSocketManager:
         for api_key, connection_info in connections:
             try:
                 await connection_info.websocket.send_text(json.dumps(ping_message))
-                connection_info.last_ping = datetime.utcnow()
+                connection_info.last_ping = datetime.now(timezone.utc)
                 sent_count += 1
             except Exception as e:
                 logger.error(f"Failed to ping {api_key}: {e}")
@@ -283,7 +283,7 @@ class WebSocketManager:
                 "group_connections": group_connections,
                 "external_connections": external_connections,
                 "group_stats": group_stats,
-                "timestamp": datetime.utcnow().isoformat(),
+                "timestamp": datetime.now(timezone.utc).isoformat(),
             }
 
     async def _cleanup_connections(self):
@@ -295,7 +295,7 @@ class WebSocketManager:
             try:
                 await asyncio.sleep(60)
 
-                current_time = datetime.utcnow()
+                current_time = datetime.now(timezone.utc)
                 timeout = timedelta(minutes=5)  # 5 minute timeout
 
                 async with self._lock:

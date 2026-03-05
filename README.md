@@ -6,12 +6,19 @@ A comprehensive AI-powered hotel management system built with FastAPI, LangGraph
 
 ## Overview
 
-The Hotel AI System has been completely refactored to remove ERP dependencies and implement a streamlined, graph-based architecture. The system now uses:
+The Hotel AI System has been refactored to use FalkorDB (a high-performance, OpenCypher-compatible graph database built on Redis) instead of Neo4j. The system now uses:
 
-- **Neo4j Graph Database**: Central data store with OGM (Object-Graph Mapper)
-- **Agent Management**: UUID-based agent lifecycle management with event-driven architecture
+- **FalkorDB Graph Database**: OpenCypher-compatible graph store built on Redis
+- **Agent Management**: UUID-based agent lifecycle management with fallback to in-memory simulation
 - **Dynamic Workflows**: LangGraph-powered workflow orchestration for hotel operations
-- **Real-time Processing**: Async operations with Redis caching and pub/sub messaging
+- **Real-time Processing**: Async operations with Redis caching (when available)
+- **Graceful Degradation**: Fallback managers provide mock functionality when primary services unavailable
+
+### Why FalkorDB?
+- **Lower latency**: Built on Redis protocol, significantly faster for many workloads
+- **Memory efficient**: More efficient memory usage than Neo4j  
+- **OpenCypher compatible**: Most Cypher queries work with minimal changes
+- **Simpler deployment**: Single container, no JVM dependencies
 
 ---
 
@@ -22,20 +29,19 @@ The Hotel AI System has been completely refactored to remove ERP dependencies an
 ┌─────────────────────────────────────────────────────────────┐
 │                 FastAPI Application Layer                    │
 ├─────────────────────────────────────────────────────────────┤
-│  API Routes  │  Workflows  │  Agent Manager  │  Admin       │
+│  API Routes  │  Workflows  │  Unified Agent Manager  │     │
 ├─────────────────────────────────────────────────────────────┤
-│        Hybrid Graph Service (Neo4j + OGM)                  │
+│        FalkorDB Manager (OpenCypher + Fallback)            │
 ├─────────────────────────────────────────────────────────────┤
-│              Neo4j Graph Database                          │
-│     • Agent Nodes    • Task Relationships                  │
-│     • Group Nodes    • Permission Edges                    │
+│    FalkorDB (Redis-based)    │    In-Memory Fallback      │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 ### Key Features
 - **Intelligent Agents**: AI-powered agents with capabilities and permissions
 - **Dynamic Workflows**: Automated hotel operation workflows (reservations, check-in/out, etc.)
-- **Graph Database**: Neo4j with OGM for complex relationship queries
+- **Graph Database**: Neo4j for complex relationship queries (optional)
+- **Graceful Degradation**: Fallback to in-memory simulation when DB unavailable
 - **Performance**: Redis caching, connection pooling, and query optimization
 - **Security**: JWT authentication, role-based access control
 - **Monitoring**: Real-time system health and performance metrics
@@ -82,7 +88,6 @@ curl http://localhost:8000/health/neo4j
 ### Core Documentation
 - **[Agent Development Guide](docs/AGENTS.md)**: Complete agent system overview and development
 - **[Agent Architecture](docs/AGENT_ARCHITECTURE.md)**: Detailed system architecture and component documentation
-- **[Database Schema](docs/DATABASE_SCHEMA.md)**: Neo4j graph schema and migration information
 - **[Docker Setup](docs/DOCKER_SETUP.md)**: Development environment configuration
 - **[Getting Started](docs/GETTING_STARTED.md)**: Quick start guide for new developers
 
@@ -102,15 +107,14 @@ hotel-ai-system/
 │   ├── main.py                    # Application entry point
 │   ├── core/                      # Core services
 │   │   ├── config.py              # Configuration management
-│   │   ├── neo4j_ogm.py           # Neo4j OGM implementation
+│   │   ├── neo4j_ogm.py          # Neo4j OGM implementation
 │   │   ├── redis_manager.py       # Redis caching
 │   │   ├── event_bus.py           # Event-driven architecture
-│   │   ├── admin_auth.py          # Admin authentication
 │   │   ├── advanced_admin_auth.py # JWT authentication
 │   │   ├── admin_config_manager.py# Configuration management
 │   │   └── admin_monitoring.py    # System monitoring
 │   ├── agents/                    # Agent management system
-│   │   ├── unified_agent_manager.py
+│   │   ├── unified_agent_manager.py  # Unified agent manager
 │   │   ├── admin_agent_controller.py
 │   │   └── admin_initializer.py
 │   ├── workflows/                 # LangGraph workflow definitions

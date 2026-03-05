@@ -1,188 +1,171 @@
 """
-Node Models for pyneo4j-ogm
-Pydantic-based node definitions with indexes and constraints
+Node Models for FalkorDB
+Pydantic-based node definitions compatible with FalkorDB/OpenCypher
 """
 
-from datetime import datetime
-from typing import List, Optional, Dict, Any
-from pyneo4j_ogm import NodeModel
-from pydantic import Field
+from datetime import datetime, timezone
+from typing import Any
+from pydantic import BaseModel, Field
 
 
-class Agent(NodeModel):
+class Agent(BaseModel):
     """Base Agent node model"""
 
-    id: str = Field(index=True, unique=True, description="Unique agent identifier")
-    name: Optional[str] = Field(None, description="Agent display name")
-    status: str = Field(index=True, description="Agent status: ready, busy, offline")
-    group_names: List[str] = Field(default_factory=list, index=True, description="List of group memberships")
-    permissions: List[str] = Field(default_factory=list, description="Agent permissions list")
-    current_task_id: Optional[str] = Field(None, index=True, description="Currently assigned task ID")
-    last_active_at: Optional[datetime] = Field(None, index=True, description="Last activity timestamp")
-    created_at: datetime = Field(default_factory=datetime.utcnow, description="Creation timestamp")
-    updated_at: datetime = Field(default_factory=datetime.utcnow, description="Last update timestamp")
+    id: str = Field(description="Unique agent identifier")
+    name: str | None = Field(default=None, description="Agent display name")
+    status: str = Field(default="ready", description="Agent status: ready, busy, offline")
+    group_names: list[str] = Field(default_factory=list, description="List of group memberships")
+    permissions: list[str] = Field(default_factory=list, description="Agent permissions list")
+    current_task_id: str | None = Field(default=None, description="Currently assigned task ID")
+    last_active_at: datetime | None = Field(default=None, description="Last activity timestamp")
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), description="Creation timestamp")
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc), description="Last update timestamp")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="Additional metadata")
 
-    class Meta:
-        label = "Agent"
-        indexes = [
-            ("status", "group_names"),  # Composite index for common queries
-            ("last_active_at", "status"),  # For finding recently active agents
-        ]
+    class Config:
+        from_attributes = True
 
 
-class StaffAgent(NodeModel):
+class StaffAgent(BaseModel):
     """Staff Agent node model with hotel-specific attributes"""
 
-    ontology_id: str = Field(index=True, unique=True, description="Ontology identifier")
-    staff_reference: Dict[str, Any] = Field(default_factory=dict, description="Staff reference data")
-    personal_info: Dict[str, Any] = Field(default_factory=dict, description="Personal information")
-    status: str = Field(index=True, default="offline", description="Staff status")
-    authority_level: str = Field(index=True, description="Staff authority level")
-    last_active_at: Optional[datetime] = Field(None, index=True, description="Last activity")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
-    performance_metrics: Dict[str, Any] = Field(default_factory=dict, description="Performance data")
+    ontology_id: str = Field(description="Ontology identifier")
+    staff_reference: dict[str, Any] = Field(default_factory=dict, description="Staff reference data")
+    personal_info: dict[str, Any] = Field(default_factory=dict, description="Personal information")
+    status: str = Field(default="offline", description="Staff status")
+    authority_level: str = Field(description="Staff authority level")
+    last_active_at: datetime | None = Field(default=None, description="Last activity")
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    performance_metrics: dict[str, Any] = Field(default_factory=dict, description="Performance data")
 
-    class Meta:
-        label = "StaffAgent"
-        indexes = [
-            ("status", "authority_level"),
-            ("last_active_at",),
-        ]
+    class Config:
+        from_attributes = True
 
 
-class User(NodeModel):
+class User(BaseModel):
     """User node model"""
 
-    user_id: str = Field(index=True, unique=True, description="Unique user identifier")
-    username: str = Field(index=True, description="Username for login")
-    email: Optional[str] = Field(None, index=True, description="User email")
-    full_name: Optional[str] = Field(None, description="User full name")
-    status: str = Field(default="active", index=True, description="User status")
-    last_login_at: Optional[datetime] = Field(None, index=True, description="Last login")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    user_id: str = Field(description="Unique user identifier")
+    username: str = Field(description="Username for login")
+    email: str | None = Field(default=None, description="User email")
+    full_name: str | None = Field(default=None, description="User full name")
+    status: str = Field(default="active", description="User status")
+    last_login_at: datetime | None = Field(default=None, description="Last login")
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-    class Meta:
-        label = "User"
+    class Config:
+        from_attributes = True
 
 
-class Group(NodeModel):
+class Group(BaseModel):
     """Group node model for agent organization"""
 
-    name: str = Field(index=True, unique=True, description="Group name")
-    description: Optional[str] = Field(None, description="Group description")
-    permissions: List[str] = Field(default_factory=list, description="Group permissions")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    name: str = Field(description="Group name")
+    description: str | None = Field(default=None, description="Group description")
+    permissions: list[str] = Field(default_factory=list, description="Group permissions")
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-    class Meta:
-        label = "Group"
+    class Config:
+        from_attributes = True
 
 
-class Department(NodeModel):
+class Department(BaseModel):
     """Department node model for hotel organization"""
 
-    code: str = Field(index=True, unique=True, description="Department code")
-    name: str = Field(index=True, description="Department name")
-    description: Optional[str] = Field(None, description="Department description")
-    department_type: str = Field(index=True, description="Department type")
-    status: str = Field(default="active", index=True, description="Department status")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    code: str = Field(description="Department code")
+    name: str = Field(description="Department name")
+    description: str | None = Field(default=None, description="Department description")
+    department_type: str = Field(description="Department type")
+    status: str = Field(default="active", description="Department status")
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-    class Meta:
-        label = "Department"
+    class Config:
+        from_attributes = True
 
 
-class Skill(NodeModel):
+class Skill(BaseModel):
     """Skill node model for staff capabilities"""
 
-    name: str = Field(index=True, unique=True, description="Skill name")
-    category: Optional[str] = Field(index=True, description="Skill category")
-    description: Optional[str] = Field(None, description="Skill description")
-    proficiency_levels: List[str] = Field(default_factory=list, description="Available proficiency levels")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    name: str = Field(description="Skill name")
+    category: str | None = Field(default=None, description="Skill category")
+    description: str | None = Field(default=None, description="Skill description")
+    proficiency_levels: list[str] = Field(default_factory=list, description="Available proficiency levels")
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-    class Meta:
-        label = "Skill"
+    class Config:
+        from_attributes = True
 
 
-class Team(NodeModel):
+class Team(BaseModel):
     """Team node model for collaborative work groups"""
 
-    name: str = Field(index=True, unique=True, description="Team name")
-    description: Optional[str] = Field(None, description="Team description")
-    team_type: str = Field(index=True, description="Team type")
-    status: str = Field(default="active", index=True, description="Team status")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    name: str = Field(description="Team name")
+    description: str | None = Field(default=None, description="Team description")
+    team_type: str = Field(description="Team type")
+    status: str = Field(default="active", description="Team status")
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-    class Meta:
-        label = "Team"
+    class Config:
+        from_attributes = True
 
 
-# Additional node models for complex workflows
-class Thread(NodeModel):
+class Thread(BaseModel):
     """Thread node for LangGraph workflow persistence"""
 
-    thread_id: str = Field(index=True, unique=True, description="Thread identifier")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    thread_id: str = Field(description="Thread identifier")
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-    class Meta:
-        label = "Thread"
+    class Config:
+        from_attributes = True
 
 
-class Checkpoint(NodeModel):
+class Checkpoint(BaseModel):
     """Checkpoint node for workflow state management"""
 
-    id: str = Field(index=True, unique=True, description="Checkpoint ID")
-    thread_id: str = Field(index=True, description="Associated thread ID")
-    checkpoint_ns: str = Field(index=True, description="Checkpoint namespace")
-    step: int = Field(index=True, description="Workflow step number")
-    checkpoint_data: Dict[str, Any] = Field(default_factory=dict, description="Checkpoint data")
-    metadata: Dict[str, Any] = Field(default_factory=dict, description="Checkpoint metadata")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    id: str = Field(description="Checkpoint ID")
+    thread_id: str = Field(description="Associated thread ID")
+    checkpoint_ns: str = Field(description="Checkpoint namespace")
+    step: int = Field(description="Workflow step number")
+    checkpoint_data: dict[str, Any] = Field(default_factory=dict, description="Checkpoint data")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="Checkpoint metadata")
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-    class Meta:
-        label = "Checkpoint"
-        indexes = [
-            ("thread_id", "checkpoint_ns"),
-            ("thread_id", "created_at"),
-        ]
+    class Config:
+        from_attributes = True
 
 
-class Property(NodeModel):
+class Property(BaseModel):
     """Property node for multi-property hotel management"""
 
-    id: str = Field(index=True, unique=True, description="Property ID")
-    name: str = Field(index=True, description="Property name")
-    property_type: str = Field(index=True, description="Property type: hotel, apartment, extended_stay")
-    status: str = Field(default="active", index=True, description="Property status")
-    address: Dict[str, Any] = Field(default_factory=dict, description="Property address")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    id: str = Field(description="Property ID")
+    name: str = Field(description="Property name")
+    property_type: str = Field(description="Property type: hotel, apartment, extended_stay")
+    status: str = Field(default="active", description="Property status")
+    address: dict[str, Any] = Field(default_factory=dict, description="Property address")
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-    class Meta:
-        label = "Property"
+    class Config:
+        from_attributes = True
 
 
-class Unit(NodeModel):
+class Unit(BaseModel):
     """Unit node for apartment/hotel room management"""
 
-    id: str = Field(index=True, unique=True, description="Unit ID")
-    property_id: str = Field(index=True, description="Parent property ID")
-    unit_number: str = Field(index=True, description="Unit number")
-    unit_type: str = Field(index=True, description="Unit type")
-    status: str = Field(default="available", index=True, description="Unit status")
+    id: str = Field(description="Unit ID")
+    property_id: str = Field(description="Parent property ID")
+    unit_number: str = Field(description="Unit number")
+    unit_type: str = Field(description="Unit type")
+    status: str = Field(default="available", description="Unit status")
     capacity: int = Field(description="Unit capacity")
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-    class Meta:
-        label = "Unit"
-        indexes = [
-            ("property_id", "status"),
-            ("property_id", "unit_type"),
-        ]
+    class Config:
+        from_attributes = True

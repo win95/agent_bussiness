@@ -2,52 +2,44 @@
 
 ## Overview
 
-The Hotel AI System features a Neo4j-based agent management system with event-driven architecture. The system has been refactored from ERP-dependent models to a streamlined OGM (Object-Graph Mapper) approach with UUID-based agent identification.
+The Hotel AI System features an agent management system with graceful degradation. The system uses FalkorDB (OpenCypher-compatible graph database built on Redis) with automatic fallback to in-memory simulation when the database is unavailable.
 
 ---
 
 ## Core Components
 
-### AgentManager (`agents/agent_manager.py`)
-The primary interface for agent lifecycle management, providing operations for:
+### UnifiedAgentManager (`agents/unified_agent_manager.py`)
+The primary interface for agent lifecycle management, providing intelligent backend selection:
 - Agent creation with simplified parameters (no ERP coupling)
 - Agent status management and transitions
 - Task assignment and completion tracking
 - Agent discovery and filtering by capabilities
-- Event-driven state updates
+- Automatic fallback to in-memory simulation when FalkorDB unavailable
 
 **Key Features:**
 - **UUID-based identification**: Agents identified by internal UUID only
-- **OGM integration**: Uses pyneo4j-ogm for type-safe database operations
-- **Hybrid service layer**: Combines Neo4j and OGM for optimal performance
+- **Graceful degradation**: Falls back to in-memory simulation when DB unavailable
+- **UnifiedFallbackManager**: Provides mock agent operations for development/testing
 - **Event-driven**: Publishes agent lifecycle events
 
-### Hybrid Graph Service (`core/hybrid_graph_service.py`)
-A performance optimization layer that provides:
-- Intelligent query routing between Neo4j and OGM
-- Fallback mechanisms for complex operations
-- Caching and performance monitoring
-- Database health checks and recovery
-
-### Neo4j OGM (`core/neo4j_ogm.py`)
-Object-Graph Mapper providing:
-- Type-safe database operations
-- Automatic schema management
-- Query optimization and indexing
+### FalkorDB Manager (`core/falkordb_ogm.py`)
+FalkorDB manager providing OpenCypher-compatible operations:
+- Connection management via Redis protocol
+- Graph operations with OpenCypher queries
 - Connection pooling and lifecycle management
 
-### Event Bus Integration
-The agent system publishes events for:
-- Agent creation and deletion
-- Status changes (ready → busy → ready)
-- Task assignments and completions
-- Group membership changes
+### UnifiedFallbackManager (`shared/fallback_manager.py`)
+In-memory fallback manager providing mock agent operations:
+- Mock agent storage and retrieval
+- Simulated task assignment
+- Status management simulation
+- Statistics and workload tracking
 
 ---
 
 ## Agent Data Model
 
-### Core Agent Fields (Post-ERP Cleanup)
+### Core Agent Fields
 
 ```python
 class Agent(NodeModel):
@@ -362,32 +354,31 @@ print(f"All agents: {len(all_agents)}, Ready: {len(ready_agents)}")
 
 # Rebuild indexes if needed
 await agent_manager.rebuild_indexes()
-```
-
 ---
 
 ## API Reference
 
 ### Core Methods
-- `create_agent(name, groups, permissions, status)` - Create new agent
+- `create_agent(name, groups, permissions)` - Create new agent
 - `get_agent(agent_id)` - Get agent by UUID
 - `find_ready_agents(group, limit)` - Find available agents
 - `assign_agent_to_task(agent_id, task_id)` - Assign task
-- `complete_agent_task(agent_id, performance_data)` - Complete task
 - `update_agent_status(agent_id, status)` - Update status
-- `get_agent_status_distribution()` - Get status statistics
+- `get_agent_statistics()` - Get status statistics
+- `get_agent_workload()` - Get workload distribution
 - `health_check()` - Verify system health
 
 ### Convenience Functions
 ```python
-from agents.agent_manager import (
+from agents.unified_agent_manager import (
+    unified_agent_manager,
     create_agent, get_agent, find_ready_agents,
-    assign_agent_to_task, complete_agent_task
+    assign_agent_to_task, update_agent_status
 )
 ```
 
 ---
 
-**Last Updated**: December 2025
-**Version**: 2.0 (Post-ERP Architecture)
-**Dependencies**: pyneo4j-ogm, Neo4j, Redis
+**Last Updated**: March 2026
+**Version**: 3.0 (FalkorDB Migration)
+**Dependencies**: FalkorDB, Redis (optional)

@@ -1,15 +1,15 @@
 # app/agents/admin_initializer.py
 """
-Admin Agent Initializer - Creates default admin agents on system startup
-Bootstrap system with default admin agent that has full permissions and skills
+Admin Agent Initializer - Checks/creates admin agents on demand
+No automatic seeding - creates admin when needed
 """
 
 import logging
 from typing import Dict, Any, Optional
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from agents.admin_agent_controller import admin_agent_controller
-from core.neo4j_ogm import neo4j_ogm_manager as neo4j_manager
+from core.falkordb_ogm import falkordb_manager
 
 logger = logging.getLogger(__name__)
 
@@ -22,7 +22,7 @@ class AdminInitializer:
 
     def __init__(self):
         self.admin_controller = admin_agent_controller
-        self.neo4j_manager = neo4j_manager
+        self.db_manager = falkordb_manager
 
     async def initialize_admin_system(self) -> Dict[str, Any]:
         """
@@ -162,7 +162,7 @@ class AdminInitializer:
                 "admin_count": len(admin_agents),
                 "admin_agents": admin_details,
                 "requires_initialization": False,
-                "last_checked": datetime.utcnow().isoformat(),
+                "last_checked": datetime.now(timezone.utc).isoformat(),
                 "message": f"Admin system initialized with {len(admin_agents)} admin agents"
             }
 
@@ -182,24 +182,28 @@ class AdminInitializer:
     async def _get_existing_admin_agents(self) -> list:
         """Get existing admin agents from database"""
         try:
-            async with self.neo4j_manager.get_session() as session:
-                result = await session.run("""
-                    MATCH (a:Agent)
-                    WHERE a.metadata CONTAINS 'agent_type'
-                    AND a.metadata.agent_type = 'admin'
-                    RETURN a.id as id, a.name as name, a.metadata as metadata
-                    ORDER BY a.created_at ASC
-                """)
-                
-                admin_agents = []
-                async for record in result:
-                    admin_agents.append({
-                        "id": record["id"],
-                        "name": record["name"],
-                        "metadata": record["metadata"] or {}
-                    })
-                
-                return admin_agents
+            graph = falkordb_manager.get_graph()
+            if graph is None:
+                logger.warning("FalkorDB not initialized")
+                return []
+
+            result = graph.query("""
+                MATCH (a:Agent)
+                WHERE a.metadata CONTAINS 'agent_type'
+                AND a.metadata.agent_type = 'admin'
+                RETURN a.id as id, a.name as name, a.metadata as metadata
+                ORDER BY a.created_at ASC
+            """)
+            
+            admin_agents = []
+            for record in result:
+                admin_agents.append({
+                    "id": record["id"],
+                    "name": record["name"],
+                    "metadata": record["metadata"] or {}
+                })
+            
+            return admin_agents
 
         except Exception as e:
             logger.error(f"Failed to get existing admin agents: {e}")
@@ -242,7 +246,7 @@ class AdminInitializer:
                     "access_level": "super_admin",
                     "emergency_override": True,
                     "system_config_access": True,
-                    "expires_at": (datetime.utcnow() + datetime.timedelta(days=7)).isoformat(),
+                    "expires_at": (datetime.now(timezone.utc) + timedelta(days=7)).isoformat(),
                     "purpose": "Emergency recovery access"
                 }
             )
@@ -296,7 +300,7 @@ async def get_or_create_admin() -> Dict[str, Any]:
         if admin_agents:
             # Return first existing admin
             admin_id = admin_agents[0]["id"]
-            details = await admin_controller.get_agent_details(admin_id)
+            details = await admin_agent_controller.get_agent_details(admin_id)
             return {
                 "success": True,
                 "action": "existing_admin_used",

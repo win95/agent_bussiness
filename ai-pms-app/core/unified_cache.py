@@ -6,7 +6,7 @@ Consolidates multiple caching patterns into single interface.
 
 import logging
 from typing import Dict, Any, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 
 from ..shared.base_manager import BaseManager
 
@@ -93,8 +93,8 @@ class UnifiedCacheManager(BaseManager):
                     await self._redis_client.setex(key, ttl, json.dumps(value))
                 self.memory_cache[key] = {
                     "value": value,
-                    "expires_at": datetime.utcnow().timestamp() + ttl,
-                    "timestamp": datetime.utcnow().isoformat(),
+                    "expires_at": datetime.now(timezone.utc).timestamp() + ttl,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
                 }
                 self.logger.info(f"Cached key {key} in Redis")
                 return
@@ -104,8 +104,8 @@ class UnifiedCacheManager(BaseManager):
         # Fallback to memory cache
         self.memory_cache[key] = {
             "value": value,
-            "expires_at": datetime.utcnow().timestamp() + ttl,
-            "timestamp": datetime.utcnow().isoformat(),
+            "expires_at": datetime.now(timezone.utc).timestamp() + ttl,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
         }
         self.logger.info(f"Cached key {key} in memory")
 

@@ -9,11 +9,11 @@ Hotel AI is a FastAPI + LangGraph dynamic workflow system for hotel operations. 
 ## Agent Architecture Overview
 
 ### Core Components
-- **UnifiedAgentManager** (`agents/unified_agent_manager.py`): Central agent lifecycle management
+- **UnifiedAgentManager** (`agents/unified_agent_manager.py`): Central agent lifecycle management with fallback support
 - **AdminAgentController** (`agents/admin_agent_controller.py`): Agent CRUD operations and task assignment
 - **AdminInitializer** (`agents/admin_initializer.py`): Agent initialization and setup
-- **HybridGraphService** (`core/hybrid_graph_service.py`): Neo4j + OGM integration layer
-- **Neo4j OGM** (`core/neo4j_ogm.py`): Object-Graph-Mapper for database operations
+- **FalkorDB Manager** (`core/falkordb_ogm.py`): OpenCypher-compatible graph database operations
+- **UnifiedFallbackManager** (`shared/fallback_manager.py`): In-memory fallback when FalkorDB unavailable
 - **EventBus**: Agent state change notifications and task assignment events
 
 ### Admin System Components
@@ -106,47 +106,41 @@ ai-pms-app/
 ├── main.py                      # FastAPI application entry point
 ├── core/
 │   ├── config.py               # Pydantic settings management
-│   ├── security.py             # Authentication utilities
-│   ├── neo4j_ogm.py            # Neo4j OGM implementation
+│   ├── falkordb_ogm.py        # FalkorDB (OpenCypher) manager
 │   ├── redis_manager.py        # Redis caching & pub/sub
 │   ├── event_bus.py            # Event-driven architecture
-│   ├── admin_auth.py           # Basic admin authentication
 │   ├── advanced_admin_auth.py  # JWT authentication
-│   ├── admin_config_manager.py # Configuration management
+│   ├── admin_config_manager.py# Configuration management
 │   ├── admin_monitoring.py     # System monitoring
-│   ├── hybrid_graph_service.py # Neo4j integration layer
-│   ├── api_key_manager.py      # API key management
-│   ├── vault_client.py         # Secrets management
-│   ├── audit.py                # Audit logging
+│   ├── api_key_manager.py     # API key management
+│   ├── audit.py               # Audit logging
 │   ├── websocket_manager.py    # WebSocket connections
-│   ├── graphiti_*.py           # Graphiti (RAG) components
-│   ├── confirmation/           # Confirmation system
-│   └── neo4j_db/               # Neo4j database layer
+│   ├── confirmation/          # Confirmation system
+│   └── neo4j_db/             # Legacy compatibility (imports FalkorDB)
 ├── agents/
-│   ├── unified_agent_manager.py   # Central agent management
-│   ├── admin_agent_controller.py  # Agent CRUD operations
-│   ├── admin_initializer.py       # Agent initialization
+│   ├── unified_agent_manager.py  # Central agent management with fallback
+│   ├── admin_agent_controller.py # Agent CRUD operations
+│   ├── admin_initializer.py      # Agent initialization
 │   └── __init__.py
 ├── workflows/
 │   ├── dynamic/
 │   │   ├── graph.py            # Main LangGraph definition
-│   │   ├── state.py            # TypedDict state definition
-│   │   ├── dispatcher.py       # Request analysis & parallel execution
-│   │   ├── execute_task.py     # Task execution logic
-│   │   ├── nodes.py            # Workflow nodes
-│   │   ├── validate.py         # Input validation
-│   │   └── rules/              # Rule-based workflows
-│   ├── neo4j_checkpointer.py   # LangGraph Neo4j checkpointer
+│   │   ├── state.py           # TypedDict state definition
+│   │   ├── dispatcher.py      # Request analysis & parallel execution
+│   │   ├── execute_task.py    # Task execution logic
+│   │   ├── nodes.py           # Workflow nodes
+│   │   ├── validate.py        # Input validation
+│   │   └── rules/             # Rule-based workflows
+│   ├── neo4j_checkpointer.py  # LangGraph Neo4j checkpointer
 │   └── knowledge_graph_workflow.py
 ├── api/
 │   ├── v1/
 │   │   ├── staff/             # Staff API endpoints
-│   │   └── tools/              # Tools API endpoints
+│   │   └── tools/             # Tools API endpoints
 │   ├── chat/                  # Chat API endpoints
 │   ├── admin/                 # Admin API endpoints
 │   ├── tools/                 # Tools registry
-│   ├── middleware/            # API middleware
-│   └── streaming/             # SSE streaming
+│   └── analytics/             # Analytics endpoints
 ├── models/
 │   ├── domain/
 │   │   ├── agent.py           # Agent domain model
@@ -157,26 +151,19 @@ ai-pms-app/
 │   │   ├── room/              # Room models
 │   │   └── staff/             # Staff models
 │   ├── configuration/         # Configuration models
-│   ├── workflow/              # Workflow models
-│   └── analytics/             # Analytics models
+│   └── workflow/              # Workflow models
 ├── services/
 │   ├── reservations/           # Reservation services
 │   ├── rooms/                 # Room management services
-│   ├── pricing/               # Pricing services
-│   ├── inventory/             # Inventory services
 │   └── base/                  # Base service classes
 ├── repositories/              # Data access layer
-├── shared/                    # Shared utilities
+├── shared/                    # Shared utilities (base_manager, fallback_manager)
 ├── guest/                     # Guest journey & analytics
 ├── saga/                      # Saga pattern implementation
-├── knowledge/                 # Knowledge base
-├── knowledge_graph/           # Knowledge graph utilities
 ├── tests/
 │   ├── integration/           # Integration tests
 │   ├── unit/                  # Unit tests
-│   ├── security/              # Security tests
-│   ├── performance/           # Performance tests
-│   └── chat/                  # Chat tests
+│   └── security/              # Security tests
 └── templates/                 # YAML templates
 ```
 
