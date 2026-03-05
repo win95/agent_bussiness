@@ -1,19 +1,15 @@
-# app/knowledge/__init__.py
+# app/shared/__init__.py
 """
-Knowledge Graph Module for Hotel AI System
-
-This module provides comprehensive knowledge graph functionality using Graphiti
-to replace LLM responses with structured hotel knowledge.
-
-Key Components:
-- GraphitiManager: Core knowledge graph service
-- Extractors: Real-time data source connectors
-- KnowledgeTool: Business tool for knowledge retrieval
+Shared utilities module for Hotel AI System
+Provides base managers, fallback managers, and common utilities.
 """
 
-from .graphiti_manager import GraphitiManager
+from .base_manager import BaseManager, FallbackManager
+from .fallback_manager import UnifiedFallbackManager, unified_fallback_manager
 
-# Global singleton instance for easy import
-graphiti_manager = GraphitiManager()
-
-__all__ = ["GraphitiManager", "graphiti_manager"]
+__all__ = [
+    "BaseManager",
+    "FallbackManager", 
+    "UnifiedFallbackManager",
+    "unified_fallback_manager",
+]

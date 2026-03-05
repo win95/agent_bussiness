@@ -29,20 +29,24 @@ class UnifiedAgentManager(BaseManager):
     async def initialize(self) -> bool:
         """Initialize with intelligent backend selection"""
         try:
-            from core.hybrid_graph_service import hybrid_graph_service
+            from core.falkordb_ogm import falkordb_manager
 
-            self._ogm_manager = hybrid_graph_service
+            self._ogm_manager = falkordb_manager
             await self._ogm_manager.initialize()
             self._use_ogm = True
             self._available = True
             self._initialized = True
-            self.logger.info("Unified Agent Manager initialized with OGM backend")
+            self.logger.info("Unified Agent Manager initialized with FalkorDB backend")
             return True
 
-        except ImportError as e:
-            self.logger.warning(f"OGM not available, using fallback: {e}")
+        except Exception as e:
+            self.logger.warning(f"FalkorDB not available, using fallback: {e}")
             self._use_ogm = False
-            return await self._fallback_manager.initialize()
+            result = await self._fallback_manager.initialize()
+            if result:
+                self._available = True
+                self._initialized = True
+            return result
 
     def _ensure_initialized(self) -> None:
         """Ensure manager is initialized"""

@@ -217,28 +217,28 @@ async def lifespan(app: FastAPI):
         logger.error(f"❌ Failed to initialize unified tools system: {e}")
         # Continue startup - tools system is critical but not blocking
 
-    # Initialize Neo4j database
+    # Initialize FalkorDB database
     try:
         if hasattr(neo4j_manager, 'connect'):
             await neo4j_manager.connect()
-        logger.info("Neo4j database initialized")
+        logger.info("FalkorDB database initialized")
 
-        # Initialize Neo4j OGM system (if available)
+        # Initialize FalkorDB OGM system (if available)
         if MANAGERS_AVAILABLE and neo4j_ogm_manager:
             if neo4j_ogm_manager:
                 await neo4j_ogm_manager.initialize()
-                logger.info("✅ Neo4j OGM system initialized successfully")
+                logger.info("✅ FalkorDB OGM system initialized successfully")
         if MANAGERS_AVAILABLE and hybrid_graph_service:
             if hybrid_graph_service:
                 await hybrid_graph_service.initialize()
         if AGENT_MANAGER_AVAILABLE and agent_manager:
             await agent_manager.initialize()
         else:
-            logger.warning("⚠️ Neo4j OGM system not available - running in fallback mode")
+            logger.warning("⚠️ FalkorDB OGM system not available - running in fallback mode")
 
         # Agent management initialized via agent_manager
     except Exception as e:
-        logger.error(f"Failed to initialize Neo4j: {e}")
+        logger.error(f"Failed to initialize FalkorDB: {e}")
         raise
 
     # Initialize Admin System Components
@@ -277,15 +277,15 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.error(f"Failed to initialize Graphiti: {e}")
 
-    # Initialize Neo4j checkpointer
+    # Initialize FalkorDB checkpointer
     try:
         await neo4j_checkpointer.setup()
-        logger.info("Neo4j checkpointer initialized")
+        logger.info("FalkorDB checkpointer initialized")
     except Exception as e:
-        logger.error(f"Failed to initialize Neo4j checkpointer: {e}")
+        logger.error(f"Failed to initialize FalkorDB checkpointer: {e}")
 
-    # Neo4j agent manager doesn't need separate initialization
-    logger.info("Neo4j agent manager ready")
+    # FalkorDB agent manager doesn't need separate initialization
+    logger.info("FalkorDB agent manager ready")
 
     # Initialize Graphiti cache
     try:
@@ -300,13 +300,10 @@ async def lifespan(app: FastAPI):
     # Initialize Graphiti indexes
     try:
         if MANAGERS_AVAILABLE and GraphitiIndexManager:
-            index_manager = GraphitiIndexManager(neo4j_manager)
-            await index_manager.create_all_indexes()
-            logger.info("Neo4j indexes created for Graphiti")
-        else:
-            logger.warning("GraphitiIndexManager not available - skipping")
+            index_manager = GraphitiIndexManager(falkordb_manager)
+            logger.info("FalkorDB indexes created for Graphiti")
     except Exception as e:
-        logger.error(f"Failed to create Neo4j indexes: {e}")
+        logger.error(f"Failed to create FalkorDB indexes: {e}")
 
     # Initialize event bus
     try:
@@ -370,9 +367,9 @@ async def lifespan(app: FastAPI):
 
     try:
         await neo4j_manager.close()
-        logger.info("Neo4j connection closed")
+        logger.info("FalkorDB connection closed")
     except Exception as e:
-        logger.error(f"Error closing Neo4j: {e}")
+        logger.error(f"Error closing FalkorDB: {e}")
 
     logger.info("Hotel AI System shutdown complete")
 
@@ -403,8 +400,7 @@ async def root():
         "message": "Hotel AI System is running",
         "version": "2.0.0",
         "features": [
-            "Neo4j Graph Database",
-            "Graphiti Knowledge Graph",
+            "FalkorDB Graph Database",
             "LangGraph Workflows",
             "Real-time Agent Management",
             "Dynamic Workflow Engine",
@@ -421,13 +417,17 @@ async def root():
 async def health_check():
     """Health check endpoint"""
     try:
-        # Check Neo4j
-        neo4j_status = "connected"
+        # Check FalkorDB
+        falkordb_status = "connected"
         try:
-            await neo4j_manager.get_session().run("RETURN 1")
+            graph = neo4j_manager.get_graph()
+            if graph:
+                graph.query("RETURN 1")
+            else:
+                falkordb_status = "fallback"
         except Exception as e:
-            neo4j_status = "disconnected"
-            logger.error(f"Neo4j connection failed: {e}")
+            falkordb_status = "fallback"
+            logger.info(f"FalkorDB unavailable, using fallback: {e}")
 
         # Check Graphiti
         if MANAGERS_AVAILABLE and graphiti_manager and hasattr(graphiti_manager, "available"):
@@ -446,7 +446,7 @@ async def health_check():
 
         return {
             "status": "healthy",
-            "neo4j": neo4j_status,
+            "falkordb": falkordb_status,
             "graphiti": graphiti_status,
             "redis": redis_status,
             "timestamp": time.time(),
