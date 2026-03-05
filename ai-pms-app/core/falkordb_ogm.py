@@ -29,8 +29,8 @@ class FalkorDBManager:
     Drop-in replacement for Neo4jOGMManager interface.
     """
 
-    _client: falkordb.Client | None
-    _graph: falkordb.Graph | None
+    _client: "falkordb.FalkorDB" | None
+    _graph: "falkordb.Graph" | None
     _initialized: bool
 
     def __init__(self) -> None:
@@ -48,11 +48,10 @@ class FalkorDBManager:
             return False
 
         try:
-            self._client = falkordb.Client(
+            self._client = falkordb.FalkorDB(
                 host=settings.FALKORDB_HOST,
                 port=settings.FALKORDB_PORT,
                 password=settings.FALKORDB_PASSWORD or None,
-                ssl=settings.FALKORDB_USE_SSL,
             )
             self._graph = self._client.graph(settings.FALKORDB_DATABASE)
             self._initialized = True
@@ -66,7 +65,7 @@ class FalkorDBManager:
             return False
 
     @property
-    def client(self) -> falkordb.Client | None:
+    def client(self) -> "falkordb.FalkorDB" | None:
         """Get FalkorDB client"""
         return self._client
 

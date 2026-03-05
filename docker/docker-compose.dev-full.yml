@@ -1,0 +1,135 @@
+version: '3.8'
+
+# =============================================================================
+# Hotel AI PMS - Docker Compose for Development
+# =============================================================================
+# Usage:
+#   docker-compose -f docker-compose.dev-full.yml up -d
+#   docker-compose -f docker-compose.dev-full.yml logs -f
+#   docker-compose -f docker-compose.dev-full.yml down
+# =============================================================================
+
+services:
+  # FalkorDB Graph Database (replaces Neo4j)
+  falkordb:
+    image: falkordb/falkordb:latest
+    container_name: hotel-ai-falkordb
+    ports:
+      - "6379:6379"
+    volumes:
+      - falkordb_data:/data
+    networks:
+      - hotel-ai-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Redis (caching and session storage)
+  redis:
+    image: redis:7-alpine
+    container_name: hotel-ai-redis
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - hotel-ai-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Hotel AI Application
+  app:
+    build:
+      context: ../ai-pms-app
+      dockerfile: Dockerfile.dev
+    container_name: hotel-ai-app
+    ports:
+      - "8000:8000"
+    environment:
+      # FalkorDB (Graph Database)
+      - FALKORDB_HOST=falkordb
+      - FALKORDB_PORT=6379
+      - FALKORDB_DATABASE=hotel_ai
+      - FALKORDB_PASSWORD=
+      - FALKORDB_USE_SSL=false
+
+      # Redis
+      - REDIS_URL=redis://redis:6379/0
+      - REDIS_CACHE_URL=redis://redis:6379/1
+
+      # Application
+      - ENVIRONMENT=development
+      - DEBUG=true
+      - LOG_LEVEL=DEBUG
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+
+      # Security
+      - JWT_SECRET_KEY=dev-secret-key-change-in-production
+      - ACCESS_TOKEN_EXPIRE_MINUTES=60
+      - ADMIN_API_KEY=admin-key-12345
+
+      # LLM (Ollama)
+      - LLM_PROVIDER=ollama
+      - LLM_MODEL=llama3
+      - LLM_BASE_URL=http://host.docker.internal:11434
+
+      # LangSmith (optional)
+      - LANGCHAIN_TRACING_V2=false
+    volumes:
+      - ../ai-pms-app:/app
+      - app_cache:/app/.cache
+    networks:
+      - hotel-ai-network
+    depends_on:
+      falkordb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+  # Ollama (Local LLM)
+  ollama:
+    image: ollama/ollama:latest
+    container_name: hotel-ai-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - hotel-ai-network
+    restart: unless-stopped
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+
+  # Redis Commander (Management UI)
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: hotel-ai-redis-commander
+    ports:
+      - "8081:8081"
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+    networks:
+      - hotel-ai-network
+    restart: unless-stopped
+    depends_on:
+      - redis
+
+volumes:
+  falkordb_data:
+  redis_data:
+  ollama_data:
+  app_cache:
+
+networks:
+  hotel-ai-network:
+    driver: bridge
